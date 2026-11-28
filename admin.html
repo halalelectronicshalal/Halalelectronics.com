@@ -10158,7 +10158,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
 
                 html += `<tr>
                     <td>${thumb}</td>
-                    <td><strong>${item.name || '—'}</strong>${item.condition === 'used' && item.usedSince ? `<br><span class="text-muted" style="font-size:0.72rem;">ከ ${item.usedSince} ጀምሮ</span>` : ''}</td>
+                    <td><strong>${escHtml(item.name || item.model || item.brand || '—')}</strong>${Array.isArray(item.variants) && item.variants.length ? `<br><span class="text-muted" style="font-size:0.72rem;">🧩 ${item.variants.length} ሞዴል</span>` : ''}${item.condition === 'used' && item.usedSince ? `<br><span class="text-muted" style="font-size:0.72rem;">ከ ${item.usedSince} ጀምሮ</span>` : ''}</td>
                     <td>${item.partNumber || '—'}</td>
                     <td>${item.category || '—'}</td>
                     <td>${conditionLabel}</td>
@@ -10187,12 +10187,22 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const bodyHTML = `
                 <div class="form-row">
                     <div class="form-group">
-                        <label>ስም *</label>
-                        <input type="text" id="newPartName" placeholder="የእቃ ስም" value="${item?.name || ''}" />
+                        <label>ስም <span class="text-muted" style="font-weight:400;">(አማራጭ)</span></label>
+                        <input type="text" id="newPartName" placeholder="የእቃ ስም (ለምሳሌ የፍሪጅ ሞተር)" value="${escHtml(item?.name || '')}" />
                     </div>
                     <div class="form-group">
-                        <label>ቁጥር *</label>
-                        <input type="text" id="newPartNumber" placeholder="የእቃ ቁጥር" value="${item?.partNumber || ''}" />
+                        <label>ቁጥር <span class="text-muted" style="font-weight:400;">(አማራጭ)</span></label>
+                        <input type="text" id="newPartNumber" placeholder="የእቃ ቁጥር" value="${escHtml(item?.partNumber || '')}" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ብራንድ <span class="text-muted" style="font-weight:400;">(አማራጭ — በሱቅ ይታያል)</span></label>
+                        <input type="text" id="newPartBrand" placeholder="ለምሳሌ: LG, Samsung" value="${escHtml(item?.brand || '')}" />
+                    </div>
+                    <div class="form-group">
+                        <label>ሞዴል <span class="text-muted" style="font-weight:400;">(አማራጭ — በሱቅ ይታያል)</span></label>
+                        <input type="text" id="newPartModel" placeholder="ለምሳሌ: 1/2 HP" value="${escHtml(item?.model || '')}" />
                     </div>
                 </div>
                 <div class="form-row">
@@ -10217,8 +10227,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label>የፎቶ ሊንክ (URL)</label>
-                        <input type="text" id="newPartPhoto" placeholder="https://..." value="${item?.photoUrl || ''}" />
+                        <label>የፎቶ ሊንክ (URL) * <span class="text-muted" style="font-weight:400;">(ግዴታ)</span></label>
+                        <input type="text" id="newPartPhoto" placeholder="https://..." value="${escHtml(item?.photoUrl || '')}" />
                     </div>
                     <div class="form-group">
                         <label>ሁኔታ</label>
@@ -10238,6 +10248,12 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         <input type="text" id="newPartConditionNote" placeholder="ለምሳሌ: ትንሽ ጭረት አለው፣ በደንብ ይሰራል" value="${item?.conditionNote || ''}" />
                     </div>
                 </div>
+                <div class="form-row" style="display:block;">
+                    <div style="font-weight:700; margin:6px 0 2px;">🧩 ሞዴሎች <span class="text-muted" style="font-weight:400; font-size:0.8rem;">(አማራጭ)</span></div>
+                    <div class="text-muted" style="font-size:0.78rem; margin-bottom:6px;">በአንድ ፎቶ ስር ብዙ ሞዴል ለማስገባት (ለምሳሌ የፍሪጅ ሞተር ፎቶ፣ ሞዴሎቹ 1/2 HP፣ 1/3 HP…)። እያንዳንዱ ሞዴል የራሱ ቁጥር፣ አይነት፣ ብዛት እና ዋጋ ይኖረዋል። ሞዴል ካስገቡ የእቃው ጠቅላላ ብዛት እና ዝቅተኛው ዋጋ ከሞዴሎች በራስ-ሰር ይሰላል።</div>
+                    <div id="partVarList"></div>
+                    <button type="button" class="btn btn-xs btn-outline" onclick="admVarAddRow()"><i class="fas fa-plus"></i> ሞዴል ጨምር</button>
+                </div>
                 <div class="form-row">
                     <label style="display:flex; align-items:center; gap:8px; font-weight:500;">
                         <input type="checkbox" id="newPartShowInShop" ${item?.showInShop ? 'checked' : ''} style="width:auto;" />
@@ -10247,10 +10263,55 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 <button class="btn btn-success" onclick="${isEdit ? `updateInventory('${item.id}')` : 'addInventory()'}"><i class="fas fa-save"></i> ያስቀምጡ</button>
             `;
             openModal(isEdit ? '✏️ እቃ አርም' : '📦 አዲስ እቃ', bodyHTML);
+            try { (Array.isArray(item && item.variants) ? item.variants : []).forEach(v => admVarAddRow(v)); admVarSync(); } catch (e) { console.warn('variants init', e); }
         }
 
+        // ============================================================
+        // 🧩 የሱቅ እቃ ሞዴሎች — በአንድ ፎቶ ስር ብዙ ሞዴል (እያንዳንዱ የራሱ ቁጥር፣ አይነት፣ ብራንድ፣ ብዛት፣ ዋጋ)
+        //    inventory.variants = [{ id, model, partNumber, type, brand, qty, price }]
+        //    ሞዴል ካለ፦ quantity = የሞዴሎች ብዛት ድምር፣ sellingPrice = ዝቅተኛው ዋጋ (ድሮ የነበሩ ገጾች እንዳይበላሹ)
+        // ============================================================
+        function admVarAddRow(v) {
+            const box = document.getElementById('partVarList'); if (!box) return;
+            v = v || {};
+            const id = v.id || ('v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+            const inp = (cls, ph, val, extra) => `<input class="${cls}" placeholder="${ph}" value="${escHtml(val == null ? '' : val)}" ${extra || ''} style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.85rem;" />`;
+            const div = document.createElement('div');
+            div.className = 'admVarRow'; div.setAttribute('data-vid', id);
+            div.style.cssText = 'display:grid; grid-template-columns:repeat(2,1fr); gap:6px; padding:8px; border:1px solid var(--border); border-radius:8px; margin-bottom:6px; background:var(--bg-secondary, transparent);';
+            div.innerHTML = inp('vModel', 'ሞዴል (ለምሳሌ 1/2 HP)', v.model) + inp('vNumber', 'ቁጥር', v.partNumber) + inp('vType', 'አይነት', v.type) + inp('vBrand', 'ብራንድ', v.brand)
+                + inp('vQty', 'ብዛት', v.qty, 'type="number" min="0" step="1" inputmode="numeric" oninput="admVarSync()"')
+                + inp('vPrice', 'ዋጋ (ብር)', v.price, 'type="number" min="0" step="0.01" inputmode="decimal" oninput="admVarSync()"')
+                + '<button type="button" class="btn btn-xs btn-danger" style="grid-column:1/-1;" onclick="this.closest(\'.admVarRow\').remove(); admVarSync();"><i class="fas fa-trash"></i> ይህን ሞዴል ሰርዝ</button>';
+            box.appendChild(div);
+            admVarSync();
+        }
+        function admReadVariants() {
+            const out = [];
+            document.querySelectorAll('#partVarList .admVarRow').forEach(r => {
+                const g = (c) => String((r.querySelector('.' + c) || {}).value || '').trim();
+                const model = g('vModel'), partNumber = g('vNumber'), type = g('vType'), brand = g('vBrand');
+                const qRaw = g('vQty'), pRaw = g('vPrice');
+                if (!model && !partNumber && !type && !brand && !qRaw && !pRaw) return;   // ባዶ ረድፍ አይቀመጥም
+                out.push({ id: r.getAttribute('data-vid') || ('v' + Date.now().toString(36)), model, partNumber, type, brand, qty: Math.max(0, parseInt(qRaw, 10) || 0), price: Math.max(0, parseFloat(pRaw) || 0) });
+            });
+            return out;
+        }
+        function admVarSync() {
+            const vs = admReadVariants();
+            const q = document.getElementById('newPartQuantity'), pr = document.getElementById('newPartPrice');
+            if (!q || !pr) return;
+            if (vs.length) {
+                const prices = vs.map(v => v.price).filter(x => x > 0);
+                q.value = vs.reduce((n, v) => n + v.qty, 0);
+                pr.value = prices.length ? Math.min(...prices) : '';
+                q.disabled = true; pr.disabled = true;
+                q.title = pr.title = 'ከሞዴሎች በራስ-ሰር ይሰላል';
+            } else { q.disabled = false; pr.disabled = false; q.title = pr.title = ''; }
+        }
         function readPartFormFields() {
-            return {
+            const variants = admReadVariants();
+            const base = {
                 name: document.getElementById('newPartName').value.trim(),
                 partNumber: document.getElementById('newPartNumber').value.trim(),
                 category: document.getElementById('newPartCategory').value.trim() || '—',
@@ -10261,14 +10322,26 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 condition: document.getElementById('newPartCondition').value,
                 usedSince: document.getElementById('newPartUsedSince').value.trim(),
                 conditionNote: document.getElementById('newPartConditionNote').value.trim(),
-                showInShop: document.getElementById('newPartShowInShop').checked
+                showInShop: document.getElementById('newPartShowInShop').checked,
+                brand: document.getElementById('newPartBrand').value.trim(),
+                model: document.getElementById('newPartModel').value.trim(),
+                variants
             };
+            if (variants.length) {   // ሞዴሎች ካሉ ጠቅላላ ብዛት እና ዝቅተኛ ዋጋ ከነሱ ይሰላል
+                const prices = variants.map(v => v.price).filter(x => x > 0);
+                base.quantity = variants.reduce((n, v) => n + v.qty, 0);
+                base.sellingPrice = prices.length ? Math.min(...prices) : 0;
+            }
+            return base;
         }
 
+        // ፎቶ ብቻ ግዴታ ነው — ሌላው ሁሉ አማራጭ
+        const admHasPhotoUrl = (v) => /https?:\/\/[^\s"'<>]+/.test(String(v || ''));
+        const admInvTitle = (f) => f.name || f.model || f.brand || (f.category && f.category !== '—' ? f.category : '') || 'እቃ';
         async function addInventory() {
             const fields = readPartFormFields();
-            if (!fields.name || !fields.partNumber) {
-                showToast('እባክዎ ስም እና ቁጥር ያስገቡ', 'error');
+            if (!admHasPhotoUrl(fields.photoUrl)) {
+                showToast('እባክዎ የፎቶ ሊንክ (https://...) ያስገቡ — ፎቶ ግዴታ ነው', 'error');
                 return;
             }
 
@@ -10280,10 +10353,10 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 await db.collection('activity').add({
                     user: heActorName(),
                     action: 'add_inventory',
-                    details: `${fields.name} (${fields.partNumber}) ተጨምሯል`,
+                    details: `${admInvTitle(fields)}${fields.partNumber ? ' (' + fields.partNumber + ')' : ''}${fields.variants && fields.variants.length ? ' — ' + fields.variants.length + ' ሞዴል' : ''} ተጨምሯል`,
                     timestamp: new Date()
                 });
-                showToast(`✅ ${fields.name} ተጨምሯል`, 'success');
+                showToast(`✅ ${admInvTitle(fields)} ተጨምሯል`, 'success');
                 closeModal();
             } catch (error) {
                 showToast('❌ ' + error.message, 'error');
@@ -10302,8 +10375,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
 
         async function updateInventory(id) {
             const fields = readPartFormFields();
-            if (!fields.name || !fields.partNumber) {
-                showToast('እባክዎ ስም እና ቁጥር ያስገቡ', 'error');
+            if (fields.showInShop && !admHasPhotoUrl(fields.photoUrl)) {
+                showToast('በሱቅ ውስጥ ለሚታይ እቃ ፎቶ (https://...) ግዴታ ነው', 'error');
                 return;
             }
             try {
@@ -10314,10 +10387,10 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 await db.collection('activity').add({
                     user: heActorName(),
                     action: 'update_inventory',
-                    details: `${fields.name} (${fields.partNumber}) ተስተካክሏል`,
+                    details: `${admInvTitle(fields)}${fields.partNumber ? ' (' + fields.partNumber + ')' : ''}${fields.variants && fields.variants.length ? ' — ' + fields.variants.length + ' ሞዴል' : ''} ተስተካክሏል`,
                     timestamp: new Date()
                 });
-                showToast(`✅ ${fields.name} ተስተካክሏል`, 'success');
+                showToast(`✅ ${admInvTitle(fields)} ተስተካክሏል`, 'success');
                 closeModal();
             } catch (error) {
                 showToast('❌ ' + error.message, 'error');
@@ -10328,6 +10401,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         function restockInventory(id) {
             const item = allInventory.find(i => i.id === id);
             if (!item) { showToast('❌ እቃው አልተገኘም', 'error'); return; }
+            if (Array.isArray(item.variants) && item.variants.length) { showToast('🧩 ይህ እቃ ሞዴሎች አሉት — ብዛቱን በ«አርም» ቅጽ ውስጥ በየሞዴሉ ይቀይሩ', 'info'); openPartModal(item); return; }
             const nm = String(item.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
             openModal('➕ ብዛት ጨምር', `<p><b>${nm}</b><br><span class="text-muted">አሁን ያለ ብዛት፦ ${item.quantity || 0}${item.showInShop ? '' : ' · 👁️ ከሱቅ ተደብቋል'}</span></p>
                 <label>የሚጨመር ብዛት</label><input type="number" id="restockQty" min="1" step="1" inputmode="numeric" value="1" style="width:100%">`,
