@@ -32,6 +32,16 @@
 .shop-sell input{width:70px;padding:9px;border:1.5px solid var(--border,#cbd5e1);border-radius:10px;font-size:1rem;text-align:center;background:transparent;color:inherit}
 .shop-sell button{flex:1;padding:10px;border:0;border-radius:10px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer}
 .shop-sell button:disabled{opacity:.5}
+.shop-card .vhint{font-size:.78rem;color:var(--primary,#0F4C81);cursor:pointer;font-weight:600}
+.shop-card.hasvar{cursor:default}
+.shop-card .vtap{cursor:pointer}
+.var-list{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.var-row{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:8px 10px;border:1.5px solid var(--border,#cbd5e1);border-radius:10px;background:transparent;color:inherit;cursor:pointer;font-size:.88rem;width:100%}
+.var-row.sel{border-color:#16a34a;background:rgba(22,163,74,.12)}
+.var-row .vp{font-weight:800;color:var(--primary,#0F4C81);white-space:nowrap}
+.var-row .vl{font-size:.74rem;color:#16a34a;white-space:nowrap}
+.var-row .vl.low{color:#d97706}
+.var-row.out{opacity:.45;pointer-events:none}
 .sale-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-light,#e2e8f0)}
 .sale-row.cx{opacity:.5;text-decoration:line-through}
 </style>
@@ -53,7 +63,7 @@
     <div class="card">
         <div class="card-header"><h3><i class="fas fa-boxes-stacked"></i> 🛍️ የሱቅ እቃዎች</h3><span class="text-muted" id="itemCount"></span></div>
         <div class="shop-tools">
-            <input id="shopSearch" type="search" placeholder="🔍 እቃ ፈልግ (ስም / ቁጥር)" oninput="renderItems()" />
+            <input id="shopSearch" type="search" placeholder="🔍 እቃ ፈልግ (ስም / ሞዴል / ብራንድ)" oninput="renderItems()" />
             <select id="shopCat" onchange="renderItems()"><option value="">ሁሉም ዓይነት</option></select>
         </div>
         <div id="shopGrid" class="shop-grid"><p class="text-muted">እየጫነ ነው...</p></div>
@@ -73,36 +83,77 @@ const fmt = (n) => (Number(n) || 0).toLocaleString(undefined, { maximumFractionD
 const urlOf = (raw) => { const m = String(raw || '').match(/https?:\/\/[^\s"'<>]+/); return m ? m[0] : ''; };
 const FALLBACK_IMG = 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=300';
 
+// 🧩 ሞዴሎች ያሉት እቃ (አንድ ፎቶ፣ ብዙ ሞዴል) — ካርዱ ሲነካ ሞዴሎቹ ከስር ይዘረዘራሉ፤ የሚፈለገው ሲነካ ይመረጣል
+const openItems = new Set();
+const selVar = {};
+const vsOf = (i) => (Array.isArray(i.variants) ? i.variants.filter(v => v && typeof v === 'object') : []);
+const vLabel = (v) => [v.model || v.partNumber, v.type].filter(Boolean).join(' · ');
+// በሱቅ የሚታየው፦ ፎቶ፣ ብራንድ፣ ሞዴል፣ ዋጋ ብቻ (ሁሉም ከፎቶ በስተቀር አማራጭ) — ብራንድ/ሞዴል ከሌለ ስሙ እንደ መለያ ይታያል
+const titleOf = (i) => [i.brand, i.model].filter(Boolean).join(' · ') || i.name || '';
+function priceText(i, vs) {
+    if (!vs.length) { const p = Number(i.sellingPrice) || 0; return p ? fmt(p) + ' ብር' : 'ዋጋ የለም'; }
+    const ps = vs.filter(v => (Number(v.qty) || 0) > 0).map(v => Number(v.price) || 0).filter(x => x > 0);
+    if (!ps.length) return 'ዋጋ የለም';
+    const lo = Math.min(...ps), hi = Math.max(...ps);
+    return (lo === hi ? '' : 'ከ ') + fmt(lo) + ' ብር';
+}
 function renderItems() {
     const q = (document.getElementById('shopSearch').value || '').trim().toLowerCase();
     const cat = document.getElementById('shopCat').value;
     // ዝርዝሩ ከመሳሉ በፊት የተጻፈ ብዛት እንዳይጠፋ
     document.querySelectorAll('#shopGrid [data-qty]').forEach(i => { qtyDraft[i.getAttribute('data-qty')] = i.value; });
+    const hay = (i) => [i.name, i.partNumber, i.brand, i.model, i.category].concat(vsOf(i).map(v => [v.model, v.partNumber, v.type, v.brand].join(' '))).join(' ').toLowerCase();
     const list = items.filter(i => (Number(i.quantity) || 0) > 0 && i.showInShop === true)
         .filter(i => !cat || i.category === cat)
-        .filter(i => !q || String(i.name || '').toLowerCase().includes(q) || String(i.partNumber || '').toLowerCase().includes(q))
-        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+        .filter(i => !q || hay(i).includes(q))
+        .sort((a, b) => String(titleOf(a)).localeCompare(String(titleOf(b))));
     document.getElementById('itemCount').textContent = list.length + ' እቃ';
     const grid = document.getElementById('shopGrid');
     if (!list.length) { grid.innerHTML = '<p class="text-muted" style="grid-column:1/-1;text-align:center">ምንም እቃ አልተገኘም</p>'; return; }
     grid.innerHTML = list.map(i => {
-        const left = Number(i.quantity) || 0;
-        const price = Number(i.sellingPrice) || 0;
-        const img = urlOf(i.photoUrl) || FALLBACK_IMG;
         const id = escHtml(i.id);
-        return `<div class="shop-card">
-            <img src="${escHtml(img)}" alt="${escHtml(i.name || '')}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" />
-            <h4>${escHtml(i.name || '—')}</h4>
-            <div class="text-muted" style="font-size:.8rem">${escHtml(i.category || '')}${i.partNumber ? ' · #' + escHtml(i.partNumber) : ''}</div>
+        const img = urlOf(i.photoUrl) || FALLBACK_IMG;
+        const vsAll = vsOf(i);
+        const head = `<img src="${escHtml(img)}" alt="${escHtml(titleOf(i))}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" />
+            <h4>${escHtml(titleOf(i) || '—')}</h4>`;
+        if (!vsAll.length) {
+            const left = Number(i.quantity) || 0;
+            const price = Number(i.sellingPrice) || 0;
+            return `<div class="shop-card">${head}
             <div style="display:flex;justify-content:space-between;align-items:center">
-                <span class="pr">${price ? fmt(price) + ' ብር' : 'ዋጋ የለም'}</span>
+                <span class="pr">${priceText(i, vsAll)}</span>
                 <span class="stk ${left <= 3 ? 'low' : ''}">ቀሪ፦ ${left}</span>
             </div>
             <div class="shop-sell">
                 <input type="number" min="1" max="${left}" step="1" inputmode="numeric" value="${escHtml(qtyDraft[i.id] || 1)}" data-qty="${id}" />
                 <button type="button" data-sell="${id}" ${price ? '' : 'disabled title="ዋጋ አልተመዘገበም"'}><i class="fas fa-cash-register"></i> ሸጥኩ</button>
-            </div>
-        </div>`;
+            </div></div>`;
+        }
+        // 🧩 ሞዴሎች ያሉት እቃ
+        const vs = vsAll.filter(v => (Number(v.qty) || 0) > 0);
+        const open = openItems.has(i.id);
+        const selId = selVar[i.id];
+        const sel = vs.find(v => String(v.id) === String(selId));
+        let body = `<div class="vhint vtap" data-toggle="${id}">🧩 ${vs.length} ሞዴል ${open ? '▲ ዝጋ' : '▼ ሞዴሎቹን ለማየት ይንኩ'}</div>`;
+        if (open) {
+            body += '<div class="var-list">' + vs.map(v => {
+                const lf = Number(v.qty) || 0, vp = Number(v.price) || 0;
+                const lab = vLabel(v) || '—';
+                return `<button type="button" class="var-row ${sel && String(sel.id) === String(v.id) ? 'sel' : ''}" data-pick="${id}" data-vid="${escHtml(v.id)}">
+                    <span style="min-width:0"><b>${escHtml(lab)}</b>${v.brand ? ' <span class="text-muted">· ' + escHtml(v.brand) + '</span>' : ''}<br><span class="vl ${lf <= 3 ? 'low' : ''}">ቀሪ፦ ${lf}</span></span>
+                    <span class="vp">${vp ? fmt(vp) + ' ብር' : 'ዋጋ —'}</span></button>`;
+            }).join('') + '</div>';
+            if (sel) {
+                const vp = Number(sel.price) || 0, lf = Number(sel.qty) || 0;
+                body += `<div class="shop-sell">
+                    <input type="number" min="1" max="${lf}" step="1" inputmode="numeric" value="${escHtml(qtyDraft[i.id] || 1)}" data-qty="${id}" />
+                    <button type="button" data-sell="${id}" ${vp ? '' : 'disabled title="ለዚህ ሞዴል ዋጋ አልተመዘገበም"'}><i class="fas fa-cash-register"></i> ሸጥኩ</button>
+                </div>`;
+            } else { body += '<div class="text-muted" style="font-size:.8rem;text-align:center">👆 የሚፈልጉትን ሞዴል ይምረጡ</div>'; }
+        }
+        return `<div class="shop-card hasvar">${head}
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="pr">${priceText(i, vsAll)}</span></div>
+            ${body}</div>`;
     }).join('');
 }
 function fillCats() {
@@ -117,21 +168,29 @@ async function sell(id) {
     const it = items.find(x => x.id === id); if (!it) return;
     const inp = document.querySelector(`#shopGrid [data-qty="${CSS.escape(id)}"]`);
     const qty = Math.floor(Number(inp && inp.value));
-    const left = Number(it.quantity) || 0;
+    const vsAll = vsOf(it);
+    let v = null, left = Number(it.quantity) || 0, unit = Number(it.sellingPrice) || 0;
+    if (vsAll.length) {   // 🧩 ሞዴል ያለው እቃ — የተመረጠው ሞዴል ብዛት እና ዋጋ
+        v = vsAll.find(x => String(x.id) === String(selVar[id]));
+        if (!v) { showToast('👆 መጀመሪያ ሞዴል ይምረጡ', 'error'); return; }
+        left = Number(v.qty) || 0; unit = Number(v.price) || 0;
+        if (unit <= 0) { showToast('❌ ለዚህ ሞዴል ዋጋ አልተመዘገበም', 'error'); return; }
+    }
     if (!qty || qty < 1) { showToast('ብዛት ያስገቡ', 'error'); return; }
     if (qty > left) { showToast('❌ ቀሪው ' + left + ' ብቻ ነው', 'error'); return; }
-    const total = (Number(it.sellingPrice) || 0) * qty;
-    if (!confirm(`${it.name} × ${qty}\nጠቅላላ፦ ${fmt(total)} ብር\n\nይሸጥ?`)) return;
+    const total = unit * qty;
+    const label = (titleOf(it) || it.name || 'እቃ') + (v ? ' — ' + (vLabel(v) || '') : '');
+    if (!confirm(`${label} × ${qty}\nጠቅላላ፦ ${fmt(total)} ብር\n\nይሸጥ?`)) return;
     sellBusy = true;
     document.querySelectorAll('#shopGrid [data-sell]').forEach(b => b.disabled = true);
     try {
-        const r = await callWorker('shopSale', { itemId: id, qty });
+        const r = await callWorker('shopSale', v ? { itemId: id, qty, variantId: String(v.id) } : { itemId: id, qty });
         if (r && r.ok) {
             delete qtyDraft[id];
             showToast(`✅ ተሸጠ — ${fmt(r.total)} ብር${r.hidden ? ' (እቃው አልቋል፣ ተደብቋል)' : ''}`, 'success');
             loadSales();
         } else {
-            const E = { 'insufficient': '❌ በቂ ብዛት የለም (ቀሪ ' + (r && r.available) + ')', 'no-price': '❌ ለዚህ እቃ ዋጋ አልተመዘገበም', 'not-found': '❌ እቃው አልተገኘም', 'busy': '⏳ ተጨናንቋል፣ ደግመው ይሞክሩ', 'too-many-attempts': '⛔ ብዙ ሙከራ — ቆይተው ይሞክሩ' };
+            const E = { 'insufficient': '❌ በቂ ብዛት የለም (ቀሪ ' + (r && r.available) + ')', 'no-price': '❌ ለዚህ እቃ ዋጋ አልተመዘገበም', 'not-found': '❌ እቃው አልተገኘም', 'busy': '⏳ ተጨናንቋል፣ ደግመው ይሞክሩ', 'variant-required': '👆 መጀመሪያ ሞዴል ይምረጡ', 'too-many-attempts': '⛔ ብዙ ሙከራ — ቆይተው ይሞክሩ' };
             showToast((r && E[r.error]) || '❌ መሸጥ አልተቻለም', 'error');
         }
     } catch (e) { showToast('❌ ግንኙነት አልተሳካም — ደግመው ይሞክሩ (ሽያጩ መመዝገቡን በዝርዝሩ ያረጋግጡ)', 'error'); loadSales(); }
@@ -171,6 +230,8 @@ async function cancelSale(id) {
 }
 
 document.addEventListener('click', (e) => {
+    const tg = e.target.closest && e.target.closest('[data-toggle]'); if (tg) { const k = tg.getAttribute('data-toggle'); if (openItems.has(k)) openItems.delete(k); else openItems.add(k); renderItems(); return; }
+    const pk = e.target.closest && e.target.closest('[data-pick]'); if (pk) { selVar[pk.getAttribute('data-pick')] = pk.getAttribute('data-vid'); renderItems(); return; }
     const s = e.target.closest && e.target.closest('[data-sell]'); if (s) { sell(s.getAttribute('data-sell')); return; }
     const c = e.target.closest && e.target.closest('[data-cancel]'); if (c) cancelSale(c.getAttribute('data-cancel'));
 });
