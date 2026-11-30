@@ -13718,6 +13718,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         //   ✅ «አልተጠናቀቀም» ተብሎ የተላከ ስራ ከቆይታ በኋላ ሲሰራ ከሪፖርቱ ውስጥ ወደ «አጠናቅ» መቀየር (ገቢ/ወጪ ማስገቢያ ይከፈታል)
         // ============================================================
         let techSentReports = [];
+        let techNameFallbackDocs = [];     // በስም የተገኙ (technicianId የተለየ/ባዶ) የራሱ ሪፖርቶች
+        let techNameFallbackDone = false;
         let techSentReportsLoaded = false;
         let techSentReportsUnsub = null;
         function techStartSentReports() {
@@ -13726,6 +13728,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             techSentReportsUnsub = db.collection('dailyReports').where('technicianId', '==', technicianId).onSnapshot((snap) => {
                 techSentReports = [];
                 snap.forEach(d => { const r = d.data(); r.id = d.id; techSentReports.push(r); });
+                (techNameFallbackDocs || []).forEach(r => { if (!techSentReports.some(x => x.id === r.id)) techSentReports.push(r); });
                 techSentReportsLoaded = true;
                 try {
                     if (!openStatusApplied) techApplyOpenStatusOnce();
@@ -13741,11 +13744,34 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 renderTechSentReports();
                 try { renderAllJobs(); renderHistory(); techUpdateStats(); updateDailyReport(); } catch (e) {} // በአድሚን የጸደቁ ስራዎች ከዝርዝር ይጠፋሉ
                 try { if (document.getElementById('tab-report').classList.contains('active')) loadReportJobs(); } catch (e) {} // የተላኩት ስራዎች ከዝርዝሩ ይወጣሉ
+                techLoadNameFallbackOnce();
             }, (err) => {
                 console.warn('sent reports listener', err);
                 const box = document.getElementById('techSentReportsList');
                 if (box) box.innerHTML = '<p class="text-muted text-center" style="font-size:0.85rem;">ሪፖርቶችን መጫን አልተቻለም</p>';
             });
+        }
+        // 🔧 ሪፖርቶቹ technicianId ከአሁኑ መለያው ጋር የማይመሳሰል ከሆነ (የተለወጠ/ባዶ መለያ) በስም አንድ ጊዜ ብቻ ይፈለጋሉ — «ሪፖርት አልላኩም» የሚል የሐሰት ማስጠንቀቂያ እንዳይመጣ።
+        //    ንባብ ለመቆጠብ፦ ቀድሞ የትላንት ሪፖርት ያለው ቴክኒሻን ይህን አያደርግም።
+        async function techLoadNameFallbackOnce() {
+            if (techNameFallbackDone || !technicianName) return;
+            techNameFallbackDone = true;
+            try {
+                const yk = getDateKey(new Date(bizNow().getTime() - 24 * 3600 * 1000));
+                const latest = (techSentReports || []).reduce((m, r) => { const k = String((r && r.dateKey) || '').slice(0, 10); return k > m ? k : m; }, '');
+                if (techSentReports.length && latest >= yk) return;
+                const snap = await db.collection('dailyReports').where('technicianName', '==', technicianName).get();
+                const have = new Set(techSentReports.map(r => r.id));
+                let added = 0;
+                snap.forEach(d => { if (!have.has(d.id)) { const r = d.data(); r.id = d.id; techNameFallbackDocs.push(r); techSentReports.push(r); added++; } });
+                if (!added) return;
+                techSentReports.sort((a, b) => {
+                    const ta = a.submittedAt && a.submittedAt.toDate ? a.submittedAt.toDate().getTime() : 0;
+                    const tb = b.submittedAt && b.submittedAt.toDate ? b.submittedAt.toDate().getTime() : 0;
+                    return tb - ta;
+                });
+                try { techRefreshMissingNotice(); techEnforceOvernightWorking(); techSyncAutoStatus(); renderTechSentReports(); renderAllJobs(); renderHistory(); techUpdateStats(); updateDailyReport(); } catch (e) { console.warn('after name fallback', e); }
+            } catch (e) { console.warn('name fallback reports', e); }
         }
         function renderTechSentReports() {
             const box = document.getElementById('techSentReportsList');
