@@ -5090,9 +5090,22 @@ document.addEventListener('click', function (e) {
         // ============================================================
         const MISS_RULE_START = '2026-11-21';
         let missOpen = false;
+
+        // 🔧 ሪፖርቱ የማን ነው? — technicianId ከተመሳሰለ አዎ፤ ሪፖርቱ መለያ ከሌለው ወይም መለያው ከማንም አሁን ካለ ቴክኒሻን ጋር የማይመሳሰል (የድሮ/የተለወጠ መለያ) ከሆነ በስም ይመሳሰላል።
+        //    ድሮ በመለያ ብቻ ነበር፤ መለያው የተለየ ቴክኒሻን «ሪፖርት አልላኩም» ይባል ነበር ምንም ሪፖርት ቢልክም።
+        function repBelongsTo(t, r) {
+            if (!t || !r) return false;
+            if (r.technicianId && r.technicianId === t.id) return true;
+            if (t.name && r.technicianName === t.name) {
+                if (!r.technicianId) return true;
+                const _all = (typeof allTechnicians !== 'undefined' && Array.isArray(allTechnicians)) ? allTechnicians : [];
+                return !_all.some(x => x && x.id === r.technicianId);
+            }
+            return false;
+        }
         function missingReportDays(tech) {
             const yk = getBizDateKey(new Date(Date.now() - 86400000));
-            const have = new Set((allDailyReports || []).filter(r => r.technicianId === tech.id).map(r => String(r.dateKey || '').slice(0, 10)));
+            const have = new Set((allDailyReports || []).filter(r => repBelongsTo(tech, r)).map(r => String(r.dateKey || '').slice(0, 10)));
             let first = '';
             const note = (k) => { k = String(k || '').slice(0, 10); if (k && (!first || k < first)) first = k; };
             have.forEach(note);
@@ -7836,7 +7849,7 @@ ${locationLine}
                 });
             } else {
                 techs.forEach(tech => {
-                    const yesterdayReport = allDailyReports.find(r => r.technicianId === tech.id && r.dateKey === yesterdayKey);
+                    const yesterdayReport = allDailyReports.find(r => repBelongsTo(tech, r) && r.dateKey === yesterdayKey);
                     let gateStatus;
                     if (!yesterdayReport) {
                         gateStatus = `<span class="status-badge status-pending">⚠️ የትላንት ሪፖርት አልቀረበም</span>`;
@@ -7862,7 +7875,7 @@ ${locationLine}
         function viewTechReportHistory(techId) {
             const tech = allTechnicians.find(t => t.id === techId);
             const reports = allDailyReports
-                .filter(r => r.technicianId === techId)
+                .filter(r => tech ? repBelongsTo(tech, r) : r.technicianId === techId)
                 .slice()
                 .sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || ''));
 
