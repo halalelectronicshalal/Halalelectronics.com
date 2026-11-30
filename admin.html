@@ -3642,9 +3642,25 @@ document.addEventListener('click', function (e) {
             return allOrders.some(o => o.technician === tech.name && o.status === 'NotToday' && toMs(o.completedAt) >= lim);
         }
         function techIsOffline(t) { return t.isOnline !== true || t.status === 'off-duty'; }
+
+        // 🔧 ስራው የማን ነው? — የ«technician» ስም ዋና ነው (ቴክኒሻን ገጽ፣ ዎርከር እና ፍለጋ ሁሉም በስም ነው የሚሰሩት)።
+        //    ድሮ technicianId መጀመሪያ ይፈተሽ ነበር፤ ስራ ለሌላ ሰው በስም ሲመደብ የድሮው technicianId ካልተቀየረ ቀድሞ የነበረው ቴክኒሻን «በስራ ላይ 🔴» ይመስል ነበር።
+        //    ስሙ ከተቀየረ (የድሮ ስም ከማንም ቴክኒሻን ጋር ካልተመሳሰለ) technicianId ይረዳል።
+        function techOwnsOrder(t, o) {
+            if (!t || !o) return false;
+            if (o.technician) {
+                if (o.technician === t.name) return true;
+                if (o.technicianId && o.technicianId === t.id) {
+                    const _all = (typeof allTechnicians !== 'undefined' && Array.isArray(allTechnicians)) ? allTechnicians : (typeof fieldTechs === 'function' ? fieldTechs() : []);
+                    return !_all.some(x => x && x.id !== t.id && x.name === o.technician);   // የስም ለውጥ ብቻ
+                }
+                return false;
+            }
+            return !!(o.technicianId && o.technicianId === t.id);
+        }
         /** 🔴 በስራ ላይ ያለ ቴክኒሻን ክፍት (Assigned) ስራዎች ብዛት */
         function techOpenAssignedCount(t) {
-            return allOrders.filter(o => o.status === 'Assigned' && (o.technicianId ? o.technicianId === t.id : o.technician === t.name)).length;
+            return allOrders.filter(o => o.status === 'Assigned' && techOwnsOrder(t, o)).length;
         }
         /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
         function techWorkState(t) {
@@ -6977,6 +6993,7 @@ document.addEventListener('focusout', function (e) {
                 const _upd = {
                     status: 'Assigned',
                     technician: techName,  // store exact name
+                    technicianId: ((allTechnicians.find(x => x && x.name === techName) || {}).id) || '',   // 🔧 የድሮ technicianId እንዳይቀር ከስሙ ጋር ይመሳሰላል
                     assignedAt: new Date(),
                     assignedBy: 'admin'
                 };
@@ -11482,7 +11499,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             if (t.status === 'working') return true;
             try {
                 if (typeof allOrders !== 'undefined' && Array.isArray(allOrders)) {
-                    return allOrders.some(o => o.status === 'Assigned' && (o.technicianId ? o.technicianId === id : (o.technician && o.technician === t.name)));
+                    return allOrders.some(o => o.status === 'Assigned' && techOwnsOrder({ id, name: t.name }, o));
                 }
             } catch (e) {}
             return false;
