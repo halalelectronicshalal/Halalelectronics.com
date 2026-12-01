@@ -1747,7 +1747,12 @@ document.addEventListener('click', function (e) {
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('pending')" onkeydown="if(event.key==='Enter')openStatDetail('pending')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-clock" style="color:var(--warning);"></i></div>
                         <div class="number" id="statPendingOrders">0</div>
-                        <div class="label">በመጠባበቅ ላይ</div>
+                        <div class="label">🆕 አዲስ ትዕዛዝ (ገና ያልተመደቡ)</div>
+                    </div>
+                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('assignedOpen')" onkeydown="if(event.key==='Enter')openStatDetail('assignedOpen')" title="ዝርዝር ለማየት ይጫኑ">
+                        <div class="icon"><i class="fas fa-user-check" style="color:var(--primary);"></i></div>
+                        <div class="number" id="statAssignedOpen" style="color:var(--primary);">0</div>
+                        <div class="label">📋 የተመደቡ ያልተጠናቀቁ ስራዎች</div>
                     </div>
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('completed')" onkeydown="if(event.key==='Enter')openStatDetail('completed')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-check-circle" style="color:var(--success);"></i></div>
@@ -5437,6 +5442,13 @@ document.addEventListener('click', function (e) {
         }
         const admIsReturnedJob = (o) => admIsReturnedRaw(o) && !admIsHandledNow(o);
         const isAdmOvernightJob = (o) => !!o && !o.workTag && !ADM_FINISHED_STATUSES.includes(o.status);
+        // 🔢 የካርድ ቁጥሮች ከ new-orders.html ጋር አንድ ደንብ — ሁለቱም ገጾች ተመሳሳይ ቁጥር ያሳያሉ
+        // ⏰ ያደረ (ያልተመደበ ወይም የተመደበ ክፍት) — ዛሬ የተመደበ/የተያዘ አይቆጠርም
+        const admIsOvernightOpen = (o) => isAdmOvernightJob(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
+        // 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው)
+        const admIsNewOpen = (o) => !!o && o.status === 'Pending' && !admIsFutureAppt(o) && !admIsReturnedRaw(o) && !admIsOvernightOpen(o);
+        // 📋 የተመደበ ያልተጠናቀቀ = Assigned እና ቀጠሮው ያልራቀ — ሲጠናቀቅ/ሲመለስ/ሲቀጠር ከዚህ ይወጣል (ቁጥሩ ይቀንሳል)
+        const admIsAssignedOpen = (o) => !!o && o.status === 'Assigned' && !admIsFutureAppt(o);
         function orderReasonText(o) {
             return o.notTodayReason || o.returnReason || o.otherReason || o.priceNotAgreedReason || o.phoneNoAnswerNote || o.reason || '';
         }
@@ -5642,10 +5654,19 @@ document.addEventListener('click', function (e) {
                 return d.toDateString() === dateStr && t.type === 'income';
             });
             let title = '', rows = [], summary = '';
-            if (kind === 'today' || kind === 'pending' || kind === 'completed') {
+            if (kind === 'pending') {
+                const list = allOrders.filter(admIsNewOpen).sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
+                title = '🆕 አዲስ ትዕዛዝ (ገና ያልተመደቡ)';
+                summary = `${list.length} ገና ያልተመደቡ አዲስ ትዕዛዞች — ያደሩ፣ የተመለሱ እና ቀጠሮ ያላቸው በራሳቸው ካርድ ውስጥ ናቸው`;
+                rows = list.map(o => orderDetailRowHTML(o));
+            } else if (kind === 'assignedOpen') {
+                const list = allOrders.filter(admIsAssignedOpen).sort((a, b) => toMs(b.assignedAt || b.createdAt) - toMs(a.assignedAt || a.createdAt));
+                title = '📋 የተመደቡ ያልተጠናቀቁ ስራዎች';
+                summary = `${list.length} ለቴክኒሻን የተመደቡ ገና ያልተዘጉ ስራዎች — ሲጠናቀቁ ወደ «ተጠናቋል»፣ ሲመለሱ ወደ «የተመለሱ»፣ ሲቀጠሩ ወደ «ቀጠሮ» ይገባሉ፤ ቁጥሩም ይቀንሳል`;
+                rows = list.map(o => orderDetailRowHTML(o));
+            } else if (kind === 'today' || kind === 'completed') {
                 let list = allOrders.filter(isToday);
                 title = '📋 የዛሬ ጠቅላላ ትዕዛዞች';
-                if (kind === 'pending') { list = list.filter(o => o.status === 'Pending'); title = '⏳ የዛሬ በመጠባበቅ ላይ ያሉ'; }
                 if (kind === 'completed') { list = list.filter(admIsClosedJob); title = '✅ የዛሬ የተጠናቀቁ (በአጠናቅ የተዘጉ)'; }
                 const done = list.filter(o => o.status === 'Completed').length;
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
@@ -5663,7 +5684,7 @@ document.addEventListener('click', function (e) {
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
                 rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'overdue') {
-                const list = allOrders.filter(o => isAdmOvernightJob(o) && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0))
+                const list = allOrders.filter(admIsOvernightOpen)
                     .sort((a, b) => overnightBaseMs(b) - overnightBaseMs(a));
                 title = '⏰ ያደሩ ስራዎች';
                 summary = `${list.length} ያልተጠናቀቁ ስራዎች ከትናንት እና ከዚያ በፊት የቆዩ (አዲሱ ከላይ)`;
@@ -5720,7 +5741,6 @@ document.addEventListener('click', function (e) {
                 return d.toDateString() === todayStr;
             });
             const total = todayOrders.length;
-            const pending = todayOrders.filter(o => o.status === 'Pending').length;
             const completed = todayOrders.filter(admIsClosedJob).length;
             const today = todayStr;
             const todayTx = allTransactions.filter(t => {
@@ -5731,13 +5751,7 @@ document.addEventListener('click', function (e) {
             const activeTechs = fieldTechs().filter(t => t.status === 'active' || t.isOnline === true).length;
 
             // ✅ NEW: "ያደሩ ስራዎች" (overdue) - ገና ካልተጠናቀቁ status ውስጥ ካሉ እና ዛሬ ካልተፈጠሩ (ካደሩ) ብቻ
-            const overdueJobs = allOrders.filter(o => {
-                if (!isAdmOvernightJob(o)) return false; // አጠናቅ የተነካ (ሀ–ሰ) እና ሪፈራል/እርማት አይቆጠርም
-                if (admIsHandledNow(o)) return false; // ✅ ዛሬ የተመደበ/የተያዘ ከቆጣሪው ይቀንሳል
-                const ms = overnightBaseMs(o);
-                const _s = new Date(); _s.setHours(0, 0, 0, 0);
-                return ms > 0 && ms < _s.getTime(); // ከዛሬ በፊት ያለፈ ብቻ (ወደፊት የተቀጠረ አይቆጠርም)፤ ከዝርዝሩ ጋር አንድ ደንብ
-            }).length;
+            const overdueJobs = allOrders.filter(admIsOvernightOpen).length; // አጠናቅ የተነካ እና ሪፈራል/እርማት አይቆጠርም፤ ዛሬ የተመደበ ይቀንሳል፤ ከ new-orders.html ጋር አንድ ደንብ
 
             // ✅ NEW: "የትላንት ጠቅላላ ገቢ"
             const yesterday = new Date();
@@ -5750,7 +5764,8 @@ document.addEventListener('click', function (e) {
             const yesterdayIncome = yesterdayTx.reduce((s, t) => s + parseFloat(t.amount || 0), 0);
 
             document.getElementById('statTotalOrders').textContent = total;
-            document.getElementById('statPendingOrders').textContent = pending;
+            document.getElementById('statPendingOrders').textContent = allOrders.filter(admIsNewOpen).length; // 🆕 ከ«አዲስ ትዕዛዞች» ዝርዝር እና ከ new-orders.html ጋር አንድ ቁጥር
+            const _sa = document.getElementById('statAssignedOpen'); if (_sa) _sa.textContent = allOrders.filter(admIsAssignedOpen).length;
             document.getElementById('statCompletedOrders').textContent = completed;
             document.getElementById('statActiveTechs').textContent = activeTechs;
             document.getElementById('statOverdueJobs').textContent = overdueJobs;
@@ -6656,7 +6671,7 @@ document.addEventListener('focusout', function (e) {
 
             try { admRenderApptCard(); } catch (e) { console.warn('appt card failed', e); }
             // ቀጠሯቸው ገና ያልደረሰ ወደ «እስከሚደርስ ቀጠሮ» ካርድ ይሄዳሉ፤ ቀኑ ሲደርስ ያልተመደቡት እዚህ ይገባሉ
-            const pendingOrders = allOrders.filter(o => o.status === 'Pending' && !admIsFutureAppt(o) && !(o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job')); // ↩️ የተመለሱ በ«የተመለሱ ስራዎች» ካርድ ብቻ
+            const pendingOrders = allOrders.filter(admIsNewOpen); // ↩️ የተመለሱ እና ⏰ ያደሩ በራሳቸው ካርድ ብቻ (ከ new-orders.html ጋር አንድ ቁጥር)
             if (badge) badge.textContent = pendingOrders.length;
 
             if (pendingOrders.length === 0) {
