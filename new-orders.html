@@ -140,8 +140,8 @@ window.heEthDay = function (k) {
 </header>
 <main class="he-wrap">
     <div class="stats-grid">
-        <div class="stat-card stat-click" onclick="showStatDetail('pending')" role="button" tabindex="0"><div class="icon"><i class="fas fa-clock" style="color:var(--warning);"></i></div><div class="number" id="statPending" style="color:var(--warning);">0</div><div class="label">ገና ያልተመደቡ</div></div>
-        <div class="stat-card stat-click" style="display:none" onclick="showStatDetail('assigned')" role="button" tabindex="0"><div class="icon"><i class="fas fa-user-check" style="color:var(--primary);"></i></div><div class="number" id="statAssigned">0</div><div class="label">የተመደቡ (ክፍት ስራ)</div></div>
+        <div class="stat-card stat-click" onclick="showStatDetail('pending')" role="button" tabindex="0"><div class="icon"><i class="fas fa-clock" style="color:var(--warning);"></i></div><div class="number" id="statPending" style="color:var(--warning);">0</div><div class="label">🆕 አዲስ ትዕዛዝ (ገና ያልተመደቡ)</div></div>
+        <div class="stat-card stat-click" onclick="showStatDetail('assigned')" role="button" tabindex="0"><div class="icon"><i class="fas fa-user-check" style="color:var(--primary);"></i></div><div class="number" id="statAssigned" style="color:var(--primary);">0</div><div class="label">📋 የተመደቡ ያልተጠናቀቁ ስራዎች</div></div>
         <div class="stat-card stat-click" onclick="showStatDetail('free')" role="button" tabindex="0"><div class="icon"><i class="fas fa-circle" style="color:var(--success);"></i></div><div class="number" id="statFree" style="color:var(--success);">0</div><div class="label">ነጻ ቴክኒሻኖች</div></div>
         <div class="stat-card stat-click" onclick="showStatDetail('scheduled')" role="button" tabindex="0"><div class="icon"><i class="fas fa-calendar-alt" style="color:#B45309;"></i></div><div class="number" id="statScheduled" style="color:#B45309;">0</div><div class="label">📅 እስከሚደርስ ቀጠሮ</div></div>
         <div class="stat-card stat-click" onclick="showStatDetail('returned')" role="button" tabindex="0"><div class="icon"><i class="fas fa-undo-alt" style="color:#DC2626;"></i></div><div class="number" id="statReturned" style="color:#DC2626;">0</div><div class="label">↩️ የተመለሱ ስራዎች</div></div>
@@ -782,12 +782,12 @@ function showStatDetail(kind, refresh) {
         </div>`;
     };
     if (kind === 'pending') {
-        title = '⏳ ገና ያልተመደቡ';
-        const l = visibleOrders().filter(o => o.status === 'Pending' && !orderIsOvernight(o)).sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt)); // ያደሩት በ«ያደሩ ስራዎች» ካርድ ውስጥ ናቸው
+        title = '🆕 አዲስ ትዕዛዝ (ገና ያልተመደቡ)';
+        const l = visibleOrders().filter(orderIsNewOpen).sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt)); // ያደሩት/የተመለሱት/ቀጠሮ ያላቸው በራሳቸው ካርድ ናቸው
         body = l.length ? l.map(orderItem).join('') : '<p class="text-muted text-center">ምንም የለም</p>';
     } else if (kind === 'assigned') {
-        title = '📋 የተመደቡ ክፍት ስራዎች';
-        const l = visibleOrders().filter(o => o.status === 'Assigned').sort((a, b) => toMs(b.assignedAt || b.createdAt) - toMs(a.assignedAt || a.createdAt));
+        title = '📋 የተመደቡ ያልተጠናቀቁ ስራዎች';
+        const l = visibleOrders().filter(orderIsAssignedOpen).sort((a, b) => toMs(b.assignedAt || b.createdAt) - toMs(a.assignedAt || a.createdAt));
         body = l.length ? l.map(orderItem).join('') : '<p class="text-muted text-center">ምንም የለም</p>';
     } else if (kind === 'returned') {
         title = '↩️ የተመለሱ ስራዎች';
@@ -981,6 +981,11 @@ function orderHandledNow(o) {
     return false;
 }
 const orderIsOvernightOpen = (o) => orderIsOvernight(o) && !orderHandledNow(o);
+/* 🔢 የካርድ ቁጥሮች ከአድሚን ገጽ (admin.html) ጋር አንድ ደንብ — ሁለቱም ገጾች ተመሳሳይ ቁጥር ያሳያሉ */
+/** 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው) */
+const orderIsNewOpen = (o) => !!o && o.status === 'Pending' && !orderIsReturned(o) && !orderIsOvernight(o) && !orderApptWaiting(o);
+/** 📋 የተመደበ ያልተጠናቀቀ = ለቴክኒሻን የተመደበ (Assigned) እና ቀጠሮው ያልራቀ — ሲጠናቀቅ/ሲመለስ/ሲቀጠር ከዚህ ይወጣል (ቁጥሩ ይቀንሳል) */
+const orderIsAssignedOpen = (o) => !!o && o.status === 'Assigned' && !orderHasFutureAppt(o);
 const orderIsReturnedOpen = (o) => o.status === 'Pending' && orderIsReturned(o) && !orderHandledNow(o);
 function overnightDays(o) {
     const a = new Date(overnightBaseMs(o)); a.setHours(0, 0, 0, 0);
@@ -1045,9 +1050,9 @@ function renderDashNewOrders() {
 
     // ስታቲስቲክስ
     ['dashNewOrdersBadge', 'topBadge'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = due.length; });
-    const sp = document.getElementById('statPending'); if (sp) sp.textContent = pending.length; // ጠቅላላ ያልተመደቡ (ቀጠሮ ያላቸውንም ጨምሮ)
+    const sp = document.getElementById('statPending'); if (sp) sp.textContent = visibleOrders().filter(orderIsNewOpen).length; // 🆕 ከአድሚን ገጽ እና ከ«አዲስ ትዕዛዞች» ዝርዝር ጋር አንድ ቁጥር
     const apptAssigned = visibleOrders().filter(o => o.status === 'Assigned' && orderHasFutureAppt(o));
-    document.getElementById('statAssigned').textContent = visibleOrders().filter(o => o.status === 'Assigned' && !orderHasFutureAppt(o)).length;
+    document.getElementById('statAssigned').textContent = visibleOrders().filter(orderIsAssignedOpen).length;
     document.getElementById('statScheduled').textContent = scheduled.length + apptAssigned.length;
     document.getElementById('statReturned').textContent = returned.length;
     const so = document.getElementById('statOvernight'); if (so) so.textContent = visibleOrders().filter(orderIsOvernightOpen).length;
