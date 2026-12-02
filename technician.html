@@ -1181,6 +1181,9 @@ window.heEthDay = function (k) {
         }
         .sub-questions .sub-row label { font-weight: 600; min-width: 100px; font-size: 0.85rem; }
         .sub-questions .sub-row input, .sub-questions .sub-row select { flex: 1; min-width: 120px; }
+        /* 📱 ቀን/ሰዓት መምረጫ (3 ሳጥን በአንድ ረድፍ) በትንሽ ስልክ ከካርዱ እንዳይወጣ — የ min-width ገደቡ እዚህ አይሰራም */
+        .sub-questions .sub-row > div[style*="display:grid"], .sub-questions .sub-row > .heEthTime { flex: 1 1 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+        .sub-questions .sub-row div[style*="display:grid"] select, .sub-questions .sub-row .heEthTime select { min-width: 0; width: 100%; box-sizing: border-box; }
 
         .comment-box {
             background: var(--bg);
