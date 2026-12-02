@@ -10561,7 +10561,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         }
                         // 📦 ከቴክኒሻኑ ጋር የተያዘ ያልተጠናቀቀ ስራ (ለ/ሰ/ሠ አማራጭ — ዋጋ አልተስማሙም / ስልክ አይነሳም / ሌላ) ካለም «ነጻ ነኝ» አይቻልም።
                         // ስራው ሲጠናቀቅ ወይም ወደ አድሚን እንዲመለስ ሲጸድቅ ብቻ ይከፈታል። (የተጠናቀቀና ሪፖርት የተደረገ ስራ ፈጽሞ አይከለክልም)
-                        const _heldOpen = myOrders.filter(o => techIsHeld(o) && o.status !== 'Completed');
+                        const _heldOpen = myOrders.filter(o => techIsHeld(o) && o.status !== 'Completed' && !techHeldApproved(o));
                         if (_heldOpen.length) {
                             const _hl = _heldOpen.slice(0, 4).map(o => '• #' + String(o.id).substring(0, 8) + ' ' + (o.fullName || '—') + ' (' + (o.appliance || '—') + ') — ' + techHeldLabel(o.status)).join('\n');
                             techFreeBlocked('🔒 «ነጻ ነኝ» ማለት አይችሉም — ከእርስዎ ጋር ያልተጠናቀቀ ስራ አለ፦\n' + _hl + '\nስራውን ያጠናቅቁ ወይም ወደ አድሚን እንዲመለስ ይጠይቁ', 'error');
@@ -11286,6 +11286,15 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         const TECH_HOLD_STATUSES = ['PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
         function techIsHeld(o) {
             return !!(o && o.onHold === true && TECH_HOLD_STATUSES.includes(o.status) && !o.workTag);
+        }
+        // ✅ አድሚን ያጸደቀው የተያዘ ስራ (ዋጋ አልተስማሙም / ሌላ / ስልክ አይነሳም) ነፃ ነኝ ማለትንም ሪፖርትንም አይከለክልም
+        function techHeldApproved(o) {
+            try {
+                if (!o) return false;
+                if (o.completionRequest && o.completionRequest.status === 'approved') return true;
+                if (o.holdRequest && o.holdRequest.status === 'approved') return true;
+                return !!techApprovedGone(o);
+            } catch (e) { return false; }
         }
         function techHeldJobs() {
             const ms = (v) => (v && v.toDate) ? v.toDate().getTime() : (v ? (new Date(v).getTime() || 0) : 0);
@@ -13480,10 +13489,13 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             // 🚫 ዜሮ ሪፖርት (ምንም ስራ/ገቢ/ወጪ የሌለው) ያልተጠናቀቀ ስራ ካለ አይፈቀድም — ስራ ከሌለ ብቻ በዜሮ ይላክ
             {
                 const _isZeroReport = !jobStatuses.length && totalSent <= 0 && completedCount <= 0 && notCompletedCount <= 0 && !totalIncome && !totalExpense;
-                if (_isZeroReport) {
+                // 📅 ያለፈ ቀን (ትላንት...) ዜሮ ሪፖርት በክፍት ስራ አይከለከልም — ያደረ ስራ በተጠናቀቀበት ቀን ነው ሪፖርት የሚደረገው፤ የዛሬ ስራ የትላንትን ሪፖርት አያግድም
+                const _zChosen = techReportDateChosen || getBizDateKey();
+                const _zIsPast = _zChosen < getBizDateKey();
+                if (_isZeroReport && !_zIsPast) {
                     let _open = [];
                     try { _open = (techOpenJobs() || []).filter(o => o && !o.workTag && !techApprovedGone(o)); } catch (_) { _open = []; }
-                    try { _open = _open.concat((myOrders || []).filter(o => techIsHeld(o) && !techApprovedGone(o) && !_open.includes(o))); } catch (_) {}
+                    try { _open = _open.concat((myOrders || []).filter(o => techIsHeld(o) && !techHeldApproved(o) && !_open.includes(o))); } catch (_) {}
                     if (_open.length) {
                         showToast('🚫 ያልተጠናቀቀ ስራ (' + _open.length + ') አለዎት — በዜሮ ሪፖርት መላክ አይቻልም። መጀመሪያ ስራውን «አጠናቅ» ወይም ወደ አድሚን ይመልሱ፤ ከዚያ ሪፖርት ያድርጉ። ስራ ከሌለ ብቻ በዜሮ ይላካል።', 'error');
                         return;
