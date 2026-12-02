@@ -3667,10 +3667,18 @@ document.addEventListener('click', function (e) {
         function techOpenAssignedCount(t) {
             return allOrders.filter(o => o.status === 'Assigned' && !admIsFutureAppt(o) && techOwnsOrder(t, o)).length;
         }
+        let _missCache = { ver: '', m: new Map() };
+        function techMissingCount(t) {
+            if (!t || !allDailyReports || !allDailyReports.length) return 0; // ሪፖርቶች ገና ካልተጫኑ ማንንም አትከልክል
+            const ver = allDailyReports.length + '|' + (allOrders || []).length + '|' + getBizDateKey();
+            if (_missCache.ver !== ver) _missCache = { ver, m: new Map() };
+            if (!_missCache.m.has(t.id)) { let n = 0; try { n = missingReportDays(t).length; } catch (e) {} _missCache.m.set(t.id, n); }
+            return _missCache.m.get(t.id);
+        }
         /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
         function techWorkState(t) {
             if (t.status === 'working' || techOpenAssignedCount(t) > 0) return 'busy';
-            if (t.status === 'free') return 'free'; // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
+            if (t.status === 'free') return techMissingCount(t) > 0 ? 'busy' : 'free'; // 📋 ሪፖርት ያላደረገ ነፃ መሆን አይችልም // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
             return 'off';
         }
         /* ============================================================
@@ -3737,7 +3745,8 @@ document.addEventListener('click', function (e) {
                 const ui = TECH_STATE_UI[st];
                 const nt = techNotTodayToday(t);
                 const w = techWarning(t);
-                const tags = ' (' + ui.text + ')' + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
+                const _mc = techMissingCount(t);
+                const tags = ' (' + ui.text + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
                 const addr = t.address && t.address !== '—' ? ' - ' + t.address : '';
                 const rk = _rk.get(t.id);
                 const rkTxt = rk ? ` 🏅#${rk.rank}·${rk.score}%` : '';
