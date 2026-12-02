@@ -5854,10 +5854,10 @@ document.addEventListener('click', function (e) {
             const rows = list.map(o => `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
                     <div style="flex:1; min-width:170px;">
                         <strong>👷 ${e(o.technician || o.returnRequest.by || '—')}</strong> — ${e(o.fullName || '—')} (${e(o.appliance || '—')})
-                        <div style="font-size:0.8rem; color:var(--text-muted);">${o.returnRequest.type === 'keep' ? '📌 ስራው ከቴክኒሻኑ ጋር እንዲቆይ ጠይቋል' : '↩️ ስራ መመለስ ጠይቋል'} · 🆔 #${e(String(o.id).substring(0, 8))}</div>
+                        <div style="font-size:0.8rem; color:var(--text-muted);">↩️ ስራ መመለስ ጠይቋል · 🆔 #${e(String(o.id).substring(0, 8))}</div>
                         <div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ምክንያት፦ ${e(o.returnRequest.reason || '—')}</div>
                     </div>
-                    <button class="btn btn-success btn-sm" onclick="admDecideReturn('${o.id}', true)"><i class="fas fa-check"></i> ${o.returnRequest.type === 'keep' ? 'አጽድቅ (ከቴክኒሻኑ ጋር ይቆይ)' : 'አጽድቅ (ስራው ይመለስ)'}</button>
+                    <button class="btn btn-success btn-sm" onclick="admDecideReturn('${o.id}', true)"><i class="fas fa-check"></i> አጽድቅ (ስራው ይመለስ)</button>
                     <button class="btn btn-danger btn-sm" onclick="admDecideReturn('${o.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
                 </div>`).join('');
             box.innerHTML = `<div class="card" style="margin-bottom:14px; border:1px solid #EF4444;"><div class="card-header"><h3>↩️ «ስራ መልስ» ማጽደቂያ (${list.length})</h3></div><div style="padding:10px;">${rows}</div></div>`;
@@ -5873,17 +5873,7 @@ document.addEventListener('click', function (e) {
             const short = String(orderId).substring(0, 8);
             const reason = o.returnRequest.reason || '';
             let upd, pushTitle, pushBody;
-            const keepIt = approve && o.returnRequest.type === 'keep';   // 📌 «ስራው እኔጋር ይቆይ» — ተይዞ (onHold) ለቴክኒሻኑ ክፍት ስራ ይሆናል፤ ነጻ ነኝ ማለትን አያግድም
-            if (keepIt) {
-                if (!confirm('ስራው ከቴክኒሻኑ ጋር ይቆይ? (በቴክኒሻኑ «መጠባበቂያ ስራዎች» ውስጥ ይቀመጣል — ነጻ ነኝ ማለቱን አያግድም፤ በማንኛውም ሰዓት «አጠናቅ» ማለት ይችላል)')) return;
-                upd = {
-                    status: 'Other', completionOption: 'other', otherReason: reason, completedAt: now,
-                    onHold: true, heldAt: now, heldReason: reason || 'ስራው ከቴክኒሻኑ ጋር እንዲቆይ ጸድቋል',
-                    'returnRequest.status': 'approved', 'returnRequest.decidedAt': now, 'returnRequest.decidedBy': who
-                };
-                upd.history = firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: `✅ ${who} «ስራው እኔጋር ይቆይ» ጥያቄን አጸደቀ — ምክንያት: ${reason}`, st: 'approval-approved' });
-                pushTitle = '✅ ጥያቄዎ ጸድቋል'; pushBody = `#${short} — ስራው ከእርስዎ ጋር ይቆያል (መጠባበቂያ ስራዎች ውስጥ፤ በማንኛውም ሰዓት «አጠናቅ» ማለት ይቻላል)`;
-            } else if (approve) {
+            if (approve) {
                 if (!confirm('ስራው ከቴክኒሻኑ ወጥቶ ወደ አድሚን ዳሽቦርድ ይመለስ?')) return;
                 upd = {
                     status: 'Pending', technician: '', completionOption: 'return-job', onHold: false,
@@ -5901,13 +5891,13 @@ document.addEventListener('click', function (e) {
             }
             try {
                 await db.collection('orders').doc(orderId).update(upd);
-                showToast(keepIt ? '✅ ስራው ከቴክኒሻኑ ጋር እንዲቆይ ጸድቋል' : approve ? '✅ ስራው ወደ አድሚን ተመልሷል' : '✅ ውድቅ ተደርጎ ለቴክኒሻኑ ተላከ', 'success');
+                showToast(approve ? '✅ ስራው ወደ አድሚን ተመልሷል' : '✅ ውድቅ ተደርጎ ለቴክኒሻኑ ተላከ', 'success');
             } catch (err) { showToast('❌ ' + err.message, 'error'); return; }
-            try { db.collection('activity').add({ user: who, action: approve ? 'return_approved' : 'return_rejected', details: `ስራ #${short} — ${techName}: ${keepIt ? 'እኔጋር ይቆይ ጸድቋል' : approve ? 'መመለስ ጸድቋል' : 'ውድቅ — ' + upd['returnRequest.rejectReason']}`, timestamp: now }).catch(() => {}); } catch (e) {}
+            try { db.collection('activity').add({ user: who, action: approve ? 'return_approved' : 'return_rejected', details: `ስራ #${short} — ${techName}: ${approve ? 'መመለስ ጸድቋል' : 'ውድቅ — ' + upd['returnRequest.rejectReason']}`, timestamp: now }).catch(() => {}); } catch (e) {}
             try {
                 if (techId) await db.collection('pushQueue').add({ toStaffId: techId, title: pushTitle, body: pushBody, locationUrl: location.origin + location.pathname.replace(/[^/]*$/, 'technician.html'), createdAt: Date.now(), sent: false });
             } catch (pe) { console.warn('return decision push failed (non-fatal)', pe); }
-            if (approve && !keepIt) {
+            if (approve) {
                 try { callWorker('pushNotify', { audience: ['newOrders'], title: `↩️ ስራ ተመለሰ - ${techName}`, body: `#${short} — ${reason}`, url: new URL('new-orders.html', location.href).href }).catch(() => {}); } catch (e) {}
                 try { if (typeof sendCustomerSmsFor === 'function') sendCustomerSmsFor('return-job', orderId); } catch (e) {}
             }
