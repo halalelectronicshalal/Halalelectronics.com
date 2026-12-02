@@ -5104,6 +5104,9 @@ document.addEventListener('click', function (e) {
         // ============================================================
         const MISS_RULE_START = '2026-11-21';
         let missOpen = false;
+        const MISS_BUNDLE_OVER = 5;          // ከ 5 ቀን በላይ ያላደረገ ቴክኒሻን ቀናቱ በአንድ እቅፍ ይጠቃለላል
+        const missBundleOpen = new Set();    // የተከፈቱ እቅፎች (ዝርዝሩ ሲታደስ እንዳይዘጉ)
+        function missBundleToggle(id, open) { if (open) missBundleOpen.add(id); else missBundleOpen.delete(id); }
 
         // 🔧 ሪፖርቱ የማን ነው? — technicianId ከተመሳሰለ አዎ፤ ሪፖርቱ መለያ ከሌለው ወይም መለያው ከማንም አሁን ካለ ቴክኒሻን ጋር የማይመሳሰል (የድሮ/የተለወጠ መለያ) ከሆነ በስም ይመሳሰላል።
         //    ድሮ በመለያ ብቻ ነበር፤ መለያው የተለየ ቴክኒሻን «ሪፖርት አልላኩም» ይባል ነበር ምንም ሪፖርት ቢልክም።
@@ -5170,7 +5173,9 @@ document.addEventListener('click', function (e) {
                                 <strong style="flex:1 1 0; min-width:0; overflow-wrap:anywhere;">👤 ${escHtml(x.t.name || '—')}</strong>
                                 <span class="status-badge status-pending" style="flex:0 0 auto;">⚠️ ${x.days.length} ቀን</span>
                             </label>
-                            <div style="font-size:.82rem; margin-top:6px; line-height:1.6;">${x.days.map(k => `<span style="display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:8px; background:rgba(220,38,38,.1); color:#B91C1C;">📅 ${escHtml(eth(k))}</span>`).join('')}</div>
+                            <div style="font-size:.82rem; margin-top:6px; line-height:1.6;">${x.days.length > MISS_BUNDLE_OVER
+                                ? `<details ${missBundleOpen.has(x.t.id) ? 'open' : ''} ontoggle="missBundleToggle('${escHtml(x.t.id)}', this.open)"><summary style="cursor:pointer; font-weight:700; color:#B91C1C; padding:4px 0;">📦 ${x.days.length} ቀን ሪፖርት አላደረገም (${escHtml(eth(x.days[0]))} — ${escHtml(eth(x.days[x.days.length - 1]))}) · ዝርዝር ለማየት ይንኩ</summary>${x.days.map(k => `<span style="display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:8px; background:rgba(220,38,38,.1); color:#B91C1C;">📅 ${escHtml(eth(k))}</span>`).join('')}</details>`
+                                : x.days.map(k => `<span style="display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:8px; background:rgba(220,38,38,.1); color:#B91C1C;">📅 ${escHtml(eth(k))}</span>`).join('')}</div>
                         </div>`).join('')}
                     </div>
                 </div>`;
