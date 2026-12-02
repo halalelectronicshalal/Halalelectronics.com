@@ -7809,7 +7809,7 @@ ${locationLine}
                     orderType: workType,
                     orderTypeLabel: WORK_TYPE_LABELS[workType] || WORK_TYPE_LABELS.new,
                     preferredDay: preferredDay,
-                    problem: problem || 'በስልክ የተደወለ ስራ',
+                    problem: problem,   // ባዶ ከሆነ ባዶ ይቀመጣል (ቀድሞ «በስልክ የተደወለ ስራ» በራስ-ሰር ይገባ ነበር)
                     status: 'Pending',
                     source: (document.getElementById('phoneOrderChannel') || {}).value || 'phone_admin', // ✅ NEW: ከድህረ ገጽ ሳይሆን አድሚን በእጅ የመዘገበው ስራ መሆኑን ለመለየት
                     createdBy: 'admin',
