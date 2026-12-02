@@ -9967,7 +9967,7 @@ ${locationLine}
                     preferredDay: preferredDay,                            // ለማሳያ (ቀን + ሰዓት ጽሁፍ)
                     appointmentDate: apptKey,                              // 📅 YYYY-MM-DD (ኦፕሬተር ገጽ ጋር አንድ አይነት መስክ)
                     appointmentTime: apptTime,                             // 🕒 HH:MM (24 ሰዓት፤ ባዶ = ሰዓት አልተመረጠም)
-                    problem: problem || 'በስልክ የተደወለ ስራ',
+                    problem: problem,   // ባዶ ከሆነ ባዶ ይቀመጣል (ቀድሞ «በስልክ የተደወለ ስራ» በራስ-ሰር ይገባ ነበር)
                     status: 'Pending',
                     source: (document.getElementById('phoneOrderChannel') || {}).value || 'phone_admin', // ✅ NEW: ከድህረ ገጽ ሳይሆን አድሚን በእጅ የመዘገበው ስራ መሆኑን ለመለየት
                     createdBy: 'admin',
