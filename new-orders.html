@@ -254,8 +254,8 @@ function techOpenAssignedCount(t) {
 /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
 function techWorkState(t) {
     if (t.status === 'working' || techOpenAssignedCount(t) > 0) return 'busy';
-    if (t.status === 'off-duty') return 'off';
-    return 'free';
+    if (t.status === 'free') return 'free'; // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
+    return 'off';
 }
 /* ============================================================
    🏅 የቴክኒሻን ራንክ — 50% ባስገባው ገቢ + 50% ጠቅላላ የስራ አፈጻጸም (ባለፉት 30 ቀናት ሪፖርቶች)
@@ -1103,10 +1103,8 @@ function renderFreeAnnounce() {
     const card = document.getElementById('freeAnnounceCard'); if (!card) return;
     const since = startOfTodayMs();
     const rows = fieldTechs()
-        .filter(t => toMs(t.freeAnnouncedAt) >= since && t.status === 'free')
-        // ስራ የተመደበለት ቴክኒሻን ከዝርዝሩ ይጠፋል — አዲስ «ነፃ ነኝ» እስከሚልክ ድረስ
-        .filter(t => toMs(t.lastAssignedAt) <= toMs(t.freeAnnouncedAt) &&
-            !allOrders.some(o => o.status === 'Assigned' && techOwnsOrder(t, o) && toMs(o.assignedAt) > toMs(t.freeAnnouncedAt)))
+        // 🟢 ከካርዱና ከምርጫው ጋር አንድ ትርጉም፦ techWorkState(t)==='free'
+        .filter(t => techWorkState(t) === 'free')
         .sort((a, b) => toMs(b.freeAnnouncedAt) - toMs(a.freeAnnouncedAt));
     card.style.display = rows.length ? '' : 'none';
     document.getElementById('freeAnnounceBadge').textContent = rows.length;
