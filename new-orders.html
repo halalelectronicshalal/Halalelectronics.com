@@ -194,6 +194,7 @@ function hiddenFromDispatcher(o) { return !!o && !isAdminUser() && (o.orderType 
 function visibleOrders() { return allOrders.filter(o => !hiddenFromDispatcher(o)); }
 let allTechnicians = [];
 let allDailyReports = [];
+let allDailyReportsLoaded = false;
 let ordersFirstLoadDone = false;
 const _urlParams = new URLSearchParams(location.search);
 let highlightOrderId = _urlParams.get('assignOrder') || null;   // ከቴሌግራም "መድብ" ቁልፍ
@@ -251,10 +252,50 @@ function techOwnsOrder(t, o) {
 function techOpenAssignedCount(t) {
     return allOrders.filter(o => o.status === 'Assigned' && !orderHasFutureAppt(o) && techOwnsOrder(t, o)).length;
 }
+
+/* 📋 ሪፖርት ያላደረገ ቴክኒሻን ነፃ መሆን አይችልም — ከ admin.html «ሪፖርት ያላደረጉ ቴክኒሻኖች» ካርድ ጋር አንድ ህግ (ከ 2026-11-21 ጀምሮ፣ ከዛሬ በፊት ያሉ ቀናት) */
+const MISS_RULE_START = '2026-11-21';
+function _bizKey(ms) { const d = new Date(ms - (8 * 60 + 30) * 60000); return getDateKey(d); }
+function repBelongsTo(t, r) {
+    if (!t || !r) return false;
+    if (r.technicianId && r.technicianId === t.id) return true;
+    if (t.name && r.technicianName === t.name) {
+        if (!r.technicianId) return true;
+        return !(allTechnicians || []).some(x => x && x.id === r.technicianId);
+    }
+    return false;
+}
+function missingReportDays(tech) {
+    const yk = _bizKey(Date.now() - 86400000);
+    const have = new Set((allDailyReports || []).filter(r => repBelongsTo(tech, r)).map(r => String(r.dateKey || '').slice(0, 10)));
+    let first = '';
+    const note = (k) => { k = String(k || '').slice(0, 10); if (k && (!first || k < first)) first = k; };
+    have.forEach(note);
+    (allOrders || []).forEach(o => {
+        if (String(o.technician || '').trim() !== String(tech.name || '').trim() || !o.createdAt) return;
+        const ms = toMs(o.createdAt); if (ms) note(_bizKey(ms));
+    });
+    const out = [];
+    if (!first) return out;
+    let k = first < MISS_RULE_START ? MISS_RULE_START : first, g = 0;
+    while (k <= yk && g++ < 400) {
+        if (!have.has(k)) out.push(k);
+        const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); k = getDateKey(d);
+    }
+    return out;
+}
+let _missCache = { ver: '', m: new Map() };
+function techMissingCount(t) {
+    if (!t || !allDailyReportsLoaded) return 0; // ሪፖርቶች ገና ካልተጫኑ ማንንም አትከልክል
+    const ver = (allDailyReports || []).length + '|' + (allOrders || []).length + '|' + _bizKey(Date.now());
+    if (_missCache.ver !== ver) _missCache = { ver, m: new Map() };
+    if (!_missCache.m.has(t.id)) { let n = 0; try { n = missingReportDays(t).length; } catch (e) {} _missCache.m.set(t.id, n); }
+    return _missCache.m.get(t.id);
+}
 /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
 function techWorkState(t) {
     if (t.status === 'working' || techOpenAssignedCount(t) > 0) return 'busy';
-    if (t.status === 'free') return 'free'; // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
+    if (t.status === 'free') return techMissingCount(t) > 0 ? 'busy' : 'free'; // 📋 ሪፖርት ያላደረገ ነፃ መሆን አይችልም // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
     return 'off';
 }
 /* ============================================================
@@ -320,7 +361,8 @@ function techOptionsHtml() {
         const ui = TECH_STATE_UI[st];
         const nt = techNotTodayToday(t);
         const w = techWarning(t);
-        const tags = ' (' + ui.text + ')' + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
+        const _mc = techMissingCount(t);
+        const tags = ' (' + ui.text + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
         const addr = t.address && t.address !== '—' ? ' - ' + t.address : '';
         const rk = _rk.get(t.id);
         const rkTxt = rk ? ` 🏅#${rk.rank}·${rk.score}%` : '';
@@ -1207,9 +1249,11 @@ function listenRankReset() {
 function loadDailyReports() {
     // ለራንክ — ባለፉት 30 ቀናት ብቻ
     const c = new Date(); c.setDate(c.getDate() - TECH_RANK_DAYS);
-    db.collection('dailyReports').where('dateKey', '>=', getDateKey(c)).onSnapshot((snapshot) => {
+    const _from = getDateKey(c) < MISS_RULE_START ? getDateKey(c) : MISS_RULE_START; // ሪፖርት ያላደረጉ ቀናትን ለመፈተሽ ከህጉ መጀመሪያ ጀምሮ
+    db.collection('dailyReports').where('dateKey', '>=', _from).onSnapshot((snapshot) => {
         allDailyReports = [];
         snapshot.forEach(doc => { const d = doc.data(); d.id = doc.id; allDailyReports.push(d); });
+        allDailyReportsLoaded = true;
         renderDashNewOrders();
     }, (e) => console.warn('dailyReports listener', e));
 }
