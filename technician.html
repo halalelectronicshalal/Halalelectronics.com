@@ -2816,8 +2816,9 @@ document.addEventListener('click', function (e) {
                                 <small id="techPctAutoNote" style="color:var(--success); font-size:0.75rem; display:block; margin-top:2px;"></small>
                             </div>
                             <div class="field">
-                                <label>👨‍🔧 የባለሙያ ድርሻ (ብር)</label>
-                                <input type="text" id="reportTechShareAmount" placeholder="0" readonly />
+                                <label>👨‍🔧 የባለሙያ ድርሻ (ብር) <b style="color:var(--primary,#1d4ed8);">✏️ መጠኑን እዚህም መጻፍ ይቻላል</b></label>
+                                <input type="text" inputmode="decimal" id="reportTechShareAmount" placeholder="0" />
+                                <small style="color:var(--text-muted,#8a8f98); display:block; margin-top:2px;">ፐርሰንት ከጻፉ ብሩ ራሱ ይሞላል፤ የብሩን መጠን ከጻፉ ደግሞ ፐርሰንቱ ራሱ ይሞላል</small>
                             </div>
                             <div class="field">
                                 <label>🏢 ለድርጅቱ የሚደርስ (ብር)</label>
@@ -9942,10 +9943,25 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 // 🔢 ፐርሰንት፦ ቁጥር ብቻ፣ ከ 2 አሃዝ (ከ 99) በላይ አይፈቀድም — ከ bindDecimalField በፊት ይሰራል ስለዚህ ስሌቱ የተጣራውን ዋጋ ያነባል
                 _pc.maxLength = 6;
                 _pc.addEventListener('input', function () { const v = this.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d*)\./, '$1').slice(0, 6); if (v !== this.value) this.value = v; });
+                _pc.addEventListener('input', function (ev) { if (ev && ev.isTrusted !== false) { const _a = document.getElementById('reportTechShareAmount'); if (_a) delete _a.dataset.userAmt; } });
                 bindDecimalField(_pc);
                 // ተጠቃሚው ራሱ ፐርሰንቱን ከጻፈ በ «አጠናቅ» የገባውን ድርሻ አይተካውም
                 _pc.addEventListener('input', function (ev) { if (ev && ev.isTrusted !== false) { if (String(this.value || '').trim() === '') { delete this.dataset.userPct; } else { this.dataset.userPct = '1'; } delete this.dataset.autoPct; } });
             }, 'bindDecimalField reportTechSharePercent');
+            // ✅ የባለሙያ ድርሻ በብር ሲጻፍ ፐርሰንቱ ራሱ ይሞላል (ፐርሰንት ሲጻፍ ደግሞ ብሩ ራሱ ይሞላል — calcProfit)
+            safe(() => {
+                const _am = document.getElementById('reportTechShareAmount');
+                const _pc2 = document.getElementById('reportTechSharePercent');
+                _am.addEventListener('input', function (ev) {
+                    if (ev && ev.isTrusted === false) return;
+                    const v = this.value.replace(/,/g, '.').replace(/[^0-9.]/g, '').replace(/^(\d*\.\d*)\./, '$1');
+                    if (v !== this.value) this.value = v;
+                    if (v === '' || !isFinite(Number(v))) { delete this.dataset.userAmt; }
+                    else { this.dataset.userAmt = v; if (_pc2) { _pc2.dataset.userPct = '1'; delete _pc2.dataset.autoPct; } }
+                    calcProfit();
+                });
+                _am.addEventListener('blur', function () { calcProfit(); });
+            }, 'bind reportTechShareAmount');
             safe(() => { bindDecimalField(document.getElementById('reportDeposited')); }, 'bindDecimalField reportDeposited');
 
             // ✅ NEW: "የተላኩ ስራዎች ብዛት" ሲፃፍ/ሲቀየር በራሱ በቁጥሩ ልክ "የስራ አይነት" ማስገቢያዎች ይከፈታሉ
@@ -10150,8 +10166,17 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     if (_note) _note.textContent = '';
                 }
             } catch (e) { console.warn('per-job share calc failed', e); }
+            // ✏️ ቴክኒሻኑ የድርሻውን መጠን በብር ከጻፈ — ያ መጠን ይጸናል፤ ፐርሰንቱ ከእሱ ይወጣል (ከትርፍ አይበልጥም)
+            const _amEl = document.getElementById('reportTechShareAmount');
+            if (_amEl && _amEl.dataset.userAmt !== undefined && _amEl.dataset.userAmt !== '') {
+                let _ua = parseFloat(_amEl.dataset.userAmt) || 0;
+                _ua = Math.max(0, Math.min(_ua, profit > 0 ? profit : 0));
+                techShareAmount = _ua;
+                _pcEl.dataset.userPct = '1'; delete _pcEl.dataset.autoPct;
+                _pcEl.value = profit > 0 ? String(Math.round(_ua / profit * 10000) / 100) : '0';
+            }
             const companyAmount = profit - techShareAmount;
-            document.getElementById('reportTechShareAmount').value = techShareAmount.toFixed(2);
+            if (!(_amEl && document.activeElement === _amEl && _amEl.dataset.userAmt !== undefined)) _amEl.value = techShareAmount.toFixed(2);
             document.getElementById('reportCompanyAmount').value = companyAmount.toFixed(2);
         }
 
@@ -13391,6 +13416,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             if ($('reportRemarks')) delete $('reportRemarks').dataset.userEdited;
             window.techReportPctJobs = [];
             if ($('reportTechSharePercent')) { delete $('reportTechSharePercent').dataset.userPct; delete $('reportTechSharePercent').dataset.autoPct; }
+            if ($('reportTechShareAmount')) delete $('reportTechShareAmount').dataset.userAmt;
             if ($('techPctAutoNote')) $('techPctAutoNote').textContent = '';
             try { techRenderExtraWorkCard([]); } catch (e) {}
             renderWorkTypeInputs(0);
