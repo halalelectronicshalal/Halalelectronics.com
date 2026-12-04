@@ -10134,6 +10134,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             let sharePercent = parseFloat(_pcEl.value) || 0;
             sharePercent = Math.max(0, Math.min(100, sharePercent));
             let techShareAmount = profit * (sharePercent / 100);
+            let _perActive = false, _perAll = false, _perSh = 0, _perPr = 0; // 🔒 ከ «አጠናቅ» የገባ የስራ ድርሻ (ፐርሰንት) — በዋናው ሪፖርት % አይቀየርም
             // 📊 በ «አጠናቅ» ለእያንዳንዱ ስራ የገባ የባለሙያ ድርሻ (%) — ተጠቃሚው በሪፖርቱ % እራሱ ካልጻፈ እና ገቢውን በእጅ ካልቀየረ ብቻ
             try {
                 const _incEl = document.getElementById('reportTotalIncome');
@@ -10147,14 +10148,16 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     //    በራስ-ሰር የተሞላ ከሆነ ቀሪው ለድርጅቱ ይቀራል፤ ባለሙያው ራሱ ፐርሰንት ከጻፈ ብቻ በዚያ ይሰላል።
                     const _rate = _pcEl.dataset.autoPct ? 0 : sharePercent;
                     techShareAmount = sh + (profit - pr) * (_rate / 100);
+                    _perActive = true; _perSh = sh; _perPr = pr;
                     // ትርፍ የሌለው (0) ስራ ድርሻ አያስፈልገውም — ሌሎች ሁሉ % ካላቸው ቦታው ዝግ ይሆናል
                     const _all = _jobs.every(j => j.pct !== null || j.profit === 0);
+                    _perAll = _all;
                     if (_all) {
                         const eff = profit !== 0 ? Math.max(0, Math.min(100, techShareAmount / profit * 100)) : 0;
                         _pcEl.value = String(Math.round(eff * 100) / 100);
                         _pcEl.dataset.autoPct = '1';
-                        _pcEl.readOnly = false; _pcEl.style.background = '';   // ✏️ ክፍት ነው — ካልተመቸ በእጅ ፐርሰንት መጻፍ ይቻላል (ባዶ ካደረጉት ወደ ራስ-ሰር ይመለሳል)
-                        if (_note) _note.textContent = '✅ ከ «አጠናቅ» ለእያንዳንዱ ስራ በገባው ድርሻ (ብር) በራስ-ሰር ተሰልቷል — ፐርሰንቱ የድምሩ ውጤት ነው። ማስተካከል ከፈለጉ በእጅ ይጻፉ (ባዶ ካደረጉት ወደ ራስ-ሰር ይመለሳል)';
+                        _pcEl.readOnly = false; _pcEl.style.background = '';   // ✏️ ክፍት ነው — ካልተመቸ በእጅ ፐርሰንት መጻፍ ይቻላል
+                        if (_note) _note.textContent = '✅ ከ «አጠናቅ» ለእያንዳንዱ ስራ በገባው ድርሻ በራስ-ሰር ተሰልቷል። በሪፖርቱ ላይ % ወይም ብር ቢጽፉ ለሪፖርቱ ድምር ብቻ ይቀየራል — በ«አጠናቅ» ለእያንዳንዱ ስራ የገባው ድርሻ ከስራው ጋር ባለበት ይቀመጣል።';
                     } else {
                         _pcEl.readOnly = false; _pcEl.style.background = '';
                         if (_pcEl.dataset.autoPct) { _pcEl.value = ''; delete _pcEl.dataset.autoPct; }
