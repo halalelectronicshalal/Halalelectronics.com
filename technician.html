@@ -13570,6 +13570,28 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 }
             }
 
+            // ✅ ከመላኩ በፊት የድርሻ ማረጋገጫ — «ለእርስዎ X ብር · ለድርጅት Y ብር»። ልክ ከሆነ «እሺ» ይላል፤ ልክ ካልሆነ «ተመለስ» ብሎ ፎርሙ ላይ ያስተካክላል (ምንም አይላክም፣ ምንም አይጠፋም)
+            if (totalIncome > 0 || profit !== 0 || techShareAmount !== 0) {
+                const _f = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+                const _ok = confirm(
+                    '🧮 ድርሻዎን ያረጋግጡ\n\n' +
+                    '💰 ገቢ: ' + _f(totalIncome) + ' ብር\n' +
+                    '💸 ወጪ: ' + _f(totalExpense) + ' ብር\n' +
+                    '📈 ትርፍ: ' + _f(profit) + ' ብር\n' +
+                    '📊 የእርስዎ ድርሻ: ' + _f(techSharePercent) + '%\n\n' +
+                    '👷 ለእርስዎ: ' + _f(techShareAmount) + ' ብር\n' +
+                    '🏢 ለድርጅት: ' + _f(companyAmount) + ' ብር\n\n' +
+                    '✅ ልክ ከሆነ «እሺ» ይበሉ — ሪፖርቱ ይላካል\n' +
+                    '🔙 ልክ ካልሆነ «ተመለስ/Cancel» ይበሉ — ድርሻውን አስተካክለው እንደገና ይላኩ'
+                );
+                if (!_ok) {
+                    showToast('🔙 ተመልሰዋል — የድርሻ (%) ወይም የገንዘብ መጠኑን አስተካክለው እንደገና ይላኩ', 'info');
+                    const _pe = document.getElementById('reportTechSharePercent');
+                    if (_pe) { if (_pe.scrollIntoView) _pe.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { _pe.focus(); } catch (e) {} }
+                    return;
+                }
+            }
+
             // ✅ NEW: "የተላኩ ስራዎች ብዛት" ልክ የተመዘገቡ የስራ አይነቶች
             const workTypes = Array.from(document.querySelectorAll('.work-type-input'))
                 .map(i => i.value.trim())
