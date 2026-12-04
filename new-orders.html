@@ -292,10 +292,62 @@ function techMissingCount(t) {
     if (!_missCache.m.has(t.id)) { let n = 0; try { n = missingReportDays(t).length; } catch (e) {} _missCache.m.set(t.id, n); }
     return _missCache.m.get(t.id);
 }
+
+/* 🌙 ያደረ ያልተላከ ሪፖርት — ከቴክኒሻን ገጽ ህግ (techOvernightBlockers.unreported) ጋር አንድ ነው፦
+   ከዛሬ በፊት የተዘጋ (ወይም ከተመዘገበበት ቀን በኋላ የተዘጋ) ስራ ሪፖርት ካልተደረገበት ቴክኒሻኑ «ነጻ» መሆን አይችልም። */
+function ovnApptFuture(o) {
+    if (!(o && o.rescheduledFrom && o.rescheduledDate)) return false;
+    const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(o.rescheduledDate)); if (!d) return false;
+    const tm = /^(\d{1,2}):(\d{2})/.exec(String(o.rescheduledTime || ''));
+    const ms = new Date(+d[1], +d[2] - 1, +d[3], tm ? +tm[1] : 0, tm ? +tm[2] : 0, 0, 0).getTime();
+    return ms > Date.now();
+}
+function ovnBaseKey(o) {
+    const k = (v) => { const m = toMs(v); return m ? _bizKey(m) : ''; };
+    const ap = String((o && ((o.rescheduledFrom && o.rescheduledDate) || o.appointmentDate)) || '').slice(0, 10);
+    const apKey = /^\d{4}-\d{2}-\d{2}$/.test(ap) ? ap : '';
+    return [k(o && o.createdAt), k(o && o.assignedAt), k(o && o.returnedAt), apKey].reduce((m, x) => x > m ? x : m, '');
+}
+function techUnreportedOvernightJobs(t) {
+    if (!t) return [];
+    const reps = (allDailyReports || []).filter(r => repBelongsTo(t, r));
+    const reported = new Set(), approved = new Set();
+    reps.forEach(r => (Array.isArray(r.jobStatuses) ? r.jobStatuses : []).forEach(j => {
+        if (!j || !j.orderId) return;
+        const key = j.orderId + '|' + (j.status === 'completed' ? 'C' : 'N');
+        reported.add(key); if (r.approved === true) approved.add(key);
+    }));
+    const today = _bizKey(Date.now());
+    return (allOrders || []).filter(o => {
+        if (!o || o.convertedInReportId || o.workTag) return false;
+        if (o.status === 'Pending' || o.status === 'Assigned') return false;
+        if (!techOwnsOrder(t, o)) return false;
+        if (ovnApptFuture(o)) return false;
+        const cm = toMs(o.completedAt) || toMs(o.createdAt); if (!cm) return false;
+        const closeKey = _bizKey(cm);
+        if (closeKey < MISS_RULE_START) return false;
+        const base = ovnBaseKey(o);
+        const overnight = !!base && base < closeKey && closeKey < today; // ያደረ = ከተዘጋበት ቀን በፊት የጀመረ፤ ዛሬ የተዘጋ በዛሬው ሪፖርት ይካተታል (ነጻን አይከለክልም)
+        if (!overnight) return false;
+        const key = o.id + '|' + (o.status === 'Completed' ? 'C' : 'N');
+        if (reported.has(key)) return false; // ሪፖርት ከተደረገበት (አድሚን ባያጸድቅም) አይከለክልም
+        // የዚያ ቀን ሪፖርት ጸድቋል (ከመዘጋቱ በኋላ የተላከ) → እንደተሸፈነ
+        if (reps.some(r => r.approved === true && String(r.dateKey || '').slice(0, 10) === closeKey && (!toMs(r.submittedAt) || toMs(r.submittedAt) >= cm - 60000))) return false;
+        return true;
+    });
+}
+let _ovnCache = { ver: '', m: new Map() };
+function techOvnCount(t) {
+    if (!t || !allDailyReportsLoaded) return 0;
+    const ver = (allDailyReports || []).reduce((n, r) => n + 1 + (r && Array.isArray(r.jobStatuses) ? r.jobStatuses.length : 0) + (r && r.approved ? 1 : 0), 0) + '|' + (allOrders || []).length + '|' + _bizKey(Date.now());
+    if (_ovnCache.ver !== ver) _ovnCache = { ver, m: new Map() };
+    if (!_ovnCache.m.has(t.id)) { let n = 0; try { n = techUnreportedOvernightJobs(t).length; } catch (e) {} _ovnCache.m.set(t.id, n); }
+    return _ovnCache.m.get(t.id);
+}
 /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
 function techWorkState(t) {
     if (t.status === 'working' || techOpenAssignedCount(t) > 0) return 'busy';
-    if (t.status === 'free') return techMissingCount(t) > 0 ? 'busy' : 'free'; // 📋 ሪፖርት ያላደረገ ነፃ መሆን አይችልም // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
+    if (t.status === 'free') return (techMissingCount(t) > 0 || techOvnCount(t) > 0) ? 'busy' : 'free'; // 📋 ሪፖርት ያላደረገ ነፃ መሆን አይችልም // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
     return 'off';
 }
 /* ============================================================
@@ -362,7 +414,7 @@ function techOptionsHtml() {
         const nt = techNotTodayToday(t);
         const w = techWarning(t);
         const _mc = techMissingCount(t);
-        const tags = ' (' + ui.text + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
+        const tags = ' (' + ui.text + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
         const addr = t.address && t.address !== '—' ? ' - ' + t.address : '';
         const rk = _rk.get(t.id);
         const rkTxt = rk ? ` 🏅#${rk.rank}·${rk.score}%` : '';
