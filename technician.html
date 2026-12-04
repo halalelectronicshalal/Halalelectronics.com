@@ -10154,7 +10154,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     _perAll = _all;
                     if (_all) {
                         const eff = profit !== 0 ? Math.max(0, Math.min(100, techShareAmount / profit * 100)) : 0;
-                        _pcEl.value = String(Math.round(eff * 100) / 100);
+                        if (document.activeElement !== _pcEl) _pcEl.value = String(Math.round(eff * 100) / 100); // ሲጽፉ ዋጋውን አትተካ
                         _pcEl.dataset.autoPct = '1';
                         _pcEl.readOnly = false; _pcEl.style.background = '';   // ✏️ ክፍት ነው — ካልተመቸ በእጅ ፐርሰንት መጻፍ ይቻላል
                         if (_note) _note.textContent = '✅ ከ «አጠናቅ» ለእያንዳንዱ ስራ በገባው ድርሻ በራስ-ሰር ተሰልቷል። በሪፖርቱ ላይ % ወይም ብር ቢጽፉ ለሪፖርቱ ድምር ብቻ ይቀየራል — በ«አጠናቅ» ለእያንዳንዱ ስራ የገባው ድርሻ ከስራው ጋር ባለበት ይቀመጣል።';
@@ -10176,10 +10176,10 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 _ua = Math.max(0, Math.min(_ua, profit > 0 ? profit : 0));
                 techShareAmount = _ua;
                 _pcEl.dataset.userPct = '1'; delete _pcEl.dataset.autoPct;
-                _pcEl.value = profit > 0 ? String(Math.round(_ua / profit * 10000) / 100) : '0';
+                if (document.activeElement !== _pcEl) _pcEl.value = profit > 0 ? String(Math.round(_ua / profit * 10000) / 100) : '0';
             }
             const companyAmount = profit - techShareAmount;
-            if (!(_amEl && document.activeElement === _amEl && _amEl.dataset.userAmt !== undefined)) _amEl.value = techShareAmount.toFixed(2);
+            if (_amEl && document.activeElement !== _amEl) _amEl.value = techShareAmount.toFixed(2); // ሲጽፉ (ሲሰርዙ) ሳጥኑን አትተካ — ሲወጡ ብቻ ይሞላል
             document.getElementById('reportCompanyAmount').value = companyAmount.toFixed(2);
         }
 
