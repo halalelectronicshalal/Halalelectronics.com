@@ -10327,9 +10327,10 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const closeKey = getBizDateKey(d);
             if (!closeKey) return false;
             if (closeKey < TECH_OVN_RULE_START) return false; // ህጉ ከመጀመሩ በፊት የተዘጉ አይቆጠሩም
-            if (closeKey < getBizDateKey()) return true;        // ከዛሬ በፊት የተዘጋ
+            // 🌙 «ያደረ» ማለት ስራው ከተዘጋበት ቀን በፊት የጀመረ ብቻ ነው። በዚያው ቀን የተመዘገበና የተዘጋ ስራ (ለምሳሌ ሐሙስ ተሰርቶ አርብ የታየ) ያደረ አይደለም
             const baseKey = techJobBaseKey(o);
-            return !!baseKey && baseKey < closeKey;              // ዛሬ ተዘግቷል ግን ከትላንት/ከዚያ በፊት የጀመረ
+            // 🌙 ዛሬ የተዘጋ ያደረ ስራ በዛሬው ሪፖርት ይካተታል — ዛሬ ሪፖርት ባይደረግም «ነጻ ነኝ»ን አይከለክልም፤ ከዛሬ በፊት የተዘጋ ብቻ ይከለክላል
+            return !!baseKey && baseKey < closeKey && closeKey < getBizDateKey();
         }
         // 🆕 ስራው በተዘጋበት ቀን የተላከ እና በአድሚን የጸደቀ ሪፖርት (ከመዘጋቱ በኋላ የተላከ) ካለ ስራው እንደተሸፈነ ይቆጠራል
         function techDayApprovedCovers(o) {
@@ -10561,7 +10562,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         }
                         // 📦 ከቴክኒሻኑ ጋር የተያዘ ያልተጠናቀቀ ስራ (ለ/ሰ/ሠ አማራጭ — ዋጋ አልተስማሙም / ስልክ አይነሳም / ሌላ) ካለም «ነጻ ነኝ» አይቻልም።
                         // ስራው ሲጠናቀቅ ወይም ወደ አድሚን እንዲመለስ ሲጸድቅ ብቻ ይከፈታል። (የተጠናቀቀና ሪፖርት የተደረገ ስራ ፈጽሞ አይከለክልም)
-                        const _heldOpen = myOrders.filter(o => techIsHeld(o) && o.status !== 'Completed' && !techHeldApproved(o));
+                        const _pendingReq = (o) => ['completionRequest', 'holdRequest', 'returnRequest'].some(k => o[k] && o[k].status === 'pending');
+                        // ⏳ የአድሚን ውሳኔ እየተጠበቀ ያለ የተያዘ ስራ ብቻ ይከለክላል፤ የጸደቀ ወይም በመጠባበቂያ የተያዘ (ውሳኔ የማይጠብቅ) አይከለክልም
+                        const _heldOpen = myOrders.filter(o => techIsHeld(o) && o.status !== 'Completed' && !techHeldApproved(o) && _pendingReq(o));
                         if (_heldOpen.length) {
                             const _hl = _heldOpen.slice(0, 4).map(o => '• #' + String(o.id).substring(0, 8) + ' ' + (o.fullName || '—') + ' (' + (o.appliance || '—') + ') — ' + techHeldLabel(o.status)).join('\n');
                             techFreeBlocked('🔒 «ነጻ ነኝ» ማለት አይችሉም — ከእርስዎ ጋር ያልተጠናቀቀ ስራ አለ፦\n' + _hl + '\nስራውን ያጠናቅቁ ወይም ወደ አድሚን እንዲመለስ ይጠይቁ', 'error');
@@ -11810,9 +11813,11 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
 
             try {
                 const today = getBizDateKey(); // የስራ ቀን (ጠዋት 2:30 ኢት. ይቀየራል)
-                // ⏰ ያደረ ስራ በተመዘገበበት ቀን ይመዘገባል (ትላንት የተመዘገበ ዛሬ ቢጠናቀቅ ገቢ/ወጪው በትላንት ቀን ይሆናል)
+                // ⏰ ያደረ ስራ ገቢ/ወጪ በተጠናቀቀበት ቀን (ዛሬ) ይመዘገባል፤ «ያደረ» ምልክት + የተመዘገበበት ቀን ብቻ ይቀመጣል
                 const _jobOrder = myOrders.find(o => o.id === orderId);
-                const jobDay = (_jobOrder && techIsOvernightOrder(_jobOrder)) ? techOrderDateKey(_jobOrder) : today;
+                const _ovnJob = !!(_jobOrder && techIsOvernightOrder(_jobOrder));
+                const _regDay = _ovnJob ? techOrderDateKey(_jobOrder) : '';
+                const jobDay = today;
                 const _wasHeld = !skipMain && techIsHeld(_jobOrder);
                 const orderUpdate = skipMain ? Promise.resolve() : db.collection('orders').doc(orderId).update({
                     status: 'Completed',
@@ -11836,7 +11841,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     staff: technicianName,
                     orderId: orderId,
                     date: jobDay,
-                    ...(jobDay !== today ? { overnight: true, completedOn: today } : {}),
+                    ...(_ovnJob ? { overnight: true, registeredOn: _regDay, completedOn: today } : {}),
                     createdAt: new Date(),
                     pending: true
                 });
@@ -11847,7 +11852,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     staff: technicianName,
                     orderId: orderId,
                     date: jobDay,
-                    ...(jobDay !== today ? { overnight: true, completedOn: today } : {}),
+                    ...(_ovnJob ? { overnight: true, registeredOn: _regDay, completedOn: today } : {}),
                     createdAt: new Date(),
                     pending: true
                 }) : Promise.resolve();
@@ -11990,7 +11995,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         //    አድሚን ሲያጸድቅ ብቻ ይፈጸማሉ (አድሚን ገጽ)፤ ውድቅ ሲያደርግ በመልእክት ወደ ቴክኒሻኑ ይመለሳል፣ ስራው ከቴክኒሻኑ ጋር ይቆያል።
         //    (ረ እና ሰ ቀድሞውንም የራሳቸው ማጽደቅ አላቸው — returnRequest / holdRequest)
         // ============================================================
-        const COMP_REQ_LABELS = { 'price-not-agreed': 'ለ. ዋጋ አልተስማሙም', 'another-day': 'ሐ. ለሌላ ቀን', 'price-agreed': 'መ. ዋጋ ተስማምተናል', 'other': 'ሠ. ሌላ' };
+        const COMP_REQ_LABELS = { 'price-not-agreed': 'ለ. ዋጋ አልተስማሙም', 'another-day': 'ሐ. ለሌላ ቀን', 'price-agreed': 'መ. ዋጋ ተስማምተናል', 'other': 'ሠ. ሌላ', 'no-answer': 'ሰ. ስልክ አይነሳም' };
         // Date ሁሉ በአድሚን ማጽደቂያ ሰዓት እንዲሞላ '@now' ይሆናል
         function techCompJson(plan) { return JSON.stringify(plan, function (k, v) { return (this[k] instanceof Date) ? '@now' : v; }); }
         function techCompPendingGuard(orderId) {
@@ -12427,19 +12432,19 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     // ቢሮ ካልተደወለ → ከሌሎቹ ጋር አንድ ላይ ወደ አድሚን ይመለሳል
                     await techReturnToAdmin(orderId, 'no-answer', 'ስልክ አይነሳም (ቢሮ አልተደወለም)', { calledOffice: called });
                 } else {
-                    // ቢሮ ተደውሏል → «እኔጋር ይቆይ» / «ወደ ኋላ ይመለስ» — ሁለቱም የአድሚን ማጽደቅ ይጠብቃሉ
-                    await db.collection('orders').doc(orderId).update({
-                        status: 'PhoneNoAnswer',
-                        completionOption: 'no-answer',
-                        calledOffice: called,
-                        completedAt: new Date(),
-                        technician: technicianName,
-                        technicianId: technicianId || '',
-                        onHold: false,
-                        holdRequest: { type: disp, status: 'pending', requestedAt: new Date(), by: technicianName }
-                    });
+                    // ቢሮ ተደውሏል → «እኔጋር ይቆይ» / «ወደ ኋላ ይመለስ» — እንደ ሌሎቹ አጠናቅ ውጤቶች (ለ፣ ሐ፣ መ፣ ሠ) ወደ አድሚን ጥያቄ (completionRequest) ይላካል።
+                    // አድሚን እስኪያጸድቅ ስራው «የተመደበ» (Assigned) ሆኖ ከቴክኒሻኑ ጋር ይቆያል፤ ሲጸድቅ ብቻ ይፈጸማል።
+                    if (techCompPendingGuard(orderId)) return;
+                    const _od = await techCompOrderData(orderId);
+                    if (disp === 'keep' && techIsHeld(_od)) { showToast('ℹ️ ይህ ስራ ቀድሞውንም ከእርስዎ ጋር ተይዟል (መጠባበቂያ ስራዎች ውስጥ ነው)', 'info'); return; }
+                    const _dispTxt = disp === 'keep' ? '📌 ስራው እኔጋር ይቆይ' : '↩️ ወደ አድሚን ይመለስ';
+                    const _sms = await techPrepCustomerSms('no-answer', _od, {});
+                    const _plan = disp === 'keep'
+                        ? { orderUpdate: { status: 'PhoneNoAnswer', completionOption: 'no-answer', calledOffice: called, completedAt: new Date(), onHold: true, heldAt: new Date(), heldReason: 'ስልክ አይነሳም' }, sms: _sms }
+                        : { orderUpdate: techReturnUpdate('no-answer', 'ስልክ አይነሳም (አድሚን አጽድቋል)', { calledOffice: called }), sms: _sms };
+                    await techRequestCompletion(orderId, 'no-answer', 'ቢሮ ተደውሏል — ' + _dispTxt, _plan);
                 }
-                sendCustomerSmsFor('no-answer', orderId);
+                if (called !== 'yes') sendCustomerSmsFor('no-answer', orderId); // «ይቆይ/ይመለስ» ሲጸድቅ SMS ከአድሚን ማጽደቂያ ይላካል
                 db.collection('activity').add({
                     user: technicianName,
                     action: 'phone_no_answer',
@@ -12995,7 +13000,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 // 📌 የስራው ቀን = የተመዘገበበት/የተመደበበት (የመጨረሻው)፤ ዛሬ የተላከ ስራ በትላንት (እሁድ) ሪፖርት ውስጥ አይገባም
                 const createdStr = techOrderDateKey(o) || techDateKeyOf(o.createdAt);
                 const completedStr = o.completedAt ? techDateKeyOf(o.completedAt) : '';
-                if (!(createdStr === today || completedStr === today)) return false;
+                // 🌙 ያደረ ስራ በተጠናቀቀበት (የተዘጋበት) ቀን ሪፖርት ብቻ ይገባል — በተመዘገበበት ቀን ሪፖርት ውስጥ አይታይም
+                if ((completedStr || createdStr) !== today) return false;
                 // ✅ በሪፖርቱ ላይ የሚገባው «አጠናቅ» የተባለ (የተጠናቀቀ) ስራ ብቻ ነው፤ ያልተጠናቀቀ (በስራ ላይ/የተመደበ/የተያዘ) ስራ ባለበት ይቆያል።
                 // ብቸኛው ልዩነት፦ ያደረ ሆኖ በ ለ–ረ አማራጭ የተዘጋ ስራ — ሪፖርት እስኪደረግበት «ነጻ ነኝ» ስለሚከለክል ከዝርዝሩ መጥፋት የለበትም።
                 if (o.status === 'Completed') return true;
@@ -13956,7 +13962,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
 
                 const now = new Date();
                 const today = getBizDateKey();
-                const jobDay = techIsOvernightOrder(order) ? techOrderDateKey(order) : today; // ስራው በተመዘገበበት ቀን
+                const jobDay = today; // ገቢው በተጠናቀቀበት (የሪፖርቱ) ቀን ይመዘገባል
                 const net = price - expense;
                 const unit = Math.max(1, parseInt(job.count, 10) || 1);
 
