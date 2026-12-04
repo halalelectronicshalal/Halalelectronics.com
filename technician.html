@@ -13527,12 +13527,17 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 // 📅 ያለፈ ቀን (ትላንት...) ዜሮ ሪፖርት በክፍት ስራ አይከለከልም — ያደረ ስራ በተጠናቀቀበት ቀን ነው ሪፖርት የሚደረገው፤ የዛሬ ስራ የትላንትን ሪፖርት አያግድም
                 const _zChosen = techReportDateChosen || getBizDateKey();
                 const _zIsPast = _zChosen < getBizDateKey();
-                if (_isZeroReport && !_zIsPast) {
+                // 🚫 ያልተጠናቀቀ ስራ ካለ (ዜሮም ሆነ ገቢ ያለው ሪፖርት) መጀመሪያ «አጠናቅ» — ሪፖርት አይላክም።
+                //    ከስራው ጋር ያለው ጥያቄ አድሚን ማጽደቅ እየጠበቀ ከሆነ (ቴክኒሻኑ የሚችለውን አድርጓል) አይከለክልም፤ ያለፈ ቀን ሪፖርትም አይከለከልም።
+                if (!_zIsPast) {
+                    const _pendReq = (o) => ['completionRequest', 'holdRequest', 'returnRequest'].some(k => o && o[k] && o[k].status === 'pending');
                     let _open = [];
-                    try { _open = (techOpenJobs() || []).filter(o => o && !o.workTag && !techApprovedGone(o)); } catch (_) { _open = []; }
-                    try { _open = _open.concat((myOrders || []).filter(o => techIsHeld(o) && !techHeldApproved(o) && !_open.includes(o))); } catch (_) {}
+                    try { _open = (techOpenJobs() || []).filter(o => o && !o.workTag && !techApprovedGone(o) && !_pendReq(o)); } catch (_) { _open = []; }
+                    try { _open = _open.concat((myOrders || []).filter(o => techIsHeld(o) && !techHeldApproved(o) && !_pendReq(o) && !_open.includes(o))); } catch (_) {}
                     if (_open.length) {
-                        showToast('🚫 ያልተጠናቀቀ ስራ (' + _open.length + ') አለዎት — በዜሮ ሪፖርት መላክ አይቻልም። መጀመሪያ ስራውን «አጠናቅ» ወይም ወደ አድሚን ይመልሱ፤ ከዚያ ሪፖርት ያድርጉ። ስራ ከሌለ ብቻ በዜሮ ይላካል።', 'error');
+                        const _names = _open.slice(0, 4).map(o => '• ' + (o.fullName || '—') + (o.appliance ? ' — ' + o.appliance : '')).join('\n');
+                        showToast('🚫 ያልተጠናቀቀ ስራ (' + _open.length + ') አለዎት — መጀመሪያ ስራ «አጠናቅ»', 'error');
+                        alert('🚫 ሪፖርት መላክ አይቻልም\n\n⚠️ ቅድሚያ ስራ አጠናቅ!\nያልተጠናቀቀ ስራ (' + _open.length + ') አለዎት፦\n' + _names + (_open.length > 4 ? '\n…' : '') + '\n\nስራውን «አጠናቅ» ብለው ከዘጉ ወይም ወደ አድሚን ከመለሱ በኋላ ሪፖርት ይላኩ።');
                         return;
                     }
                 }
