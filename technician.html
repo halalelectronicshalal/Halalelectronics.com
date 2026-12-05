@@ -11847,6 +11847,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 const _regDay = _ovnJob ? techOrderDateKey(_jobOrder) : '';
                 const jobDay = today;
                 const _wasHeld = !skipMain && techIsHeld(_jobOrder);
+                // 🛠️ የተመደበው ስራ ራሱ እርማት/ሪፈራል (orderType) ሆኖ በተመሳሳይ ክፍል ከተመዘገበ → ስራው መዘጋት አለበት
+                const _closeAssignedExtra = (skipMain && _jobOrder && !_jobOrder.workTag && !TECH_CLOSED_STATUSES.includes(_jobOrder.status))
+                    ? ((activeExtras.find(x => x.def.tag === _jobOrder.orderType) || {}).def || {}).tag || '' : '';
                 const orderUpdate = skipMain ? Promise.resolve() : db.collection('orders').doc(orderId).update({
                     status: 'Completed',
                     price: priceNum,
@@ -11888,6 +11891,13 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 // ኔትወርክ ከሌለ ገጹ እንዳይቆም ከ15 ሰከንድ በኋላ ወደ ቀጣዩ ይሄዳል
                 let queued = false;
                 const extraPromises = activeExtras.flatMap(x => techExtraWrites(x, today));
+                // 🛠️ ለቴክኒሻኑ የተመደበ የእርማት/ሪፈራል ስራ (orderType) በራሱ እርማት/ሪፈራል ክፍል ከተመዘገበ ስራው ይዘጋል (ገቢው በተጨማሪ ስራው መዝገብ ይቆጠራል — በዋናው ላይ ድርብ አይቆጠርም)
+                if (_closeAssignedExtra) {
+                    extraPromises.push(db.collection('orders').doc(orderId).update({
+                        status: 'Completed', completedAt: new Date(), completionOption: 'done', onHold: false, jobDateKey: today,
+                        technicianNotes: notes || '', recordedAsExtra: _closeAssignedExtra, convertedInReportId: 'extra:' + _closeAssignedExtra
+                    }));
+                }
                 try { await withTimeout(Promise.all([orderUpdate, txIncome, txExpense, ...extraPromises]), 15000, 'SAVE_TIMEOUT'); }
                 catch (e) { if (e.message === 'SAVE_TIMEOUT') queued = true; else throw e; }
 
@@ -11915,8 +11925,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 try { document.getElementById('donePct').value = ''; } catch (e) {}
                 techExtraClear('doneRef'); techExtraClear('doneCor');
                 updateDoneAutoIncome();
-                // ሪፈራል/እርማት ብቻ ከተመዘገበ የተመረጠው ስራ አልተጠናቀቀም — መለያው ይቆያል
-                if (!skipMain) {
+                // ሪፈራል/እርማት ብቻ ከተመዘገበ የተመረጠው ስራ አልተጠናቀቀም (የተመደበው ስራ ራሱ እርማት/ሪፈራል ካልሆነ) — መለያው ይቆያል
+                if (!skipMain || _closeAssignedExtra) {
                     document.getElementById('completeOrderId').value = '';
                     const picker = document.getElementById('completeJobPicker'); if (picker) picker.value = '';
                 }
