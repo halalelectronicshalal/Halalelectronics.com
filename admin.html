@@ -1690,7 +1690,7 @@ document.addEventListener('click', function (e) {
             <!-- 🔎 ስልክ ቁጥር ፍለጋ — በዚህ ስልክ የተመዘገበ ደንበኛም ሆነ ሰራተኛ ሙሉ ዝርዝር -->
             <div id="admSearchWrap" style="padding:8px 14px 0;">
                 <div style="display:flex; gap:6px; align-items:center;">
-                    <input type="tel" id="admSearchPhone" inputmode="tel" placeholder="🔎 ስልክ ቁጥር ይፈልጉ (ደንበኛ ወይም ሰራተኛ) — 09XXXXXXXX" autocomplete="off"
+                    <input type="text" id="admSearchPhone" inputmode="text" placeholder="🔎 ስልክ ቁጥር ወይም ስም ይፈልጉ (ደንበኛ ወይም ሰራተኛ) — 09XXXXXXXX / ስም" autocomplete="off"
                         oninput="admSearchWatch()" onkeydown="if(event.key==='Enter'){admSearchRun();}"
                         style="flex:1; padding:9px 12px; border:1.5px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:0.9rem;">
                     <button type="button" class="btn btn-outline btn-sm" onclick="admSearchClear()" title="አጽዳ" style="padding:8px 10px;">✖</button>
@@ -3124,21 +3124,75 @@ document.addEventListener('click', function (e) {
             const tail = d.slice(-9);
             return [...new Set([String(raw).trim(), tail, '0' + tail, '251' + tail, '+251' + tail])];
         }
+        // ስም ፍለጋ — ፊደል/ስፔሊንግ ልዩነት ይታገሳል (ሀ/ሐ/ኀ፣ ሰ/ሠ፣ አ/ዐ፣ ጸ/ፀ፣ ካፒታል፣ ክፍተት)
+        function admNameNorm(s) {
+            return String(s || '').toLowerCase().replace(/[ሐኀኅ]/g, 'ሀ').replace(/ሠ/g, 'ሰ').replace(/ዐ/g, 'አ').replace(/ፀ/g, 'ጸ')
+                .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        }
+        function admIsNameQuery(raw) {
+            const t = String(raw || '').trim();
+            if (t.length < 2) return false;
+            const digits = t.replace(/\D/g, '').length;
+            return !(digits >= 7 && /^[+\d\s\-()]+$/.test(t)) && /\p{L}/u.test(t);
+        }
+        function admNameMatch(name, q) {
+            const n = admNameNorm(name), words = admNameNorm(q).split(' ').filter(Boolean);
+            if (!n || !words.length) return false;
+            return words.every(w => n.includes(w));
+        }
+        function admSearchByName(q) {
+            const staffList = (typeof allStaff !== 'undefined' ? allStaff : []).filter(st => st && admNameMatch(st.name, q));
+            const ords = (typeof allOrders !== 'undefined' ? allOrders : []).filter(o => o && o.orderType !== 'referral' && !o.workTag && admNameMatch(o.fullName || o.name, q));
+            return { staffList, ords };
+        }
         function admSearchWatch() {
             clearTimeout(_admSearchT);
             const box = document.getElementById('admSearchResult');
-            if (!admSearchVars(document.getElementById('admSearchPhone').value).length) { if (box) { box.style.display = 'none'; box.innerHTML = ''; } return; }
+            const _v = document.getElementById('admSearchPhone').value;
+            if (admIsNameQuery(_v)) { _admSearchT = setTimeout(admSearchRun, 300); return; }
+            if (!admSearchVars(_v).length) { if (box) { box.style.display = 'none'; box.innerHTML = ''; } return; }
             _admSearchT = setTimeout(admSearchRun, 600);
         }
         function admSearchClear() {
             const i = document.getElementById('admSearchPhone'); if (i) i.value = '';
             const box = document.getElementById('admSearchResult'); if (box) { box.style.display = 'none'; box.innerHTML = ''; }
         }
+        function admSearchRunName(input, box) {
+            const q = input.value.trim();
+            const { staffList, ords } = admSearchByName(q);
+            const ROLE = { admin: '👑 አድሚን', technician: '🔧 ቴክኒሻን', operator: '🎧 ኦፕሬተር' };
+            const dt = v => (v ? formatEthDateTime(v) : '');
+            // ደንበኞችን በስልክ ሰብስብ
+            const groups = {};
+            ords.forEach(o => { const k = String(o.phone || o.fullName).replace(/\D/g, '').slice(-9) || o.fullName; (groups[k] = groups[k] || []).push(o); });
+            const ts = o => { const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : (o.createdAt ? new Date(o.createdAt) : null); return d && !isNaN(d) ? d.getTime() : 0; };
+            let html = '';
+            staffList.slice(0, 20).forEach(st => {
+                html += `<div class="card" style="padding:10px; margin-bottom:6px; border-left:4px solid var(--primary); display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <div><b>${ROLE[st.role] || '👤 ሰራተኛ'} — ${escHtml(st.name || '—')}</b><div style="font-size:0.82rem;color:var(--text-muted);">📞 ${escHtml(st.phone || '—')}</div></div>
+                    ${st.phone ? `<button class="btn btn-secondary" style="padding:4px 10px;" onclick="admSearchPick('${escHtml(st.phone)}')">ዝርዝር ክፈት</button>` : ''}</div>`;
+            });
+            Object.values(groups).slice(0, 30).forEach(g => {
+                g.sort((a, b) => ts(b) - ts(a));
+                const f = g[0], nDone = g.filter(o => o.status === 'Completed').length;
+                html += `<div class="card" style="padding:10px; margin-bottom:6px; border-left:4px solid #16A34A; display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <div><b>🧑‍💼 ደንበኛ — ${escHtml(f.fullName || f.name || '—')}</b>
+                    <div style="font-size:0.82rem;color:var(--text-muted);">📞 ${escHtml(f.phone || '—')}${f.address ? ' · 📍 ' + escHtml(f.address) : ''} · ${g.length} ትዕዛዝ (✅ ${nDone}) · የመጨረሻ ${escHtml(dt(f.createdAt) || '—')}</div></div>
+                    ${f.phone ? `<button class="btn btn-secondary" style="padding:4px 10px;" onclick="admSearchPick('${escHtml(f.phone)}')">ዝርዝር ክፈት</button>` : ''}</div>`;
+            });
+            if (!html) html = `<div class="card" style="padding:12px;">ℹ️ በ«${escHtml(q)}» ስም የተገኘ ደንበኛ ወይም ሰራተኛ የለም</div>`;
+            box.style.display = 'block'; box.innerHTML = html;
+        }
+        function admSearchPick(phone) {
+            const i = document.getElementById('admSearchPhone'); if (!i) return;
+            i.value = phone; admSearchRun();
+        }
         async function admSearchRun() {
             const input = document.getElementById('admSearchPhone'), box = document.getElementById('admSearchResult');
             if (!input || !box) return;
+            if (admIsNameQuery(input.value)) { return admSearchRunName(input, box); }
             const vars = admSearchVars(input.value);
-            if (!vars.length) { box.style.display = 'block'; box.innerHTML = '<div class="card" style="padding:10px;">ሙሉ ስልክ ቁጥር (9 ዲጂት እና በላይ) ያስገቡ</div>'; return; }
+            if (!vars.length) { box.style.display = 'block'; box.innerHTML = '<div class="card" style="padding:10px;">ሙሉ ስልክ ቁጥር (9 ዲጂት እና በላይ) ወይም ስም ያስገቡ</div>'; return; }
             const seq = ++_admSearchSeq;
             box.style.display = 'block'; box.innerHTML = '<div class="card" style="padding:10px;">⏳ እየተፈለገ ነው...</div>';
             const orders = {}, staff = {}; let cust = null, err = null;
