@@ -2486,11 +2486,11 @@ document.addEventListener('click', function (e) {
                                 <div id="doneRefApplList"></div>
                                 <div class="sub-row">
                                     <label>📱 የደንበኛ ስልክ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
-                                    <input type="tel" id="doneRefPhone" placeholder="09xxxxxxxx" inputmode="tel" maxlength="20" />
+                                    <input type="tel" id="doneRefPhone" placeholder="09xxxxxxxx" inputmode="tel" maxlength="20" autocomplete="off" />
                                 </div>
                                 <div class="sub-row">
                                     <label>📍 የደንበኛ አድራሻ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
-                                    <input type="text" id="doneRefAddress" placeholder="አድራሻ ይጻፉ" maxlength="200" />
+                                    <input type="text" id="doneRefAddress" placeholder="አድራሻ ይጻፉ" maxlength="200" autocomplete="off" />
                                 </div>
                                 <div class="sub-row">
                                     <label>💰 ገቢ</label>
@@ -2518,11 +2518,11 @@ document.addEventListener('click', function (e) {
                                 <div id="doneCorApplList"></div>
                                 <div class="sub-row">
                                     <label>📱 የደንበኛ ስልክ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
-                                    <input type="tel" id="doneCorPhone" placeholder="09xxxxxxxx" inputmode="tel" maxlength="20" />
+                                    <input type="tel" id="doneCorPhone" placeholder="09xxxxxxxx" inputmode="tel" maxlength="20" autocomplete="off" />
                                 </div>
                                 <div class="sub-row">
                                     <label>📍 የደንበኛ አድራሻ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
-                                    <input type="text" id="doneCorAddress" placeholder="አድራሻ ይጻፉ" maxlength="200" />
+                                    <input type="text" id="doneCorAddress" placeholder="አድራሻ ይጻፉ" maxlength="200" autocomplete="off" />
                                 </div>
                                 <div class="sub-row">
                                     <label>💰 ገቢ</label>
@@ -11696,7 +11696,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const expRaw = g('Expense').value.trim();
             const pctRaw = (g('Pct') ? g('Pct').value : '').trim();
             const phoneRaw = (g('Phone') ? g('Phone').value : '').trim(), addrRaw = (g('Address') ? g('Address').value : '').trim();
-            if (!countRaw && !sel && !incRaw && !expRaw && !phoneRaw && !addrRaw && !pctRaw) return { active: false };
+            // ስልክ/አድራሻ ብቻ ተሞልቶ (ለምሳሌ አሳሹ በራሱ ሞልቶት) ብዛት/መሳሪያ/ገቢ/ወጪ/ድርሻ ከሌለ ይህ ክፍል አልተመረጠም ማለት ነው — ግዴታ አይጠየቅም
+            if (!countRaw && !sel && !incRaw && !expRaw && !pctRaw) return { active: false };
             const count = parseInt(countRaw, 10);
             if (!(count >= 1)) return { active: true, error: `${d.label}፦ የተሰራ ስራ ብዛት ያስገቡ` };
             if (rows.length !== count) return { active: true, error: `${d.label}፦ ለእያንዳንዱ ስራ መሳሪያ ይምረጡ` };
