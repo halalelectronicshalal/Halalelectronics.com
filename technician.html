@@ -2448,6 +2448,13 @@ document.addEventListener('click', function (e) {
                     <div id="subQuestions" class="sub-questions">
                         <!-- A: Done (ዋጋ + ወጪ → ገቢ በራሱ ይሰላል) -->
                         <div id="subDone" class="sub-content" style="display:none;">
+                            <div id="doneTypeBar" style="display:flex; gap:8px; margin:4px 0 10px;">
+                                <button type="button" class="btn btn-outline btn-sm" id="doneTypeNew" onclick="techDoneSetType('new')" style="flex:1;">🆕 አዲስ</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="doneTypeRef" onclick="techDoneSetType('ref')" style="flex:1;">🔗 ሪፈራል</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="doneTypeCor" onclick="techDoneSetType('cor')" style="flex:1;">🛠️ እርማት</button>
+                            </div>
+                            <div id="doneTypeHint" style="text-align:center; font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">👆 የስራውን አይነት ይምረጡ</div>
+                            <div id="doneMainBox" style="display:none;">
                             <div class="sub-row">
                                 <label>💰 ዋጋ (ከደንበኛው የተቀበሉት) *</label>
                                 <input type="number" id="donePrice" placeholder="ዋጋ ያስገቡ" inputmode="decimal" min="0" />
@@ -2476,8 +2483,9 @@ document.addEventListener('click', function (e) {
                                 <label>📝 ማብራሪያ</label>
                                 <textarea id="doneNotes" placeholder="ስለ ስራው ማብራሪያ (አማራጭ)"></textarea>
                             </div>
-                            <div style="font-size:0.75rem; color:var(--text-muted); margin:6px 0 0;">ℹ️ ሪፈራል ወይም እርማት ብቻ ለማስገባት የስራ መለያ እና ዋጋ ባዶ ይተዉ — መለያ አያስፈልግም።</div>
-                            <div id="doneRefCard" style="border:1px dashed var(--border); border-radius:8px; padding:10px; margin:10px 0;">
+                            <div style="font-size:0.75rem; color:var(--text-muted); margin:6px 0 0;">ℹ️ ሪፈራል ወይም እርማት ለማስገባት ከላይ 🔗 ሪፈራል / 🛠️ እርማት ይምረጡ።</div>
+                            </div><!-- /doneMainBox -->
+                            <div id="doneRefCard" style="display:none; border:1px dashed var(--border); border-radius:8px; padding:10px; margin:10px 0;">
                                 <div style="font-weight:700; margin-bottom:6px;">🔗 ሪፈራል <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></div>
                                 <div class="sub-row">
                                     <label>🔢 የተሰራ ስራ ብዛት</label>
@@ -2509,7 +2517,7 @@ document.addEventListener('click', function (e) {
                                     <strong id="doneRefStaff" style="font-size:1.05rem; color:var(--success);">0 ብር</strong>
                                 </div>
                             </div>
-                            <div id="doneCorCard" style="border:1px dashed var(--border); border-radius:8px; padding:10px; margin:10px 0;">
+                            <div id="doneCorCard" style="display:none; border:1px dashed var(--border); border-radius:8px; padding:10px; margin:10px 0;">
                                 <div style="font-weight:700; margin-bottom:6px;">🛠️ እርማት <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></div>
                                 <div class="sub-row">
                                     <label>🔢 የተሰራ ስራ ብዛት</label>
@@ -2541,7 +2549,7 @@ document.addEventListener('click', function (e) {
                                     <strong id="doneCorStaff" style="font-size:1.05rem; color:var(--success);">0 ብር</strong>
                                 </div>
                             </div>
-                            <button id="submitDone" class="btn btn-success btn-block"><i class="fas fa-check-circle"></i> አጠናቅ</button>
+                            <button id="submitDone" class="btn btn-success btn-block" style="display:none;"><i class="fas fa-check-circle"></i> አጠናቅ</button>
                         </div>
 
                         <!-- B: Price Not Agreed -->
@@ -11581,6 +11589,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         target.style.display = 'block';
                         document.getElementById('subQuestions').classList.add('active');
                     }
+                    if (selectedOption === 'done') { try { techDoneSetType(''); } catch (e) {} } // ሀ ሲነካ መጀመሪያ የአይነት ምርጫ ብቻ ይታያል
                 });
             });
 
@@ -11679,6 +11688,22 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const inp = sel.parentNode.querySelector('input');
             inp.style.display = sel.value === 'Other' ? 'block' : 'none';
             if (sel.value !== 'Other') inp.value = '';
+        }
+        // ሀ. ተሰራ — የስራ አይነት ምርጫ፦ 🆕 አዲስ / 🔗 ሪፈራል / 🛠️ እርማት — የተመረጠው ብቻ ይታያል
+        window._doneType = '';
+        function techDoneSetType(t) {
+            const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+            window._doneType = t || '';
+            show('doneMainBox', t === 'new'); show('doneRefCard', t === 'ref'); show('doneCorCard', t === 'cor');
+            show('submitDone', !!t); show('doneTypeHint', !t);
+            // ያልተመረጡት የተሞላ ዳታ እንዳይቀር ይጸዳሉ
+            if (t !== 'new') { ['donePrice', 'doneExpense', 'doneExpenseNote', 'doneNotes', 'donePct'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); try { updateDoneAutoIncome(); } catch (e) {} }
+            if (t !== 'ref') techExtraClear('doneRef');
+            if (t !== 'cor') techExtraClear('doneCor');
+            [['new', 'doneTypeNew'], ['ref', 'doneTypeRef'], ['cor', 'doneTypeCor']].forEach(([k, id]) => {
+                const b = document.getElementById(id); if (!b) return;
+                b.style.background = (t === k) ? 'var(--primary,#1d4ed8)' : ''; b.style.color = (t === k) ? '#fff' : '';
+            });
         }
         function techExtraClear(p) {
             ['Count', 'Phone', 'Address', 'Income', 'Expense', 'Pct'].forEach(k => { const el = document.getElementById(p + k); if (el) el.value = ''; });
@@ -11806,13 +11831,16 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const notes = document.getElementById('doneNotes').value.trim();
 
             // ሪፈራል / እርማት (አማራጭ)
-            const extraList = ['doneRef', 'doneCor'].map(techExtraRead);
+            const _dt = window._doneType || '';
+            if (!_dt) { showToast('⚠️ መጀመሪያ የስራውን አይነት ይምረጡ — 🆕 አዲስ / 🔗 ሪፈራል / 🛠️ እርማት', 'error'); return; }
+            const extraList = (_dt === 'ref' ? ['doneRef'] : _dt === 'cor' ? ['doneCor'] : []).map(techExtraRead);
             const extraErr = extraList.find(x => x.error);
             if (extraErr) { showToast('⚠️ ' + extraErr.error, 'error'); return; }
             const activeExtras = extraList.filter(x => x.active);
             // ሪፈራል/እርማት ከተሞላ እና የዋናው ስራ ዋጋ/ወጪ ባዶ ከሆነ → ሪፈራል/እርማቱ ብቻ ይመዘገባል፤ የስራ መለያ አያስፈልግም።
             // (መለያ ተመርጦ ቢሆንም ያ ስራ አይነካም፤ ክፍት ሆኖ ይቆያል)
-            const skipMain = !String(price).trim() && !String(expenseRaw).trim() && activeExtras.length > 0;
+            const skipMain = _dt !== 'new';
+            if (skipMain && !activeExtras.length) { showToast('⚠️ ' + (_dt === 'ref' ? 'ሪፈራል' : 'እርማት') + '፦ የተሰራ ስራ ብዛት፣ መሳሪያ እና ገቢ ይሙሉ', 'error'); return; }
 
             if (!skipMain) {
                 if (!orderId) { showToast('እባክዎ የስራ መለያ ያስገቡ', 'error'); return; }
@@ -11926,6 +11954,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 try { document.getElementById('donePct').value = ''; } catch (e) {}
                 techExtraClear('doneRef'); techExtraClear('doneCor');
                 updateDoneAutoIncome();
+                try { techDoneSetType(''); } catch (e) {}
                 // ሪፈራል/እርማት ብቻ ከተመዘገበ የተመረጠው ስራ አልተጠናቀቀም (የተመደበው ስራ ራሱ እርማት/ሪፈራል ካልሆነ) — መለያው ይቆያል
                 if (!skipMain || _closeAssignedExtra) {
                     document.getElementById('completeOrderId').value = '';
