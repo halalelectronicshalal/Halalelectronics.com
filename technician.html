@@ -11415,7 +11415,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 document.getElementById('completeOrderId').value = jobs[0].id;
             }
         }
-        window.techPickCompleteJob = function (v) { document.getElementById('completeOrderId').value = v || ''; };
+        window.techPickCompleteJob = function (v) { document.getElementById('completeOrderId').value = v || ''; try { techDoneFillPhone(); } catch (e) {} };
 
         function renderMyJobs() {
             const container = document.getElementById('myJobsContainer');
@@ -11700,13 +11700,29 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             if (t !== 'new') { ['donePrice', 'doneExpense', 'doneExpenseNote', 'doneNotes', 'donePct'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); try { updateDoneAutoIncome(); } catch (e) {} }
             if (t !== 'ref') techExtraClear('doneRef');
             if (t !== 'cor') techExtraClear('doneCor');
+            try { techDoneFillPhone(); } catch (e) {}
             [['new', 'doneTypeNew'], ['ref', 'doneTypeRef'], ['cor', 'doneTypeCor']].forEach(([k, id]) => {
                 const b = document.getElementById(id); if (!b) return;
                 b.style.background = (t === k) ? 'var(--primary,#1d4ed8)' : ''; b.style.color = (t === k) ? '#fff' : '';
             });
         }
+        // የተመደበው ስራ የደንበኛ ስልክ — አዲስ፦ ከስራው ራሱ፣ ሪፈራል/እርማት፦ በተመረጠው ካርድ ስልክ ሳጥን ውስጥ በራሱ ይገባል
+        function techDoneJobPhone() {
+            const id = (document.getElementById('completeOrderId').value || '').trim();
+            const o = id ? (myOrders || []).find(x => x && x.id === id) : null;
+            return o ? String(o.phone || '').trim() : '';
+        }
+        function techDoneFillPhone() {
+            const t = window._doneType || '';
+            const pid = t === 'ref' ? 'doneRefPhone' : t === 'cor' ? 'doneCorPhone' : '';
+            if (!pid) return;
+            const el = document.getElementById(pid); if (!el) return;
+            const ph = techDoneJobPhone();
+            // ባዶ ከሆነ ወይም ቀድሞ በራሱ የገባ ከሆነ ብቻ ይተካል — ቴክኒሻኑ የጻፈውን አይነካም
+            if (ph && (!el.value.trim() || el.dataset.autoPhone === el.value)) { el.value = ph; el.dataset.autoPhone = ph; }
+        }
         function techExtraClear(p) {
-            ['Count', 'Phone', 'Address', 'Income', 'Expense', 'Pct'].forEach(k => { const el = document.getElementById(p + k); if (el) el.value = ''; });
+            ['Count', 'Phone', 'Address', 'Income', 'Expense', 'Pct'].forEach(k => { const el = document.getElementById(p + k); if (el) { el.value = ''; delete el.dataset.autoPhone; } });
             techExtraRenderAppl(p);
             techExtraUpdate(p);
         }
