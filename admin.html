@@ -1762,7 +1762,7 @@ document.addEventListener('click', function (e) {
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('income')" onkeydown="if(event.key==='Enter')openStatDetail('income')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-money-bill-wave" style="color:var(--secondary);"></i></div>
                         <div class="number" id="statTodayIncome">0 ብር</div>
-                        <div class="label">የዛሬ ገቢ</div>
+                        <div class="label">📅 የዛሬ ጠቅላላ ገቢ</div>
                     </div>
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('techs')" onkeydown="if(event.key==='Enter')openStatDetail('techs')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-user-check" style="color:var(--primary);"></i></div>
@@ -5172,7 +5172,13 @@ function techOvnCount(t) {
                 if (/^\d{4}-\d{2}-\d{2}/.test(String(r.date || ''))) return String(r.date).slice(0, 10);
                 try { const d = r.submittedAt && r.submittedAt.toDate ? r.submittedAt.toDate() : null; return d ? getBizDateKey(d) : ''; } catch (e) { return ''; }
             }
-        const admRepIncome = (r) => { const v = parseFloat(r.totalIncome !== undefined ? r.totalIncome : r.income); return isFinite(v) ? v : 0; };
+        // 💰 ጠቅላላ ገቢ = ከወጪ በኋላ (ገቢ − ወጪ)፤ የቴክኒሻን ድርሻ አይቀነስም
+        const admRepIncome = (r) => {
+            const inc = parseFloat(r.totalIncome !== undefined ? r.totalIncome : r.income);
+            const ex = parseFloat(r.totalExpense);
+            if (isFinite(inc)) return inc - (isFinite(ex) ? ex : 0);
+            const p = parseFloat(r.profit); return isFinite(p) ? p : 0;
+        };
         function admUpdateCompanyIncomeCards() {
             const elT = document.getElementById('statCompanyToday');
             const elY = document.getElementById('statCompanyYesterday');
@@ -14962,6 +14968,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
     "📅 ተዘጋጅቷል": "📅 Scheduled",
     "📅 አዲስ ቀን *": "📅 New Date *",
     "📅 የትላንት ጠቅላላ ገቢ": "📅 Yesterday's Total Income",
+    "📅 የዛሬ ጠቅላላ ገቢ": "📅 Today's Total Income",
     "📅 የዋራንቲ ጊዜ": "📅 Warranty Period",
     "📅 የዛሬ ሪፖርት": "📅 Today's Report",
     "📆 ዕለት": "📆 Day",
