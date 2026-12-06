@@ -3844,15 +3844,27 @@ function techOvnCount(t) {
             free: { dot: '🟢', color: '#16A34A', text: 'ነጻ' },
             off:  { dot: '⚪', color: '#64748B', text: 'ዛሬ አልወጣም' }
         };
+// 👥 በአንድ ስም ከአንድ በላይ መዝገብ ካለ በዝርዝሩ አንዴ ብቻ ይታያል (ከነጻ/በስራ ላይ ያለው ይመረጣል)
+function techUniqueByName(list) {
+    const rank = t => { const st = techWorkState(t); return st === 'free' ? 0 : st === 'busy' ? 1 : 2; };
+    const m = new Map();
+    (list || []).forEach(t => {
+        const k = String(t.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!k) { m.set(Symbol(), t); return; }
+        const c = m.get(k);
+        if (!c || rank(t) < rank(c)) m.set(k, t);
+    });
+    return [...m.values()];
+}
         function techOptionsHtml() {
             const _rk = techRankMap();
-            return fieldTechs().map(t => {
+            return techUniqueByName(fieldTechs()).map(t => {
                 const st = techWorkState(t);
                 const ui = TECH_STATE_UI[st];
                 const nt = techNotTodayToday(t);
                 const w = techWarning(t);
                 const _mc = techMissingCount(t);
-                const tags = ' (' + ui.text + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
+                const tags = ' (' + ui.text + (st === 'off' && t.offDutyReason && t.offDutyDate === getBizDateKey() ? ' — ' + t.offDutyReason : '') + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
                 const addr = t.address && t.address !== '—' ? ' - ' + t.address : '';
                 const rk = _rk.get(t.id);
                 const rkTxt = rk ? ` 🏅#${rk.rank}·${rk.score}%` : '';
