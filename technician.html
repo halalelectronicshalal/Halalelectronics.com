@@ -10633,6 +10633,14 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         }
                     }
 
+                    // ⚪ «ዛሬ አልወጣሁም» — አንዴ ብቻ ይመዘገባል፤ ሲነካ ምክንያት ግዴታ ነው
+                    let _offReason = '';
+                    if (status === 'off-duty') {
+                        if (currentStatus === 'off-duty') { showToast('⚪ «ዛሬ አልወጣሁም» ቀድሞ ተመዝግቧል', 'info'); return; }
+                        _offReason = (prompt('⚪ ዛሬ ለምን አልወጡም? ምክንያቱን ይጻፉ (ግዴታ)') || '').trim();
+                        if (_offReason.length < 2) { showToast('⚠️ ምክንያት ሳይጻፍ «ዛሬ አልወጣሁም» መባል አይቻልም', 'error'); return; }
+                        window._offReasonPending = _offReason;
+                    }
                     document.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
                     this.classList.add('active');
 
@@ -10983,11 +10991,15 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         async function saveStatus(status) {
             if (!technicianId) return;
             try {
-                await db.collection('staff').doc(technicianId).update({
+                const _extra = (status === 'off-duty' && window._offReasonPending)
+                    ? { offDutyReason: window._offReasonPending, offDutyAt: new Date(), offDutyDate: getBizDateKey() }
+                    : (status !== 'off-duty' ? { offDutyReason: '' } : {});
+                window._offReasonPending = '';
+                await db.collection('staff').doc(technicianId).update(Object.assign({
                     status: status,
                     isOnline: status !== 'off-duty',
                     lastHeartbeat: new Date()
-                });
+                }, _extra));
 
                 await db.collection('technician_status').doc(technicianName).set({
                     technician: technicianName,
