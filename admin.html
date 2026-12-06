@@ -2406,7 +2406,7 @@ document.addEventListener('click', function (e) {
                         <h3><i class="fas fa-search-dollar"></i> 🔎 ሪፖርት ማረጋገጫ</h3>
                         <select id="rcMonthSel" onchange="rcRender()" style="padding:6px 10px; border-radius:8px; border:1px solid var(--border,#cbd5e1); background:var(--card,#fff); color:inherit;"></select>
                     </div>
-                    <p class="text-muted" style="font-size:0.85rem; margin:0 0 10px;">የባንክ ደረሰኝ ፎቶ በ AI ተነብቦ ከ«ወደ ድርጅት የገባ» ጋር ሲነጻጸር ችግር ያለባቸው የትላንት ሪፖርቶች (ውጤት ያላቸው ብቻ)። <b>✏️ አስተካክል</b> = ቁጥሩን ያርሙ፤ <b>👌 ባለበት ይቀጥል</b> = ትክክል ነው ብለው ከዝርዝሩ ያውጡ (ሁኔታው ከተቀየረ እንደገና ይታያል)። AI ሊሳሳት ይችላል — ፎቶውን ራስዎ ያረጋግጡ።</p>
+                    <p class="text-muted" style="font-size:0.85rem; margin:0 0 10px;">የባንክ ደረሰኝ ፎቶ በ AI ተነብቦ ከ«ወደ ድርጅት የገባ» ጋር ሲነጻጸር ችግር ያለባቸው የወሩ ሪፖርቶች — ሙሉ ወሩ ይታያል፣ ወር መቀየር ይቻላል (ውጤት ያላቸው ብቻ፤ ከ Google Sheet ጋር አንድ ነው)። <b>✏️ አስተካክል</b> = ቁጥሩን ያርሙ፤ <b>👌 ባለበት ይቀጥል</b> = ትክክል ነው ብለው ከዝርዝሩ ያውጡ (ሁኔታው ከተቀየረ እንደገና ይታያል)። AI ሊሳሳት ይችላል — ፎቶውን ራስዎ ያረጋግጡ።</p>
                     <div id="rcBody"><div class="text-center text-muted">—</div></div>
                 </div>
             </div>
@@ -9151,8 +9151,8 @@ ${locationLine}
         function rcCurrentMonthKey() { return rcMonthKey(new Date().toISOString().slice(0, 10)); }
         function rcUpdateBadge() {
             try {
-                const yk = rcYesterdayKey();
-                const n = rcAllFlagged().filter(r => String(r.dateKey).slice(0, 10) === yk).length;
+                const cm = rcCurrentMonthKey();
+                const n = rcAllFlagged().filter(r => rcMonthKey(r.dateKey) === cm).length;
                 const b = document.getElementById('rcBadge');
                 if (b) { b.textContent = n; b.classList.toggle('show', n > 0); }
                 const tab = document.getElementById('tab-receiptcheck');
@@ -9163,10 +9163,16 @@ ${locationLine}
             const body = document.getElementById('rcBody'), sel = document.getElementById('rcMonthSel');
             if (!body || !sel) return;
             const flagged = rcAllFlagged();
-            const yk = rcYesterdayKey();
-            sel.style.display = 'none';   // የወር ምርጫ አያስፈልግም — የትላንት ብቻ ይታያል
-            const list = flagged.filter(r => String(r.dateKey).slice(0, 10) === yk).sort((a, b) => String(a.technicianName || '').localeCompare(String(b.technicianName || '')));
-            if (!list.length) { body.innerHTML = '<div class="text-center text-muted" style="padding:18px;">✅ የትላንት (' + escHtml(formatEthDate(yk + 'T12:00:00')) + ') ማረጋገጫ የሚፈልግ ሪፖርት የለም</div>'; return; }
+            // 📅 የወር ምርጫ — ችግር ያለባቸው ሪፖርቶች የሚገኙባቸው ወራት + የአሁኑ ወር፤ ነባሪው የአሁኑ ወር (ሙሉ ወሩ ይታያል)
+            const cur = rcCurrentMonthKey();
+            const months = [...new Set([cur, ...flagged.map(r => rcMonthKey(r.dateKey)).filter(Boolean)])].sort().reverse();
+            const prevSel = sel.value;
+            sel.innerHTML = months.map(m => `<option value="${m}">${escHtml(rcMonthLabel(m))}${m === cur ? ' (የአሁኑ)' : ''}</option>`).join('');
+            sel.value = months.includes(prevSel) ? prevSel : cur;
+            sel.style.display = '';
+            const mk = sel.value;
+            const list = flagged.filter(r => rcMonthKey(r.dateKey) === mk).sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)) || String(a.technicianName || '').localeCompare(String(b.technicianName || '')));
+            if (!list.length) { body.innerHTML = '<div class="text-center text-muted" style="padding:18px;">✅ በ' + escHtml(rcMonthLabel(mk)) + ' ማረጋገጫ የሚፈልግ ሪፖርት የለም</div>'; return; }
             body.innerHTML = '<div class="table-wrap"><table><thead><tr><th>ቀን</th><th>ቴክኒሻን</th><th>ችግሩ</th><th>ገቢ / የገባ</th><th>ደረሰኝ</th><th></th></tr></thead><tbody>' + list.map(r => {
                 const links = (Array.isArray(r.receiptURLs) ? r.receiptURLs : []).filter(u => /^https:\/\//i.test(u)).map((u, i) => `<a href="${escHtml(u)}" target="_blank" rel="noopener">🧾${i + 1}</a>`).join(' ');
                 return `<tr><td>${escHtml(formatEthDate(String(r.dateKey).slice(0, 10) + 'T12:00:00'))}</td><td>${escHtml(r.technicianName || '')}</td><td>${escHtml(r.receiptNote)}</td><td>${escHtml(String(r.totalIncome ?? r.income ?? 0))} / ${escHtml(String(r.deposited ?? 0))}</td><td>${links || '—'}</td><td style="white-space:nowrap;"><button class="btn btn-sm btn-secondary" onclick="editDailyReport('${escHtml(r.id)}')">✏️ አስተካክል</button> <button class="btn btn-sm btn-success" onclick="rcKeep('${escHtml(r.id)}')">👌 ባለበት ይቀጥል</button></td></tr>`;
