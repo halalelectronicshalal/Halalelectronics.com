@@ -13651,6 +13651,17 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         return;
                     }
                 }
+                // 🏦 «ወደ ድርጅቱ የገባ» በእጅ የተጻፈው ተቀናንሶ ከመጣው «ለድርጅቱ የሚደርስ» ጋር እኩል መሆን አለበት (የ1 ብር የማዞሪያ ልዩነት ይፈቀዳል)
+                if (Math.abs(deposited - companyAmount) > 1) {
+                    const _fm = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+                    alert('⚠️ «ወደ ድርጅቱ የገባ ገንዘብ» ትክክል አይደለም\n\n' +
+                        '✍️ የጻፉት: ' + _fm(deposited) + ' ብር\n' +
+                        '🏢 ለድርጅቱ መግባት ያለበት (ገቢ − የእርስዎ ድርሻ): ' + _fm(companyAmount) + ' ብር\n\n' +
+                        'እባክዎ ትክክለኛውን ያስተላለፉትን መጠን ያስተካክሉ፤ ወይም የድርሻ (%) ልክ ካልሆነ እሱን ያስተካክሉ።');
+                    const _de = document.getElementById('reportDeposited');
+                    if (_de) { if (_de.scrollIntoView) _de.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { _de.focus(); } catch (e) {} }
+                    return;
+                }
                 // 🏦 ገቢ ካለ የባንክ ደረሰኝ ፎቶ ግዴታ ነው
                 if (!(reportPhotoSel.receiptPreview && reportPhotoSel.receiptPreview.length)) {
                     showToast('⚠️ ገቢ ስላለ የባንክ ደረሰኝ ፎቶ ማያያዝ ግዴታ ነው', 'error');
