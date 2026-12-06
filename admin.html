@@ -5208,20 +5208,23 @@ function techUniqueByName(list) {
             const ap = rowsData.filter(x => x.approved);
             const sum = (a, k) => a.reduce((t, x) => t + x[k], 0);
             const bad = ap.filter(x => Math.abs(x.diff) > 1).length;
+            const lowN = ap.filter(x => x.profit > 0 && x.tech < x.profit / 2 - 1).length;
             const head = `<div style="font-size:0.85rem; line-height:1.7; margin-bottom:10px; padding:10px; border-radius:8px; background:var(--bg);">
                 ✅ የጸደቁ ${ap.length} ሪፖርት<br>
                 💰 ገቢ − ወጪ (ትርፍ): <b>${fm(sum(ap, 'profit'))}</b> ብር<br>
                 👷 የሰራተኛ ድርሻ: <b>${fm(sum(ap, 'tech'))}</b> ብር · 🏢 ለድርጅት (የተሰላ): <b>${fm(sum(ap, 'comp'))}</b> ብር<br>
                 🏦 ወደ ድርጅት የገባ (በእጅ የተጻፈ): <b>${fm(sum(ap, 'dep'))}</b> ብር<br>
+                ${lowN ? `<span style="color:#dc2626;">⚠️ ${lowN} ሪፖርት የሰራተኛ ድርሻ ከ50% በታች ነው</span><br>` : ''}
                 ${bad ? `<span style="color:#dc2626;">⚠️ ${bad} ሪፖርት «የገባ» ከ«ለድርጅት» ጋር አይመጣጠንም — ልዩነት ድምር ${fm(sum(ap, 'diff'))} ብር</span>` : '<span style="color:#16a34a;">✔️ ሁሉም ተመጣጣኝ ነው</span>'}
             </div>`;
             const cards = rowsData.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map(x => {
-                const flag = Math.abs(x.diff) > 1;
+                const low = x.profit > 0 && x.tech < x.profit / 2 - 1;   // 👷 ድርሻ ከ50% በታች
+                const flag = Math.abs(x.diff) > 1 || low;
                 const over = x.dep > x.profit + 1;
                 return `<div style="padding:8px 10px; margin-bottom:6px; border-radius:8px; border:1px solid ${flag ? '#dc2626' : 'var(--border)'}; background:${flag ? 'rgba(220,38,38,.06)' : 'var(--bg)'}; font-size:0.82rem; line-height:1.6;">
                     <b>👷 ${escHtml(x.r.technicianName || x.r.technician || '—')}</b> ${x.approved ? '✅ ጸድቋል' : '⏳ ማጽደቅ ይጠብቃል'}${x.r.editedByAdmin ? ' ✏️ አድሚን አስተካክሏል' : ''}<br>
                     ገቢ ${fm(x.inc)} − ወጪ ${fm(x.exp)} = ትርፍ <b>${fm(x.profit)}</b><br>
-                    ድርሻ ${fm(num(x.r.techSharePercent))}% → ሰራተኛ ${fm(x.tech)} · ለድርጅት <b>${fm(x.comp)}</b><br>
+                    ድርሻ ${fm(num(x.r.techSharePercent))}% → ሰራተኛ ${fm(x.tech)} (${x.profit > 0 ? fm(x.tech / x.profit * 100) : 0}%)${low ? ' <span style="color:#dc2626;">⚠️ ከ50% በታች</span>' : ''} · ለድርጅት <b>${fm(x.comp)}</b><br>
                     🏦 የገባ <b>${fm(x.dep)}</b>${flag ? ` <span style="color:#dc2626;">· ልዩነት ${x.diff > 0 ? '+' : ''}${fm(x.diff)} ${over ? '(ከትርፍ በላይ!)' : ''}</span>` : ' ✔️'}
                 </div>`;
             });
