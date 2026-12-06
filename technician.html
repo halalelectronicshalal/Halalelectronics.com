@@ -13120,7 +13120,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             // 📊 በ «አጠናቅ» የባለሙያ ድርሻ (%) የገባላቸው ስራዎች (ለሪፖርቱ ድርሻ ስሌት)
             window.techReportPctJobs = completedJobs.map(o => {
                 const pc = parseFloat(o.techSharePercent);
-                const profit = (o.netIncome !== undefined && o.netIncome !== null && isFinite(parseFloat(o.netIncome))) ? parseFloat(o.netIncome) : ((parseFloat(o.price) || 0) - (parseFloat(o.expense) || 0));
+                // ⚠️ ሪፈራል/እርማት ስራ netIncome የሰራተኛ ድርሻ ነው (ትርፍ አይደለም) — ለእነሱ ሁልጊዜ ዋጋ − ወጪ
+                const profit = (!o.workTag && o.netIncome !== undefined && o.netIncome !== null && isFinite(parseFloat(o.netIncome))) ? parseFloat(o.netIncome) : ((parseFloat(o.price) || 0) - (parseFloat(o.expense) || 0));
                 const hasPct = (o.techSharePercent !== undefined && o.techSharePercent !== null && o.techSharePercent !== '' && isFinite(pc));
                 const amt = hasPct ? (isFinite(parseFloat(o.techShareAmount)) ? parseFloat(o.techShareAmount) : profit * pc / 100) : 0;
                 return { pct: hasPct ? pc : null, profit: profit, amount: amt };
