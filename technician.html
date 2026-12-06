@@ -13865,6 +13865,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 try { callWorker('notifyDispatchers', { audience: 'finance', text: ovnCount ? '🌙 ያደረ ስራ ሪፖርት ማጽደቅ ግዴታ ነው — ' + technicianName : '📋 አዲስ ሪፖርት ማጽደቅ ይጠይቃል', smsText: ovnCount ? 'ያደረ ስራ ሪፖርት ማጽደቅ ግዴታ ነው' : 'አዲስ ሪፖርት ማጽደቅ ይጠይቃል' }).catch(() => {}); } catch (e) {}
 
                 const storageRes = await storageJob;
+                // 🏦 የባንክ ደረሰኝ ማረጋገጫ (Verify.ET) — በጀርባ፤ ካልተነበበ ምንም አይደረግም፣ ሪፖርቱንም አይዘገይም
+                try { if (receiptCompressed.length && storageRes.total > 0 && !storageRes.failed) callWorker('verifyReceipts', { reportId: repRef.id }).catch(() => {}); } catch (e) {}
                 if (storageRes.failed > 0) {
                     showToast(`⚠️ ${storageRes.failed} ፎቶ በ Firebase Storage አልተቀመጠም — ግን በሪፖርቱ ውስጥ ተቀምጧል፤ አድሚን ሲያጸድቅ ይላካል።`, 'error');
                 }
