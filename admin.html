@@ -3844,6 +3844,22 @@ function techOvnCount(t) {
             free: { dot: '🟢', color: '#16A34A', text: 'ነጻ' },
             off:  { dot: '⚪', color: '#64748B', text: 'ዛሬ አልወጣም' }
         };
+// 👯 ተመሳሳይ ስልክ + ተመሳሳይ እቃ ያላቸው ሌሎች ክፍት ስራዎች (ድርብ ሊሆኑ የሚችሉ)
+function heDupOpenOrders(o) {
+    try {
+        const l9 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
+        const ph = l9(o && o.phone); if (!ph) return [];
+        const ap = String(o.appliance || '').toLowerCase().trim();
+        const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
+        return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
+    } catch (e) { return []; }
+}
+function heDupAssignConfirm(o) {
+    const d = heDupOpenOrders(o);
+    if (!d.length) return true;
+    const who = d.map(x => (x.technician || x.scheduledTechnician) ? '👷 ' + (x.technician || x.scheduledTechnician) : '⏳ ያልተመደበ').join('፣ ');
+    return confirm('⚠️ በዚህ ስልክ እና ተመሳሳይ እቃ (' + (o.appliance || '—') + ') ሌላ ' + d.length + ' ክፍት ስራ አለ (' + who + ')።\nድርብ ትዕዛዝ ሊሆን ይችላል።\n\nቢሆንም ይመድቡት?');
+}
 // 👥 በአንድ ስም ከአንድ በላይ መዝገብ ካለ በዝርዝሩ አንዴ ብቻ ይታያል (ከነጻ/በስራ ላይ ያለው ይመረጣል)
 function techUniqueByName(list) {
     const rank = t => { const st = techWorkState(t); return st === 'free' ? 0 : st === 'busy' ? 1 : 2; };
@@ -6812,6 +6828,8 @@ document.addEventListener('focusout', function (e) {
                 const note = tn
                     ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#EFF6FF; color:#1E40AF; font-size:0.78rem;">👷 <b>${escHtml(tn)}</b> — ቀኑ ሲደርስ ወደ ሰራተኛው ይገባል</div>`
                     : `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#F3F4F6; color:#374151; font-size:0.78rem;">⏳ ገና አልተመደበም — ቀኑ ሲደርስ ወደ «አዲስ ትዕዛዞች» ይገባል</div>`;
+                const _dups = heDupOpenOrders(o);
+                const dupTag = _dups.length ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#FEF2F2; color:#B91C1C; font-size:0.78rem; font-weight:700;">⚠️ ድርብ ሊሆን ይችላል — ተመሳሳይ ስልክ እና እቃ ያላቸው ሌሎች ${_dups.length} ክፍት ስራዎች አሉ</div>` : '';
                 const assign = (!tn && o.status === 'Pending') ? `
                     <select class="dashAssignSelect" data-id="${o.id}" style="padding:4px 8px; font-size:0.78rem; border:1px solid var(--border); border-radius:6px;"><option value="">ቴክኒሻን ምረጥ</option>${techOptions}</select>
                     <button class="btn btn-sm btn-success" onclick="assignOrder('${o.id}')"><i class="fas fa-check"></i> መድብ</button>` : '';
@@ -6820,7 +6838,7 @@ document.addEventListener('focusout', function (e) {
                         <div style="font-size:0.8rem; font-weight:700; color:#2563EB; margin-bottom:2px;">📅 ቀጠሮ: ${escHtml(formatEthDate(d, true))} (${when})${o.rescheduledTime ? ' · ' + escHtml(heEthClockHM(o.rescheduledTime)) : ''}</div>
                         <div style="font-weight:600;">${escHtml(o.fullName || '—')} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${escHtml(o.appliance || '—')}</span></div>
                         <div class="text-muted" style="font-size:0.78rem;">📱 ${escHtml(o.phone || '—')} · 📍 ${escHtml(o.address || '—')}</div>
-                        ${note}
+                        ${note}${dupTag}
                         ${admPriceTag(o)}
                     </div>
                     ${assign}
@@ -7165,6 +7183,7 @@ document.addEventListener('focusout', function (e) {
             let _ord0 = (allOrders || []).find(x => x.id === orderId) || null;
             if (!_ord0) { try { const _s0 = await db.collection('orders').doc(orderId).get(); if (_s0.exists) { _ord0 = _s0.data(); _ord0.id = orderId; } } catch (e) { /* ችላ */ } } // ገና ወደ ዝርዝሩ ያልገባ አዲስ ትዕዛዝ እንኳ ቀጠሮው ይጠበቃል
             { const _lk0 = heAssignLockedTo(_ord0); if (_lk0 && _lk0 !== techName) { showToast(heAssignLockedMsg(_lk0), 'error'); try { renderOrders(); } catch (e) {} return; } }
+            if (_ord0 && !heDupAssignConfirm(_ord0)) return;
             const _hold = _ord0 && _ord0.status === 'Pending' ? schedHoldInfo(_ord0) : null;
             if (_hold) {
                 const _t0 = allTechnicians.find(t => t.name === techName);
