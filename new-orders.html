@@ -406,6 +406,22 @@ const TECH_STATE_UI = {
     free: { dot: '🟢', color: '#16A34A', text: 'ነጻ' },
     off:  { dot: '⚪', color: '#64748B', text: 'ዛሬ አልወጣም' }
 };
+// 👯 ተመሳሳይ ስልክ + ተመሳሳይ እቃ ያላቸው ሌሎች ክፍት ስራዎች (ድርብ ሊሆኑ የሚችሉ)
+function heDupOpenOrders(o) {
+    try {
+        const l9 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
+        const ph = l9(o && o.phone); if (!ph) return [];
+        const ap = String(o.appliance || '').toLowerCase().trim();
+        const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
+        return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
+    } catch (e) { return []; }
+}
+function heDupAssignConfirm(o) {
+    const d = heDupOpenOrders(o);
+    if (!d.length) return true;
+    const who = d.map(x => (x.technician || x.scheduledTechnician) ? '👷 ' + (x.technician || x.scheduledTechnician) : '⏳ ያልተመደበ').join('፣ ');
+    return confirm('⚠️ በዚህ ስልክ እና ተመሳሳይ እቃ (' + (o.appliance || '—') + ') ሌላ ' + d.length + ' ክፍት ስራ አለ (' + who + ')።\nድርብ ትዕዛዝ ሊሆን ይችላል።\n\nቢሆንም ይመድቡት?');
+}
 // 👥 በአንድ ስም ከአንድ በላይ መዝገብ ካለ በዝርዝሩ አንዴ ብቻ ይታያል (ከነጻ/በስራ ላይ ያለው ይመረጣል)
 function techUniqueByName(list) {
     const rank = t => { const st = techWorkState(t); return st === 'free' ? 0 : st === 'busy' ? 1 : 2; };
@@ -637,6 +653,7 @@ async function _assignOrderCore(orderId) {
     if (!_ord) { try { const s0 = await db.collection('orders').doc(orderId).get(); if (s0.exists) { _ord = s0.data(); _ord.id = orderId; } } catch (e) { /* ችላ */ } }
     if (_ord && hiddenFromDispatcher(_ord)) { showToast('🔗 ሪፈራልን አድሚን ብቻ ነው የሚመድበው', 'error'); return; }
     { const _lk0 = heAssignLockedTo(_ord); if (_lk0 && _lk0 !== techName) { showToast(heAssignLockedMsg(_lk0), 'error'); return; } }
+    if (_ord && !heDupAssignConfirm(_ord)) return;
     const _hold = _ord ? orderHoldInfo(_ord) : null;
     if (_hold) { await _holdOrderForDate(orderId, techName, _hold); return; }
 
