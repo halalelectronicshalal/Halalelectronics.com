@@ -7724,6 +7724,10 @@ ${locationLine}
             }
             let html = '';
             const _rankMap = techRankMap();
+            // 👥 ተመሳሳይ ስልክ ያላቸው መዝገቦች (ድግግሞሽ) — በስልክ የመጨረሻ 9 ዲጂት
+            const _ph9 = t => String(t.phone || '').replace(/\D/g, '').slice(-9);
+            const _dupCount = {};
+            allTechnicians.forEach(t => { const k = _ph9(t); if (k.length >= 9) _dupCount[k] = (_dupCount[k] || 0) + 1; });
             allTechnicians.forEach(tech => {
                 const statusClass = tech.status === 'active' || tech.isOnline ? 'status-active' : 'status-off';
                 const statusText = tech.status === 'active' || tech.isOnline ? '✅ ንቁ' : '⚪ ከመስመር ውጭ';
@@ -7733,7 +7737,7 @@ ${locationLine}
                 const warn = techWarning(tech);
 
                 html += `<tr>
-                    <td><strong style="${warn ? 'color:#DC2626;' : ''}">${warn ? '🚩 ' : ''}${tech.name || '—'}</strong>${tech.isPhoneOperator ? ' <span class="status-badge status-pending">📞 ኦፕሬተር</span>' : techRankBadge(tech, _rankMap)}${warn ? `<div style="font-size:0.68rem; color:#DC2626; font-weight:600; margin-top:2px;">${warn.reasons.join(' • ')}</div>` : ''}</td>
+                    <td><strong style="${warn ? 'color:#DC2626;' : ''}">${warn ? '🚩 ' : ''}${tech.name || '—'}</strong>${(_dupCount[_ph9(tech)] || 0) > 1 ? ` <span class="status-badge status-pending" title="ተመሳሳይ ስልክ ያላቸው ${_dupCount[_ph9(tech)]} መዝገቦች አሉ">⚠️ ድርብ መዝገብ ×${_dupCount[_ph9(tech)]} · 📑 ${(allDailyReports || []).filter(r => r.technicianId === tech.id).length} ሪፖርት · 📦 ${allOrders.filter(o => heTechOf(o) === tech.name).length} ስራ</span>` : ''}${tech.isPhoneOperator ? ' <span class="status-badge status-pending">📞 ኦፕሬተር</span>' : techRankBadge(tech, _rankMap)}${warn ? `<div style="font-size:0.68rem; color:#DC2626; font-weight:600; margin-top:2px;">${warn.reasons.join(' • ')}</div>` : ''}</td>
                     <td><span style="background:var(--secondary); color:#fff; padding:2px 8px; border-radius:4px; font-family:monospace;">${tech.code || '—'}</span></td>
                     <td>${tech.phone || '—'}</td>
                     <td>${tech.specialty || '—'}</td>
