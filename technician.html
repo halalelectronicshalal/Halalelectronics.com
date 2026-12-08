@@ -1931,6 +1931,12 @@ document.addEventListener('click', function (e) {
                                 <button class="btn btn-secondary btn-sm" id="exportFinanceBtn" onclick="showFinanceExportModal()"><i class="fas fa-file-download"></i> የሂሳብ ማውረጃ (CSV)</button>
                             </div>
                         </div>
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                            <span style="font-size:.85rem; font-weight:600;">📅 በቀን ምረጥ፦</span>
+                            <input type="date" id="txFilterDate" onchange="txSetFilter(this.value)" style="padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--text);" />
+                            <button class="btn btn-outline btn-sm" type="button" onclick="txSetFilter('')">ሁሉም</button>
+                            <span id="txFilterInfo" class="text-muted" style="font-size:.8rem;"></span>
+                        </div>
                         <div id="txList"><p class="text-muted text-center">ምንም ግቤት የለም</p></div>
                     </div>
 
@@ -8301,27 +8307,39 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             document.getElementById('finNetProfit').textContent = net.toFixed(2) + ' ብር';
         }
 
+        // 📅 የግቤቶች ታሪክ — በቀን መምረጥ፤ ከ5 በላይ ሲሆኑ በሳጥኑ ውስጥ በማንሸራተት ይታያሉ
+        window._txFilterKey = '';
+        function txSetFilter(k) { window._txFilterKey = String(k || ''); const i = document.getElementById('txFilterDate'); if (i && !k) i.value = ''; renderTransactions(); }
         function renderTransactions() {
             const container = document.getElementById('txList');
             if (allTransactions.length === 0) {
                 container.innerHTML = '<p class="text-muted text-center">ምንም ግቤት የለም</p>';
                 return;
             }
+            const fk = window._txFilterKey || '';
+            const txKey = (tx) => { try { return tx.date ? getDateKey(new Date(tx.date)) : ''; } catch (e) { return ''; } };
+            const list = (fk ? allTransactions.filter(tx => txKey(tx) === fk) : allTransactions).slice(0, 300);
+            let sumIn = 0, sumOut = 0;
             let html = '';
-            allTransactions.slice(0, 30).forEach(tx => {
+            list.forEach(tx => {
                 const date = tx.date ? formatEthDate(new Date(tx.date)) : '—';
                 const sign = tx.type === 'income' ? '+' : '-';
                 const color = tx.type === 'income' ? 'var(--success)' : 'var(--emergency)';
+                const amt = parseFloat(tx.amount || 0) || 0;
+                if (tx.type === 'income') sumIn += amt; else sumOut += amt;
                 html += `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border-light);">
-                    <div style="flex:1; min-width:0;"><span style="font-weight:500;">${tx.description || '—'}</span> <span class="text-muted" style="font-size:0.8rem;">${date}</span></div>
-                    <div style="font-weight:700; color:${color}; white-space:nowrap;">${sign} ${parseFloat(tx.amount || 0).toFixed(2)} ብር</div>
+                    <div style="flex:1; min-width:0;"><span style="font-weight:500;">${tx.description || '—'}</span> <span class="text-muted" style="font-size:0.8rem;">${date}</span>${tx.orderId ? ' <span class="text-muted" style="font-size:0.7rem;">🔗 ከትዕዛዝ</span>' : ''}</div>
+                    <div style="font-weight:700; color:${color}; white-space:nowrap;">${sign} ${amt.toFixed(2)} ብር</div>
                     <div style="display:flex; gap:4px;">
                         <button class="btn btn-xs btn-outline" onclick="editTransaction('${tx.id}')" title="አርም"><i class="fas fa-edit"></i></button>
                         <button class="btn btn-xs btn-danger" onclick="deleteTransaction('${tx.id}')" title="ሰርዝ"><i class="fas fa-trash"></i></button>
                     </div>
                 </div>`;
             });
-            container.innerHTML = html;
+            const info = document.getElementById('txFilterInfo');
+            if (info) info.textContent = fk ? ('📅 ' + (function () { try { return formatEthDate(new Date(fk + 'T12:00:00')); } catch (e) { return fk; } })() + ' · ' + list.length + ' ግቤት · ገቢ ' + sumIn.toFixed(2) + ' · ወጪ ' + sumOut.toFixed(2)) : ('ጠቅላላ ' + allTransactions.length + ' ግቤት');
+            if (!list.length) { container.innerHTML = '<p class="text-muted text-center">በዚህ ቀን ምንም ግቤት የለም</p>'; return; }
+            container.innerHTML = list.length > 5 ? `<div style="max-height:340px; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border-light); border-radius:8px; padding:0 8px;">${html}</div>` : html;
         }
 
         // ✅ NEW: የተሳሳተ የገቢ/ወጪ ግቤት ማረሚያ (Edit a wrong finance entry)
