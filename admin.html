@@ -6829,7 +6829,7 @@ document.addEventListener('focusout', function (e) {
                     ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#EFF6FF; color:#1E40AF; font-size:0.78rem;">👷 <b>${escHtml(tn)}</b> — ቀኑ ሲደርስ ወደ ሰራተኛው ይገባል</div>`
                     : `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#F3F4F6; color:#374151; font-size:0.78rem;">⏳ ገና አልተመደበም — ቀኑ ሲደርስ ወደ «አዲስ ትዕዛዞች» ይገባል</div>`;
                 const _dups = heDupOpenOrders(o);
-                const dupTag = _dups.length ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#FEF2F2; color:#B91C1C; font-size:0.78rem; font-weight:700;">⚠️ ድርብ ሊሆን ይችላል — ተመሳሳይ ስልክ እና እቃ ያላቸው ሌሎች ${_dups.length} ክፍት ስራዎች አሉ</div>` : '';
+                const dupTag = _dups.length ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#FEF2F2; color:#B91C1C; font-size:0.78rem; font-weight:700;">⚠️ ድርብ ሊሆን ይችላል — ተመሳሳይ ስልክ እና እቃ ያላቸው ሌሎች ${_dups.length} ክፍት ስራዎች አሉ${o.dupSuspect && o.dupOk !== true ? ' — ተይዟል፣ አድሚን እስኪወስን ወደ ሰራተኛው አይገባም' : ''}</div>` : '';
                 const assign = (!tn && o.status === 'Pending') ? `
                     <select class="dashAssignSelect" data-id="${o.id}" style="padding:4px 8px; font-size:0.78rem; border:1px solid var(--border); border-radius:6px;"><option value="">ቴክኒሻን ምረጥ</option>${techOptions}</select>
                     <button class="btn btn-sm btn-success" onclick="assignOrder('${o.id}')"><i class="fas fa-check"></i> መድብ</button>` : '';
@@ -6842,6 +6842,7 @@ document.addEventListener('focusout', function (e) {
                         ${admPriceTag(o)}
                     </div>
                     ${assign}
+                    ${(_dups.length || o.dupSuspect) && o.status === 'Pending' && !o.technician && o.dupOk !== true ? `<button class="btn btn-sm btn-success" title="ድርብ አይደለም — ቀኑ ሲደርስ ወደ ሰራተኛው ይግባ" onclick="admDupAllow('${o.id}')">✅ ድርብ አይደለም</button><button class="btn btn-sm btn-danger" title="ድርብ ነው — ሰርዝ" onclick="deleteOrder('${o.id}')">🗑 ሰርዝ</button>` : ''}
                     <button class="btn btn-sm btn-primary" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
                 </div>`;
             }).join('');
@@ -7696,6 +7697,14 @@ ${locationLine}
         // ============================================================
         // DELETE ORDER
         // ============================================================
+        // ✅ አድሚን «ድርብ አይደለም» ብሎ ሲወስን — ምልክቱ ይነሳል፤ ቀኑ ሲደርስ Worker ለሰራተኛው ይልከዋል
+        async function admDupAllow(orderId) {
+            if (!confirm('ይህ ድርብ አይደለም? ቀኑ ሲደርስ ወደ ሰራተኛው ይገባል።')) return;
+            try {
+                await db.collection('orders').doc(orderId).update({ dupSuspect: false, dupOk: true });
+                showToast('✅ ድርብ አይደለም ተብሎ ተመዝግቧል', 'success');
+            } catch (error) { showToast('❌ ' + error.message, 'error'); }
+        }
         async function deleteOrder(orderId) {
             if (!confirm('ይህን ትዕዛዝ መሰረዝ እርግጠኛ ነዎት?')) return;
             try {
