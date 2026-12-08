@@ -3001,6 +3001,8 @@ document.addEventListener('click', function (e) {
         // This makes Firestore auto-detect that case and fall back to long-polling
         // instead of the streaming connection, so onSnapshot listeners keep working.
         db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
+        // ⚡ ዳታው በመሳሪያው ይቀመጣል — ገጹ እንደገና ሲከፈት የተለወጡት ብቻ ይነበባሉ (የ Firestore ንባብ ቁጠባ)
+        try { db.enablePersistence({ synchronizeTabs: true }).catch(function (e) { console.warn('offline cache off:', e && e.code); }); } catch (e) {}
         const storage = firebase.storage();
 
         // ============================================================
@@ -4574,6 +4576,25 @@ document.addEventListener('click', function (e) {
         // ============================================================
         // LOAD ORDERS
         // ============================================================
+        // 💰 ከ allOrders (አንድ ንባብ) የሚሰሉ ዝርዝሮች — ድሮ እያንዳንዱ ራሱን የቻለ listener ነበር (ትዕዛዞች 3 ጊዜ ይነበቡ ነበር)
+        function admDeriveFromOrders() {
+            const customersMap = {};
+            const wars = [];
+            (allOrders || []).forEach(data => {
+                if (data.fullName && data.phone) {
+                    const key = custKey(data.phone);
+                    if (!customersMap[key]) customersMap[key] = { id: key, name: data.fullName, phone: key, address: data.address || '—', orders: 0, lastOrder: data.createdAt || null };
+                    customersMap[key].orders++;
+                    if (data.createdAt && (!customersMap[key].lastOrder || data.createdAt > customersMap[key].lastOrder)) customersMap[key].lastOrder = data.createdAt;
+                }
+                if (data.status === 'Completed' && data.warrantyNumber) wars.push(data);
+            });
+            customersFromOrders = customersMap;
+            allWarranties = wars;
+            try { mergeAndRenderCustomers(); } catch (e) {}
+            try { updateWarrantyStats(); renderWarranties(); } catch (e) {}
+        }
+
         function loadOrders() {
             db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
                 allOrders = [];
@@ -4582,6 +4603,7 @@ document.addEventListener('click', function (e) {
                     data.id = doc.id;
                     allOrders.push(data);
                 });
+                try { admDeriveFromOrders(); } catch (e) { console.warn('derive from orders failed', e); }
 
                 // ✅ NEW: ገና ያልተመደቡ (Pending) አዲስ ትዕዛዞችን በቀጥታ (real-time) ማወቅ -
                 // የመጀመሪያው load ላይ ላሉት ነባር ትዕዛዞች ማንቂያ እንዳይነሳ (ordersFirstLoadDone) ይጠንቀቅ
@@ -4617,11 +4639,13 @@ document.addEventListener('click', function (e) {
         // ============================================================
         function loadTechnicians() {
             db.collection('staff').onSnapshot((snapshot) => {
+                allStaff = [];
                 allTechnicians = [];
                 allPendingRegistrations = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
                     data.id = doc.id;
+                    allStaff.push(Object.assign({}, data));
                     if (data.status === 'pending') {
                         allPendingRegistrations.push(data);
                     } else if (data.role !== 'admin' && data.status !== 'rejected') {
@@ -4630,6 +4654,7 @@ document.addEventListener('click', function (e) {
                         if (!_sector) allTechnicians.push(data);
                     }
                 });
+                try { renderStaff(); } catch (e) {}
                 renderTechnicians();
                 renderPendingRegistrations();
                 renderDashNewOrders();
@@ -4757,47 +4782,14 @@ document.addEventListener('click', function (e) {
                 mergeAndRenderCustomers();
             });
 
-            db.collection('orders').onSnapshot((snapshot) => {
-                const customersMap = {};
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.fullName && data.phone) {
-                        const key = custKey(data.phone);
-                        if (!customersMap[key]) {
-                            customersMap[key] = {
-                                id: key,
-                                name: data.fullName,
-                                phone: key,
-                                address: data.address || '—',
-                                orders: 0,
-                                lastOrder: data.createdAt || null
-                            };
-                        }
-                        customersMap[key].orders++;
-                        if (data.createdAt && (!customersMap[key].lastOrder || data.createdAt > customersMap[key]
-                                .lastOrder)) {
-                            customersMap[key].lastOrder = data.createdAt;
-                        }
-                    }
-                });
-                customersFromOrders = customersMap;
-                mergeAndRenderCustomers();
-            });
+            // 💰 «ከትዕዛዞች የተገኙ ደንበኞች» ከ loadOrders ዝርዝር ይሰላሉ (admDeriveFromOrders)
         }
 
         // ============================================================
         // LOAD STAFF
         // ============================================================
         function loadStaff() {
-            db.collection('staff').onSnapshot((snapshot) => {
-                allStaff = [];
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    data.id = doc.id;
-                    allStaff.push(data);
-                });
-                renderStaff();
-            });
+            // 💰 allStaff በ loadTechnicians ንባብ ይሞላል
         }
 
         // ============================================================
@@ -4982,18 +4974,7 @@ document.addEventListener('click', function (e) {
         // LOAD WARRANTIES
         // ============================================================
         function loadWarranties() {
-            db.collection('orders').where('status', '==', 'Completed').onSnapshot((snapshot) => {
-                allWarranties = [];
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.warrantyNumber) {
-                        data.id = doc.id;
-                        allWarranties.push(data);
-                    }
-                });
-                updateWarrantyStats();
-                renderWarranties();
-            });
+            // 💰 ዋስትናዎች ከ loadOrders ዝርዝር ይሰላሉ (admDeriveFromOrders)
         }
 
         // ============================================================
