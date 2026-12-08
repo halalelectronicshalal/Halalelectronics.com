@@ -5326,8 +5326,21 @@ function techUniqueByName(list) {
             const box = document.getElementById('missingReportsCard'); if (!box) return;
             try {
                 if (!allTechnicians.length || !allDailyReports) { box.innerHTML = ''; return; }
-                const rows = fieldTechs().filter(t => t.status !== 'suspended' && t.status !== 'rejected' && t.status !== 'pending')
-                    .map(t => ({ t, days: missingReportDays(t), ovn: techUnreportedOvernightJobs(t) })).filter(x => x.days.length || x.ovn.length)
+                // 👥 አንድ ሰው በተደጋጋሚ መዝገብ (duplicate staff docs) ካለው አንዴ ብቻ ይታያል፤ ቀን «ያልተደረገ» የሚባለው በሁሉም መዝገቦቹ ሪፖርት ከሌለ ብቻ ነው
+                const _grp = new Map();
+                fieldTechs().filter(t => t.status !== 'suspended' && t.status !== 'rejected' && t.status !== 'pending').forEach(t => {
+                    const k = String(t.name || '').trim().toLowerCase().replace(/\s+/g, ' ') || ('id:' + t.id);
+                    if (!_grp.has(k)) _grp.set(k, []); _grp.get(k).push(t);
+                });
+                const rows = [..._grp.values()].map(mem => {
+                    const per = mem.map(t => ({ t, days: missingReportDays(t), ovn: techUnreportedOvernightJobs(t) }));
+                    let days = per[0].days;
+                    for (let i = 1; i < per.length; i++) { const s2 = new Set(per[i].days); days = days.filter(d => s2.has(d)); }
+                    const oseen = new Set(), ovn = [];
+                    per.forEach(x => (x.ovn || []).forEach(o => { if (!oseen.has(o.id)) { oseen.add(o.id); ovn.push(o); } }));
+                    const prim = mem.find(t => t.fcmToken) || mem[0];
+                    return { t: prim, ids: mem.map(t => t.id), days, ovn };
+                }).filter(x => x.days.length || x.ovn.length)
                     .sort((a, b) => (b.days.length + b.ovn.length) - (a.days.length + a.ovn.length));
                 if (!rows.length) { box.innerHTML = ''; return; }
                 const typed = (document.getElementById('missMsg') || {}).value || '';
