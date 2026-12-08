@@ -4838,6 +4838,25 @@ function techUniqueByName(list) {
         // ============================================================
         // LOAD ORDERS
         // ============================================================
+        // 💰 ከ allOrders (አንድ ንባብ) የሚሰሉ ዝርዝሮች — ድሮ እያንዳንዱ ራሱን የቻለ listener ነበር (ትዕዛዞች 3 ጊዜ ይነበቡ ነበር)
+        function admDeriveFromOrders() {
+            const customersMap = {};
+            const wars = [];
+            (allOrders || []).forEach(data => {
+                if (data.fullName && data.phone) {
+                    const key = custKey(data.phone);
+                    if (!customersMap[key]) customersMap[key] = { id: key, name: data.fullName, phone: key, address: data.address || '—', orders: 0, lastOrder: data.createdAt || null };
+                    customersMap[key].orders++;
+                    if (data.createdAt && (!customersMap[key].lastOrder || data.createdAt > customersMap[key].lastOrder)) customersMap[key].lastOrder = data.createdAt;
+                }
+                if (data.status === 'Completed' && data.warrantyNumber) wars.push(data);
+            });
+            customersFromOrders = customersMap;
+            allWarranties = wars;
+            try { mergeAndRenderCustomers(); } catch (e) {}
+            try { updateWarrantyStats(); renderWarranties(); } catch (e) {}
+        }
+
         function loadOrders() {
             db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
                 allOrders = [];
@@ -4846,6 +4865,7 @@ function techUniqueByName(list) {
                     data.id = doc.id;
                     allOrders.push(data);
                 });
+                try { admDeriveFromOrders(); } catch (e) { console.warn('derive from orders failed', e); }   // 💰 ደንበኞች + ዋስትና ከዚሁ ዝርዝር (ተጨማሪ ንባብ የለም)
 
                 // ✅ NEW: ገና ያልተመደቡ (Pending) አዲስ ትዕዛዞችን በቀጥታ (real-time) ማወቅ -
                 // የመጀመሪያው load ላይ ላሉት ነባር ትዕዛዞች ማንቂያ እንዳይነሳ (ordersFirstLoadDone) ይጠንቀቅ
@@ -4883,12 +4903,14 @@ function techUniqueByName(list) {
         // ============================================================
         function loadTechnicians() {
             db.collection('staff').onSnapshot((snapshot) => {
+                allStaff = [];
                 allTechnicians = [];
                 allSectorStaff = [];
                 allPendingRegistrations = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
                     data.id = doc.id;
+                    allStaff.push(Object.assign({}, data));
                     if (data.status === 'pending') {
                         allPendingRegistrations.push(data);
                     } else if (data.role !== 'admin' && data.status !== 'rejected') {
@@ -4896,6 +4918,7 @@ function techUniqueByName(list) {
                         if (isSectorStaff(data)) allSectorStaff.push(data); else allTechnicians.push(data);
                     }
                 });
+                try { renderStaff(); } catch (e) {}   // 💰 «ሰራተኞች» ዝርዝር ከዚሁ ንባብ (ሁለተኛ listener የለም)
                 renderTechnicians();
                 renderSectorStaff();
                 renderPendingRegistrations();
@@ -5091,47 +5114,14 @@ function techUniqueByName(list) {
                 showToast('⚠️ የደንበኞች ዝርዝር ማንበብ አልተቻለም: ' + (err && err.message ? err.message : err), 'error');
             });
 
-            db.collection('orders').onSnapshot((snapshot) => {
-                const customersMap = {};
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.fullName && data.phone) {
-                        const key = custKey(data.phone);
-                        if (!customersMap[key]) {
-                            customersMap[key] = {
-                                id: key,
-                                name: data.fullName,
-                                phone: key,
-                                address: data.address || '—',
-                                orders: 0,
-                                lastOrder: data.createdAt || null
-                            };
-                        }
-                        customersMap[key].orders++;
-                        if (data.createdAt && (!customersMap[key].lastOrder || data.createdAt > customersMap[key]
-                                .lastOrder)) {
-                            customersMap[key].lastOrder = data.createdAt;
-                        }
-                    }
-                });
-                customersFromOrders = customersMap;
-                mergeAndRenderCustomers();
-            });
+            // 💰 «ከትዕዛዞች የተገኙ ደንበኞች» ከ loadOrders ዝርዝር ይሰላሉ (admDeriveFromOrders) — ትዕዛዞችን ሁለተኛ ጊዜ አናነብም
         }
 
         // ============================================================
         // LOAD STAFF
         // ============================================================
         function loadStaff() {
-            db.collection('staff').onSnapshot((snapshot) => {
-                allStaff = [];
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    data.id = doc.id;
-                    allStaff.push(data);
-                });
-                renderStaff();
-            });
+            // 💰 allStaff በ loadTechnicians ንባብ ይሞላል — ሁለተኛ የ staff listener አያስፈልግም
         }
 
         // ============================================================
@@ -5562,18 +5552,7 @@ function techUniqueByName(list) {
         // LOAD WARRANTIES
         // ============================================================
         function loadWarranties() {
-            db.collection('orders').where('status', '==', 'Completed').onSnapshot((snapshot) => {
-                allWarranties = [];
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.warrantyNumber) {
-                        data.id = doc.id;
-                        allWarranties.push(data);
-                    }
-                });
-                updateWarrantyStats();
-                renderWarranties();
-            });
+            // 💰 ዋስትናዎች ከ loadOrders ዝርዝር ይሰላሉ (admDeriveFromOrders) — ተጨማሪ ንባብ የለም
         }
 
         // ============================================================
