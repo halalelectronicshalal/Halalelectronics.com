@@ -345,6 +345,12 @@ function techOvnCount(t) {
     return _ovnCache.m.get(t.id);
 }
 /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
+        // 🚫 ማገጃ ንቁ ነው? kind = 'assign' (ስራ አይመደብለትም) | 'page' (ገጹ ታግዷል) — ጊዜ ካለው ሲያልፍ በራሱ ይከፈታል
+        function heBlockOn(t, kind) {
+            if (!t || t[kind + 'Blocked'] !== true) return false;
+            const u = Number(t[kind + 'BlockedUntil']) || 0;
+            return !u || u > Date.now();
+        }
 function techWorkState(t) {
     if (t.status === 'working' || techOpenAssignedCount(t) > 0) return 'busy';
     if (t.status === 'free') return (techMissingCount(t) > 0 || techOvnCount(t) > 0) ? 'busy' : 'free'; // 📋 ሪፖርት ያላደረገ ነፃ መሆን አይችልም // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
@@ -442,7 +448,7 @@ function techOptionsHtml() {
         const nt = techNotTodayToday(t);
         const w = techWarning(t);
         const _mc = techMissingCount(t);
-        const tags = ' (' + ui.text + (st === 'off' && t.offDutyReason && t.offDutyDate === _bizKey(Date.now()) ? ' — ' + t.offDutyReason : '') + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
+        const tags = ' (' + ui.text + (st === 'off' && t.offDutyReason && t.offDutyDate === _bizKey(Date.now()) ? ' — ' + t.offDutyReason : '') + ')' + (heBlockOn(t, 'assign') ? ' 🚫ስራ ታግዷል' : '') + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
         const addr = t.address && t.address !== '—' ? ' - ' + t.address : '';
         const rk = _rk.get(t.id);
         const rkTxt = rk ? ` 🏅#${rk.rank}·${rk.score}%` : '';
@@ -647,6 +653,9 @@ async function _assignOrderCore(orderId) {
         showToast(`ይህ ቴክኒሻን (${techName}) የለም / Technician not found`, 'error');
         return;
     }
+    // 🚫 ስራ እንዳይመደብለት ታግዷል (አድሚን ብቻ ይከፍታል)
+    { const _bt = allTechnicians.find(t => t.name === techName && heBlockOn(t, 'assign'));
+      if (_bt) { showToast('🚫 ' + techName + ' ለጊዜው ታግዷል — አድሚን ያናግሩ' + (_bt.assignBlockReason ? ' (' + _bt.assignBlockReason + ')' : ''), 'error'); return; } }
 
     // 🔗 ሪፈራል አድሚን ብቻ ይመድባል  |  📅 ቀጠሮ ያልደረሰ ስራ ይያዛል (ለሰራተኛው አይላክም)
     let _ord = allOrders.find(x => x.id === orderId) || null;
@@ -656,6 +665,16 @@ async function _assignOrderCore(orderId) {
     if (_ord && !heDupAssignConfirm(_ord)) return;
     const _hold = _ord ? orderHoldInfo(_ord) : null;
     if (_hold) { await _holdOrderForDate(orderId, techName, _hold); return; }
+    // 🔴 ስራ መዳቢ (አድሚን ያልሆነ) ነፃ (🟢) ለሆነ ሰራተኛ ብቻ መመደብ ይችላል — ለወደፊት ቀጠሮ መያዝ (ከላይ) ይፈቀዳል
+    if (!isAdminUser()) {
+        const _ft = allTechnicians.find(t => t.name === techName);
+        const _fs = _ft ? techWorkState(_ft) : 'free';
+        if (_ft && _fs !== 'free') {
+            const _why = _fs === 'busy' ? '🔴 አሁን በስራ ላይ ነው (ክፍት ስራ ወይም ያልተላከ ሪፖርት አለው)' : '⚪ «ዛሬ አልወጣሁም» ብሏል / ነፃ ነኝ አላለም';
+            showToast('⛔ ' + techName + ' ነፃ አይደለም — ' + _why + '። ለነፃ (🟢) ሰራተኛ ብቻ መመደብ ይቻላል', 'error');
+            return;
+        }
+    }
 
     // ⚠️ ኦፍላይን / "ዛሬ አይመቸኝም" ያለ / ዋርኒግ ያለበት ከሆነ ከመመደብ በፊት ያስጠነቅቃል
     const _selTech = allTechnicians.find(t => t.name === techName);
@@ -1352,5 +1371,6 @@ HE.boot(() => {
 }, { title: 'አዲስ ትዕዛዞች — የአድሚን መግቢያ', page: 'newOrders' });
 </script>
 <script src="he-update.js" defer></script>
+<script src="he-guard.js" defer></script>
 </body>
 </html>
