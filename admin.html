@@ -2333,6 +2333,35 @@ document.addEventListener('click', function (e) {
                     </div>
                     <div id="rulesPreview" style="display:none; margin-top:12px; background:var(--bg); border:2px solid var(--secondary); border-radius:var(--radius-sm); padding:16px; white-space:pre-wrap; max-height:300px; overflow-y:auto;"></div>
                 </div>
+                <div class="card" id="staffOpsCard">
+                    <div class="card-header"><h3><i class="fas fa-user-cog"></i> 🛠️ የሰራተኛ አስተዳደር እርምጃዎች</h3></div>
+                    <p class="text-muted" style="margin-bottom:10px; font-size:0.88rem; line-height:1.6;">ሰራተኛ ይምረጡ — ስራዎቹን መመለስ፣ የተከማቹ ሪፖርቶችን ማጽደቅ፣ ስራ/ገጽ ማገድ ይችላሉ። ሁሉም እርምጃ በ«እንቅስቃሴ» መዝገብ ይመዘገባል።</p>
+                    <select id="opsTechSel" onchange="window._opsSelJobs = new Set(); opsRender()" style="width:100%; margin-bottom:6px;"><option value="">— ሰራተኛ ይምረጡ —</option></select>
+                    <div id="opsPanel"></div>
+                </div>
+                <div class="card" id="staffBlockCard">
+                    <div class="card-header"><h3><i class="fas fa-users-slash"></i> ⛔ ማገድ እና መልእክት — ብዙ ሰራተኛ በአንድ ጊዜ</h3></div>
+                    <p class="text-muted" style="margin-bottom:10px; font-size:0.88rem; line-height:1.6;"><b>🚫 ስራ አግድ</b>፦ ለታገደው ሰራተኛ ስራ መዳቢዋም አድሚንም መመደብ አይችሉም («ታግዷል — አድሚን ያናግሩ» ይላል)። <b>⛔ ገጽ አግድ</b>፦ ሰራተኛው ገጹን ሲከፍት «ታግዷል» ብቻ ያያል፤ ሁሉም ገጾች (ቴክኒሻን፣ ኦፕሬተር፣ ስራ መዳቢ፣ ፋይናንስ…)።</p>
+                    <input type="text" id="opsBulkSearch" oninput="opsRenderBulk()" placeholder="🔍 ሰራተኛ ፈልግ" style="width:100%; margin-bottom:6px;" />
+                    <div class="flex" style="gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+                        <button class="btn btn-outline btn-sm" onclick="opsBulkSelAll(true)">ሁሉንም ምረጥ</button>
+                        <button class="btn btn-outline btn-sm" onclick="opsBulkSelAll(false)">አጽዳ</button>
+                        <span id="opsBulkCount" class="text-muted" style="font-size:.8rem; align-self:center;">የተመረጡ፦ 0</span>
+                    </div>
+                    <div id="opsBulkList" style="max-height:320px; overflow-y:auto; border:1px solid var(--border-light); border-radius:8px; padding:0 8px;"></div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+                        <select id="opsBulkUntil"><option value="">ያለ ገደብ (እስክከፍት)</option><option value="1h">ለ1 ሰዓት</option><option value="3h">ለ3 ሰዓት</option><option value="morning">እስከ ነገ ጠዋት 8:30</option><option value="1d">ለ24 ሰዓት</option></select>
+                        <input type="text" id="opsBulkReason" placeholder="ምክንያት (አማራጭ)" style="flex:1; min-width:140px;" />
+                    </div>
+                    <div class="flex" style="gap:6px; flex-wrap:wrap; margin-top:8px;">
+                        <button class="btn btn-danger btn-sm" onclick="opsBulkBlock('assign', true)">🚫 ስራ አግድ</button>
+                        <button class="btn btn-success btn-sm" onclick="opsBulkBlock('assign', false)">✅ ስራ ክፈት</button>
+                        <button class="btn btn-danger btn-sm" onclick="opsBulkBlock('page', true)">⛔ ገጽ አግድ</button>
+                        <button class="btn btn-success btn-sm" onclick="opsBulkBlock('page', false)">✅ ገጽ ክፈት</button>
+                    </div>
+                    <textarea id="opsBulkMsg" rows="2" placeholder="📣 ለተመረጡት ማሳወቂያ (push) መልእክት…" style="width:100%; margin-top:10px;"></textarea>
+                    <div class="flex" style="margin-top:6px;"><button class="btn btn-primary btn-sm" onclick="opsBulkMessage()"><i class="fas fa-paper-plane"></i> ላክ</button></div>
+                </div>
                 <div class="card" id="recycleBinCard">
                     <div class="card-header"><h3><i class="fas fa-recycle"></i> ♻️ ሪሳይክል ቢን — የተሰረዙ ስራዎች <span id="recycleBinCount" class="text-muted" style="font-size:0.85rem;"></span></h3></div>
                     <p class="text-muted" style="margin-bottom:12px; font-size:0.88rem; line-height:1.6;">
@@ -3788,6 +3817,12 @@ function techOvnCount(t) {
     return _ovnCache.m.get(t.id);
 }
         /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
+        // 🚫 ማገጃ ንቁ ነው? kind = 'assign' (ስራ አይመደብለትም) | 'page' (ገጹ ታግዷል) — ጊዜ ካለው ሲያልፍ በራሱ ይከፈታል
+        function heBlockOn(t, kind) {
+            if (!t || t[kind + 'Blocked'] !== true) return false;
+            const u = Number(t[kind + 'BlockedUntil']) || 0;
+            return !u || u > Date.now();
+        }
         function techWorkState(t) {
             if (t.status === 'working' || techOpenAssignedCount(t) > 0) return 'busy';
             if (t.status === 'free') return (techMissingCount(t) > 0 || techOvnCount(t) > 0) ? 'busy' : 'free'; // 📋 ሪፖርት ያላደረገ ነፃ መሆን አይችልም // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
@@ -3886,7 +3921,7 @@ function techUniqueByName(list) {
                 const nt = techNotTodayToday(t);
                 const w = techWarning(t);
                 const _mc = techMissingCount(t);
-                const tags = ' (' + ui.text + (st === 'off' && t.offDutyReason && t.offDutyDate === getBizDateKey() ? ' — ' + t.offDutyReason : '') + ')' + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
+                const tags = ' (' + ui.text + (st === 'off' && t.offDutyReason && t.offDutyDate === getBizDateKey() ? ' — ' + t.offDutyReason : '') + ')' + (heBlockOn(t, 'assign') ? ' 🚫ስራ ታግዷል' : '') + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
                 const addr = t.address && t.address !== '—' ? ' - ' + t.address : '';
                 const rk = _rk.get(t.id);
                 const rkTxt = rk ? ` 🏅#${rk.rank}·${rk.score}%` : '';
@@ -4855,6 +4890,256 @@ function techUniqueByName(list) {
             allWarranties = wars;
             try { mergeAndRenderCustomers(); } catch (e) {}
             try { updateWarrantyStats(); renderWarranties(); } catch (e) {}
+            try { opsRefresh(); } catch (e) {}
+        }
+
+        /* ============================================================
+           🛠️ የሰራተኛ አስተዳደር እርምጃዎች (ቅንብሮች ውስጥ)
+           1) የሰራተኛውን ስራ መመለስ (ያለ ሰራተኛው ፈቃድ — ሁሉንም ወይም የተመረጡትን)
+           2) የተከማቹ ያልጸደቁ ሪፖርቶችን በአንድ ጊዜ ማጽደቅ
+           3) ስራ እንዳይመደብለት ማገድ  /  ገጹን ለጊዜው ማገድ (አንድ ወይም ብዙ ሰራተኛ)
+           4) ለተመረጡት መልእክት (push) መላክ
+           ============================================================ */
+        window._opsSelJobs = window._opsSelJobs || new Set();
+        window._opsSelStaff = window._opsSelStaff || new Set();
+        function opsNameKey(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+        // ተመሳሳይ ስም ያላቸው የተደጋገሙ መዝገቦች ሁሉም ይታገዳሉ (የትኛው መዝገብ እንደሚጠቀም ስለማይታወቅ)
+        function opsIdsByName(name) { const k = opsNameKey(name); return [...(allTechnicians || []), ...(allSectorStaff || [])].filter(t => opsNameKey(t.name) === k).map(t => t.id); }
+        function opsUntilText(t, kind) {
+            const u = Number(t && t[kind + 'BlockedUntil']) || 0;
+            return u ? (' እስከ ' + (function () { try { return formatEthDateTime(new Date(u)); } catch (e) { return new Date(u).toLocaleString(); } })()) : ' (ያለ ገደብ)';
+        }
+        function opsBadges(t) {
+            let h = '';
+            if (heBlockOn(t, 'assign')) h += `<span style="background:#FEE2E2;color:#B91C1C;border-radius:50px;padding:1px 8px;font-size:.72rem;font-weight:700;margin-right:4px;" title="${escHtml(t.assignBlockReason || '')}">🚫 ስራ ታግዷል${escHtml(opsUntilText(t, 'assign'))}</span>`;
+            if (heBlockOn(t, 'page')) h += `<span style="background:#1F2937;color:#fff;border-radius:50px;padding:1px 8px;font-size:.72rem;font-weight:700;margin-right:4px;" title="${escHtml(t.pageBlockReason || '')}">⛔ ገጽ ታግዷል${escHtml(opsUntilText(t, 'page'))}</span>`;
+            return h;
+        }
+        function opsUntilFromSel(v) {
+            const now = Date.now();
+            if (v === '1h') return now + 3600e3;
+            if (v === '3h') return now + 3 * 3600e3;
+            if (v === '1d') return now + 24 * 3600e3;
+            if (v === 'morning') { const d = new Date(); d.setHours(8, 30, 0, 0); if (d.getTime() <= now) d.setDate(d.getDate() + 1); return d.getTime(); }
+            return 0;
+        }
+        const OPS_UNTIL_OPTS = '<option value="">ያለ ገደብ (እስክከፍት)</option><option value="1h">ለ1 ሰዓት</option><option value="3h">ለ3 ሰዓት</option><option value="morning">እስከ ነገ ጠዋት 8:30</option><option value="1d">ለ24 ሰዓት</option>';
+
+        function opsFillSelect() {
+            const sel = document.getElementById('opsTechSel'); if (!sel) return;
+            const cur = sel.value;
+            const list = techUniqueByName(fieldTechs()).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+            const sig = list.map(t => t.id + ':' + t.name).join('|');
+            if (sel.dataset.sig !== sig) {
+                sel.innerHTML = '<option value="">— ሰራተኛ ይምረጡ —</option>' + list.map(t => `<option value="${escHtml(t.id)}">${escHtml(t.name)}</option>`).join('');
+                sel.dataset.sig = sig;
+                if (cur && list.some(t => t.id === cur)) sel.value = cur;
+            }
+        }
+        function opsTech() { const sel = document.getElementById('opsTechSel'); const id = sel && sel.value; return id ? (allTechnicians || []).find(t => t.id === id) || null : null; }
+        function opsJobsOf(t) { return (allOrders || []).filter(o => o.status === 'Assigned' && techOwnsOrder(t, o)); }
+        function opsReportsOf(t) { return (allDailyReports || []).filter(r => r.approved !== true && repBelongsTo(t, r)); }
+        function opsRepFlag(r) { const dep = admDepositedOf(r), comp = parseFloat(r.companyAmount); return isFinite(comp) && Math.abs(dep - comp) > 1; }
+
+        function opsRender() {
+            const box = document.getElementById('opsPanel'); if (!box) return;
+            const t = opsTech();
+            if (!t) { box.innerHTML = '<p class="text-muted" style="font-size:.88rem;">ሰራተኛ ይምረጡ — ከዚያ ስራዎቹን፣ ያልጸደቁ ሪፖርቶቹን እና ማገጃዎቹን እዚህ ያያሉ።</p>'; return; }
+            const st = techWorkState(t), ui = TECH_STATE_UI[st] || { dot: '', text: '' };
+            const jobs = opsJobsOf(t), reps = opsReportsOf(t);
+            const sj = window._opsSelJobs; [...sj].forEach(id => { if (!jobs.some(o => o.id === id)) sj.delete(id); });
+            const jobRows = jobs.map(o => {
+                const fut = (typeof admIsFutureAppt === 'function' && admIsFutureAppt(o)) ? ' <span style="color:#2563EB;font-size:.72rem;">📅 ቀጠሮ</span>' : '';
+                return `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border-light);cursor:pointer;">
+                    <input type="checkbox" class="opsJobChk" value="${escHtml(o.id)}" ${sj.has(o.id) ? 'checked' : ''} onchange="opsToggleJob(this)" style="width:18px;height:18px;flex:0 0 18px;margin-top:2px;" />
+                    <span style="flex:1;min-width:0;"><b>${escHtml(o.fullName || '—')}</b> <span class="text-muted" style="font-size:.8rem;">• ${escHtml(o.appliance || '—')}</span>${fut}<br><span class="text-muted" style="font-size:.78rem;">📱 ${escHtml(o.phone || '—')} · 📍 ${escHtml(o.address || '—')}</span></span></label>`;
+            }).join('');
+            const flagged = reps.filter(opsRepFlag), pend = reps.filter(r => r.photosPending === true);
+            const totDep = reps.reduce((s, r) => s + admDepositedOf(r), 0);
+            const repRows = reps.slice().sort((a, b) => String(a.dateKey || '').localeCompare(String(b.dateKey || ''))).map(r => {
+                const f = opsRepFlag(r);
+                let dt = r.dateKey || '—'; try { dt = formatEthDate(new Date(String(r.dateKey).slice(0, 10) + 'T12:00:00')); } catch (e) {}
+                return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border-light);font-size:.84rem;${f ? 'background:#FEF2F2;' : ''}"><span>📅 ${escHtml(dt)}${f ? ' 🚩' : ''}${r.photosPending === true ? ' 📸⏳' : ''}</span><span>ወደ ድርጅት ${Math.round(admDepositedOf(r)).toLocaleString()} ብር</span></div>`;
+            }).join('');
+            box.innerHTML = `
+                <div style="margin:10px 0;padding:10px;border-radius:10px;background:var(--bg);font-size:.88rem;line-height:1.7;">
+                    ${ui.dot} <b>${escHtml(t.name)}</b> — ${escHtml(ui.text)}<br>
+                    📋 ክፍት ስራ፦ <b>${jobs.length}</b> · ✅ ያልጸደቀ ሪፖርት፦ <b>${reps.length}</b> ${opsBadges(t) ? '<br>' + opsBadges(t) : ''}
+                </div>
+
+                <h4 style="margin:14px 0 6px;">↩️ 1. ስራዎችን መመለስ <span class="text-muted" style="font-weight:400;font-size:.8rem;">(ሰራተኛው ሳያውቅ/ሳይፈቅድ ወደ «አዲስ ትዕዛዞች» ይመለሳሉ)</span></h4>
+                ${jobs.length ? `
+                <div class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                    <button class="btn btn-outline btn-sm" onclick="opsSelJobs(true)">ሁሉንም ምረጥ</button>
+                    <button class="btn btn-outline btn-sm" onclick="opsSelJobs(false)">አጽዳ</button>
+                    <span id="opsJobCount" class="text-muted" style="font-size:.8rem;align-self:center;">የተመረጡ፦ ${sj.size} / ${jobs.length}</span>
+                </div>
+                <div style="max-height:260px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:0 8px;">${jobRows}</div>
+                <input type="text" id="opsReason" value="አድሚን መልሷል" style="width:100%;margin-top:8px;" placeholder="ምክንያት (ለሰራተኛው እና ለታሪክ ይመዘገባል)" />
+                <div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:8px;">
+                    <button class="btn btn-danger btn-sm" onclick="opsReturnJobs(true)">↩️ ሁሉንም ${jobs.length} ስራ መልስ</button>
+                    <button class="btn btn-warning btn-sm" onclick="opsReturnJobs(false)">↩️ የተመረጡትን መልስ</button>
+                </div>` : '<p class="text-muted" style="font-size:.86rem;">ምንም ክፍት (የተመደበ) ስራ የለም ✅</p>'}
+
+                <h4 style="margin:18px 0 6px;">✅ 2. የተከማቹ ሪፖርቶችን ማጽደቅ</h4>
+                ${reps.length ? `
+                <div style="font-size:.86rem;margin-bottom:6px;">ያልጸደቀ፦ <b>${reps.length}</b> ሪፖርት · ወደ ድርጅት ድምር፦ <b>${Math.round(totDep).toLocaleString()} ብር</b>${flagged.length ? ` · 🚩 ቀይ ምልክት ያለባቸው፦ <b style="color:#B91C1C;">${flagged.length}</b>` : ''}${pend.length ? ` · 📸 ፎቶ እየተጫነ፦ ${pend.length}` : ''}</div>
+                <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:0 8px;">${repRows}</div>
+                <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.86rem;cursor:pointer;"><input type="checkbox" id="opsSkipFlagged" checked style="width:18px;height:18px;" /> 🚩 ቀይ ምልክት ያለባቸውን ዝለል (በእጅ ይታዩ)</label>
+                <div class="flex" style="margin-top:8px;"><button class="btn btn-success btn-sm" onclick="opsApproveAll()">✅ ሁሉንም አጽድቅ</button></div>
+                <p class="text-muted" style="font-size:.78rem;margin-top:4px;">ሲጸድቁ እንደ ተራ ማጽደቅ ነው የሚሰሩት፦ ገቢ/ወጪ ወደ ሂሳብ ይገባል፣ ወደ ቴሌግራም እና ወደ ሉሁ ይላካሉ። ሰራተኛው «ነፃ» ይሆናል።</p>` : '<p class="text-muted" style="font-size:.86rem;">ምንም ያልጸደቀ ሪፖርት የለም ✅</p>'}
+
+                <h4 style="margin:18px 0 6px;">🚫 3. ማገድ</h4>
+                <div style="display:grid;gap:8px;">
+                    <div style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+                        <b>🚫 ስራ እንዳይመደብለት</b> <span class="text-muted" style="font-size:.78rem;">(ስራ መዳቢዋም አድሚንም መመደብ አይችሉም)</span><br>
+                        ${heBlockOn(t, 'assign') ? `<span style="color:#B91C1C;font-size:.84rem;">አሁን ታግዷል${escHtml(opsUntilText(t, 'assign'))}${t.assignBlockReason ? ' — ' + escHtml(t.assignBlockReason) : ''}</span><br><button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsBlockOne('assign', false)">✅ ክፈት</button>`
+                        : `<select id="opsAssignUntil" style="margin-top:6px;">${OPS_UNTIL_OPTS}</select> <input type="text" id="opsAssignReason" placeholder="ምክንያት (አማራጭ)" style="margin-top:6px;" /> <button class="btn btn-danger btn-sm" style="margin-top:6px;" onclick="opsBlockOne('assign', true)">🚫 አግድ</button>`}
+                    </div>
+                    <div style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+                        <b>⛔ ገጹን ለጊዜው ማገድ</b> <span class="text-muted" style="font-size:.78rem;">(ገጹ ሲከፍት «ታግዷል» ይላል፤ ስራ መስራት አይችልም)</span><br>
+                        ${heBlockOn(t, 'page') ? `<span style="color:#B91C1C;font-size:.84rem;">አሁን ታግዷል${escHtml(opsUntilText(t, 'page'))}${t.pageBlockReason ? ' — ' + escHtml(t.pageBlockReason) : ''}</span><br><button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsBlockOne('page', false)">✅ ክፈት</button>`
+                        : `<select id="opsPageUntil" style="margin-top:6px;">${OPS_UNTIL_OPTS}</select> <input type="text" id="opsPageReason" placeholder="ምክንያት (አማራጭ)" style="margin-top:6px;" /> <button class="btn btn-danger btn-sm" style="margin-top:6px;" onclick="opsBlockOne('page', true)">⛔ አግድ</button>`}
+                    </div>
+                </div>`;
+        }
+        function opsToggleJob(el) { if (el.checked) window._opsSelJobs.add(el.value); else window._opsSelJobs.delete(el.value); const c = document.getElementById('opsJobCount'); const t = opsTech(); if (c && t) c.textContent = 'የተመረጡ፦ ' + window._opsSelJobs.size + ' / ' + opsJobsOf(t).length; }
+        function opsSelJobs(v) { const t = opsTech(); if (!t) return; window._opsSelJobs = new Set(v ? opsJobsOf(t).map(o => o.id) : []); opsRender(); }
+
+        async function opsLog(action, details) { try { await db.collection('activity').add({ user: heActorName(), action, details, timestamp: new Date() }); } catch (e) {} }
+        async function opsPush(staffIds, title, body) {
+            for (const id of staffIds) { try { await db.collection('pushQueue').add({ toStaffId: id, title, body: String(body).slice(0, 300), createdAt: Date.now(), sent: false }); } catch (e) {} }
+        }
+
+        // ↩️ ስራዎችን መመለስ
+        async function opsReturnJobs(all) {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const t = opsTech(); if (!t) return;
+            const jobs = opsJobsOf(t);
+            const pick = all ? jobs : jobs.filter(o => window._opsSelJobs.has(o.id));
+            if (!pick.length) { showToast('ስራ አልተመረጠም', 'error'); return; }
+            const reason = ((document.getElementById('opsReason') || {}).value || '').trim() || 'አድሚን መልሷል';
+            if (!confirm('↩️ ' + pick.length + ' ስራ ከ «' + t.name + '» ይመለሳል — ሰራተኛውን ሳይጠይቅ ወደ «አዲስ ትዕዛዞች» ይገባል።\n\nምክንያት፦ ' + reason + '\n\nይቀጥሉ?')) return;
+            let ok = 0, skipped = 0; const now = new Date(); const who = heActorName();
+            for (const o of pick) {
+                try {
+                    const ref = db.collection('orders').doc(o.id);
+                    await db.runTransaction(async (tx) => {
+                        const s = await tx.get(ref); const d = s.exists ? s.data() : null;
+                        if (!d || d.status !== 'Assigned' || !techOwnsOrder(t, d)) { const e = new Error('SKIP'); e.skip = true; throw e; }
+                        tx.update(ref, {
+                            status: 'Pending', technician: '', completionOption: 'return-job', onHold: false,
+                            returnedFrom: t.name, returnedFromId: t.id, returnReason: reason, returnedAt: now, adminReturned: true,
+                            history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who + ' (አድሚን)', text: '↩️ ከ ' + t.name + ' ተመልሷል — ' + reason, st: 'Pending' })
+                        });
+                    });
+                    ok++;
+                } catch (e) { if (e && e.skip) skipped++; else console.warn('ops return failed', o.id, e); }
+            }
+            window._opsSelJobs = new Set();
+            if (ok) {
+                await opsLog('admin_return_jobs', '↩️ ' + ok + ' ስራ ከ ' + t.name + ' ተመልሷል (' + reason + ')');
+                await opsPush(opsIdsByName(t.name), '↩️ ስራ ተመልሷል', ok + ' ስራ ከእርስዎ ወጥቷል — ' + reason);
+            }
+            showToast('✅ ' + ok + ' ስራ ተመልሷል' + (skipped ? ' · ' + skipped + ' ተዘልሏል (ሁኔታው ተቀይሯል)' : ''), ok ? 'success' : 'error');
+            opsRender();
+        }
+
+        // ✅ ሪፖርቶችን በአንድ ጊዜ ማጽደቅ
+        async function opsApproveAll() {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const t = opsTech(); if (!t) return;
+            const skipFlag = !!(document.getElementById('opsSkipFlagged') || {}).checked;
+            const reps = opsReportsOf(t).filter(r => r.photosPending !== true && !(skipFlag && opsRepFlag(r)));
+            const skipped = opsReportsOf(t).length - reps.length;
+            if (!reps.length) { showToast('የሚጸድቅ ሪፖርት የለም' + (skipped ? ' (' + skipped + ' ተዘሏል)' : ''), 'error'); return; }
+            const tot = reps.reduce((s, r) => s + admDepositedOf(r), 0);
+            if (!confirm('✅ ' + reps.length + ' ሪፖርት ከ «' + t.name + '» ይጸድቃል (ወደ ድርጅት ድምር ' + Math.round(tot).toLocaleString() + ' ብር)።' + (skipped ? '\n' + skipped + ' ሪፖርት (ቀይ ምልክት/ፎቶ እየተጫነ) ይዘለላል።' : '') + '\n\nይቀጥሉ?')) return;
+            let ok = 0;
+            for (let i = 0; i < reps.length; i++) {
+                showToast('⏳ ' + (i + 1) + ' / ' + reps.length + ' እያጸደቀ ነው…', 'info');
+                try { if (await approveReport(reps[i].id, t.id, true, true)) ok++; } catch (e) { console.warn('bulk approve failed', e); }
+            }
+            await opsLog('admin_bulk_approve', '✅ ' + ok + ' ሪፖርት ለ ' + t.name + ' በአንድ ጊዜ ጸድቋል');
+            showToast('✅ ' + ok + ' / ' + reps.length + ' ሪፖርት ጸድቋል' + (skipped ? ' · ' + skipped + ' ተዘሏል' : ''), ok ? 'success' : 'error');
+            opsRender();
+        }
+
+        // 🚫/⛔ ማገድ (አንድ ሰራተኛ — በተመረጠው)
+        async function opsBlockOne(kind, on) {
+            const t = opsTech(); if (!t) return;
+            const until = on ? opsUntilFromSel((document.getElementById(kind === 'assign' ? 'opsAssignUntil' : 'opsPageUntil') || {}).value) : 0;
+            const reason = on ? ((document.getElementById(kind === 'assign' ? 'opsAssignReason' : 'opsPageReason') || {}).value || '').trim() : '';
+            await opsSetBlock(opsIdsByName(t.name), t.name, kind, on, until, reason);
+            opsRender();
+        }
+        async function opsSetBlock(ids, label, kind, on, until, reason) {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return false; }
+            const f = kind + 'Block';
+            const upd = on
+                ? { [kind + 'Blocked']: true, [kind + 'BlockedUntil']: until || 0, [f + 'Reason']: reason || '', [kind + 'BlockedAt']: new Date(), [kind + 'BlockedBy']: heActorName() }
+                : { [kind + 'Blocked']: false, [kind + 'BlockedUntil']: 0, [f + 'Reason']: '' };
+            let ok = 0;
+            for (const id of ids) { try { await db.collection('staff').doc(id).update(upd); ok++; } catch (e) { console.warn('block failed', id, e); } }
+            if (ok) {
+                await opsLog(on ? 'admin_block' : 'admin_unblock', (on ? (kind === 'assign' ? '🚫 ስራ ታግዷል: ' : '⛔ ገጽ ታግዷል: ') : '✅ ተከፍቷል (' + (kind === 'assign' ? 'ስራ' : 'ገጽ') + '): ') + label + (on && reason ? ' — ' + reason : ''));
+                showToast(on ? '✅ ታግዷል' : '✅ ተከፍቷል', 'success');
+            } else showToast('❌ አልተሳካም', 'error');
+            return ok > 0;
+        }
+
+        // 👥 ብዙ ሰራተኛ በአንድ ጊዜ
+        function opsStaffEntries() {
+            const m = new Map();
+            [...(allTechnicians || []), ...(allSectorStaff || [])].forEach(t => {
+                const k = opsNameKey(t.name) || ('id:' + t.id);
+                if (!m.has(k)) m.set(k, { key: k, name: t.name || '—', ids: [], t });
+                m.get(k).ids.push(t.id);
+                const e = m.get(k); if (heBlockOn(t, 'assign') || heBlockOn(t, 'page')) e.t = t;
+            });
+            return [...m.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        }
+        function opsRoleLabel(t) { return (t && (t.isPhoneOperator === true)) ? '📞 ኦፕሬተር' : (Array.isArray(t && t.pages) && t.pages.length ? '🧭 ' + t.pages.join('/') : '🔧 ቴክኒሻን'); }
+        function opsRenderBulk() {
+            const box = document.getElementById('opsBulkList'); if (!box) return;
+            const q = opsNameKey((document.getElementById('opsBulkSearch') || {}).value);
+            const ss = window._opsSelStaff;
+            const rows = opsStaffEntries().filter(e => !q || opsNameKey(e.name).indexOf(q) >= 0);
+            box.innerHTML = rows.map(e => `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-light);cursor:pointer;">
+                <input type="checkbox" class="opsStaffChk" value="${escHtml(e.key)}" ${ss.has(e.key) ? 'checked' : ''} onchange="opsToggleStaff(this)" style="width:18px;height:18px;flex:0 0 18px;" />
+                <span style="flex:1;min-width:0;"><b>${escHtml(e.name)}</b> <span class="text-muted" style="font-size:.74rem;">${escHtml(opsRoleLabel(e.t))}</span>${opsBadges(e.t) ? '<br>' + opsBadges(e.t) : ''}</span></label>`).join('') || '<p class="text-muted">ሰራተኛ አልተገኘም</p>';
+            const c = document.getElementById('opsBulkCount'); if (c) c.textContent = 'የተመረጡ፦ ' + ss.size;
+        }
+        function opsToggleStaff(el) { if (el.checked) window._opsSelStaff.add(el.value); else window._opsSelStaff.delete(el.value); const c = document.getElementById('opsBulkCount'); if (c) c.textContent = 'የተመረጡ፦ ' + window._opsSelStaff.size; }
+        function opsBulkSelAll(v) { const q = opsNameKey((document.getElementById('opsBulkSearch') || {}).value); opsStaffEntries().filter(e => !q || opsNameKey(e.name).indexOf(q) >= 0).forEach(e => { if (v) window._opsSelStaff.add(e.key); else window._opsSelStaff.delete(e.key); }); opsRenderBulk(); }
+        function opsBulkPicked() { return opsStaffEntries().filter(e => window._opsSelStaff.has(e.key)); }
+        async function opsBulkBlock(kind, on) {
+            const picked = opsBulkPicked(); if (!picked.length) { showToast('ሰራተኛ አልተመረጠም', 'error'); return; }
+            const until = on ? opsUntilFromSel((document.getElementById('opsBulkUntil') || {}).value) : 0;
+            const reason = on ? ((document.getElementById('opsBulkReason') || {}).value || '').trim() : '';
+            if (!confirm((on ? (kind === 'assign' ? '🚫 ስራ እንዳይመደብላቸው ' : '⛔ ገጻቸው ') + 'ይታገዳል' : '✅ ' + (kind === 'assign' ? 'የስራ ማገጃ' : 'የገጽ ማገጃ') + ' ይከፈታል') + ' — ' + picked.length + ' ሰራተኛ:\n' + picked.map(e => e.name).join('፣ ') + '\n\nይቀጥሉ?')) return;
+            for (const e of picked) await opsSetBlock(e.ids, e.name, kind, on, until, reason);
+            opsRenderBulk(); opsRender();
+        }
+        async function opsBulkMessage() {
+            const picked = opsBulkPicked(); if (!picked.length) { showToast('ሰራተኛ አልተመረጠም', 'error'); return; }
+            const msg = ((document.getElementById('opsBulkMsg') || {}).value || '').trim();
+            if (!msg) { showToast('መልእክት ይጻፉ', 'error'); return; }
+            if (!confirm('📣 ለ ' + picked.length + ' ሰራተኛ መልእክት ይላክ?')) return;
+            for (const e of picked) await opsPush(e.ids.slice(0, 1), '📣 መልእክት ከአድሚን', msg);
+            await opsLog('admin_message', '📣 ለ ' + picked.length + ' ሰራተኛ መልእክት ተላከ: ' + msg.slice(0, 80));
+            showToast('✅ ተልኳል', 'success');
+            const m = document.getElementById('opsBulkMsg'); if (m) m.value = '';
+        }
+        setTimeout(function () { try { document.querySelectorAll('[data-tab="settings"]').forEach(function (a) { a.addEventListener('click', function () { setTimeout(opsRefresh, 80); }); }); } catch (e) {} }, 1500);
+        function opsRefresh() {
+            const _c = document.getElementById('staffOpsCard'); if (!_c || !_c.offsetParent) return;   // ቅንብሮች ትር ካልተከፈተ አይሰራም
+            try { opsFillSelect(); } catch (e) {}
+            const act = document.activeElement;
+            const typing = act && act.closest && act.closest('#staffOpsCard') && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox';
+            if (typing) return;   // ሲጽፉ ገጹ እንዳይታደስ
+            try { if (document.getElementById('opsPanel')) opsRender(); } catch (e) {}
+            try { opsRenderBulk(); } catch (e) {}
         }
 
         function loadOrders() {
@@ -4919,6 +5204,7 @@ function techUniqueByName(list) {
                     }
                 });
                 try { renderStaff(); } catch (e) {}   // 💰 «ሰራተኞች» ዝርዝር ከዚሁ ንባብ (ሁለተኛ listener የለም)
+                try { opsRefresh(); } catch (e) {}
                 renderTechnicians();
                 renderSectorStaff();
                 renderPendingRegistrations();
@@ -5408,6 +5694,7 @@ function techUniqueByName(list) {
                     allDailyReports.push(data);
                 });
                 try { if (!document.activeElement || document.activeElement.id !== 'missMsg') renderMissingReportsCard(); } catch (e) {}
+                try { opsRefresh(); } catch (e) {}
                 try { if (heIsAdminSession() && heApproveAllowedSync()) heSweepApprovedReports(allDailyReports); } catch (e) {} // ✅ ከዚህ በፊት የጸደቁ ስራዎች ወደ አድሚን ይመለሳሉ
                 try { admUpdateCompanyIncomeCards(); } catch (e) {}
                 try { updateFinanceStats(); } catch (e) {}
@@ -7177,6 +7464,10 @@ document.addEventListener('focusout', function (e) {
                 showToast(`ይህ ቴክኒሻን (${techName}) የለም / Technician not found`, 'error');
                 return;
             }
+            { // 🚫 ስራ እንዳይመደብለት ታግዷል — አድሚንም መመደብ አይችልም (ቅንብሮች → የሰራተኛ አስተዳደር ውስጥ ይከፈታል)
+                const _bt = allTechnicians.find(t => t.name === techName && heBlockOn(t, 'assign'));
+                if (_bt) { showToast('🚫 ' + techName + ' ስራ እንዳይመደብለት ታግዷል' + (_bt.assignBlockReason ? ' (' + _bt.assignBlockReason + ')' : '') + ' — መጀመሪያ ከ «ቅንብሮች → የሰራተኛ አስተዳደር» ይክፈቱ', 'error'); return; }
+            }
 
             // 📅 ቀጠሮ ያልደረሰ ስራ → ለሰራተኛው አይላክም፤ ይያዛል፣ ቀኑ ሲደርስ Worker በራሱ ይልካል
             let _ord0 = (allOrders || []).find(x => x.id === orderId) || null;
@@ -8767,14 +9058,14 @@ ${locationLine}
             } catch (e) { console.warn('approve-permission check failed', e); }
             return true;
         }
-        async function approveReport(reportId, techId, fromCard) {
-            if (!heIsAdminSession()) { showToast('⛔ ሪፖርት ማጽደቅ የሚችለው አድሚን ብቻ ነው', 'error'); return; }
-            if (!(await heApproveAllowed())) return;
+        async function approveReport(reportId, techId, fromCard, quiet) {
+            if (!heIsAdminSession()) { showToast('⛔ ሪፖርት ማጽደቅ የሚችለው አድሚን ብቻ ነው', 'error'); return false; }
+            if (!(await heApproveAllowed())) return false;
             try {
                 const report = allDailyReports.find(r => r.id === reportId);
                 if (!techId && report) techId = report.technicianId;
                 // 📸 ፎቶዎች ገና እየተጫኑ ከሆነ (ቴክኒሻኑ ገጹን ገና ካልጨረሰ) ያስጠነቅቃል — ከጸደቀ በኋላ ፎቶ ወደ ቴሌግራም አይደርስም
-                if (report && report.tgDeferred && !report.tgPhotosEarly && !report.tgSentAt && report.photosPending && !((phWr(report) || []).length || (phRc(report) || []).length) && !confirm('📸 የቴክኒሻኑ ፎቶዎች ገና እየተጫኑ ነው።\n\nጥቂት ቆይተው ቢያጸድቁ ፎቶዎቹ ከሪፖርቱ ጋር ወደ ቴሌግራም ይላካሉ።\n\nቢሆንም አሁን ይጽደቅ?')) return;
+                if (!quiet && report && report.tgDeferred && !report.tgPhotosEarly && !report.tgSentAt && report.photosPending && !((phWr(report) || []).length || (phRc(report) || []).length) && !confirm('📸 የቴክኒሻኑ ፎቶዎች ገና እየተጫኑ ነው።\n\nጥቂት ቆይተው ቢያጸድቁ ፎቶዎቹ ከሪፖርቱ ጋር ወደ ቴሌግራም ይላካሉ።\n\nቢሆንም አሁን ይጽደቅ?')) return;
                 await db.collection('dailyReports').doc(reportId).update({
                     approved: true,
                     approvedVia: 'admin-click', approvedDevice: (function(){ try { return localStorage.getItem('he_device_id') || ''; } catch (e) { return ''; } })(), approvedUA: String(navigator.userAgent || '').slice(0, 120),
@@ -8796,13 +9087,16 @@ ${locationLine}
                     details: `የ ${report ? report.technicianName : ''} ሪፖርት ጸደቀ (${report ? report.dateKey : ''})`,
                     timestamp: new Date()
                 });
-                showToast('✅ ሪፖርት ጸድቋል!', 'success');
+                if (!quiet) showToast('✅ ሪፖርት ጸድቋል!', 'success');
                 // 📤 ወደ ቴሌግራም (ጽሁፍ + ፎቶዎች) — ሲጸድቅ ብቻ
                 try { reportTgToast(await reportTgOnApprove(reportId)); }
                 catch (tgErr) { console.warn('approve → telegram failed', tgErr); showToast('⚠️ ሪፖርቱ ጸድቋል፣ ወደ ቴሌግራም መላክ ግን አልተቻለም — በሪፖርቱ ዝርዝር «📤 ወደ ቴሌግራም ላክ» ይጫኑ', 'error'); }
+                if (quiet) return true;
                 if (fromCard) closeModal(); else viewTechReportHistory(techId);
+                return true;
             } catch (error) {
                 showToast('❌ ' + error.message, 'error');
+                return false;
             }
         }
 
