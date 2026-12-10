@@ -10395,6 +10395,45 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         }
         // { unreported: ሪፖርት ያልተላኩ, unapproved: ተልኳል ግን አድሚን ገና ያላጸደቀው } — ሪፖርቶች ካልተጫኑ null
         // 🕊️ አድሚን «ያልተላኩ ሪፖርቶችን ይቅር» ሲል (staff.reportWaiveUntil) ይህ ገጽ ወዲያው ይከታተላል
+        // ⚪ «ዛሬ አልወጣሁም» ጥያቄ — አድሚን እስኪያጸድቅ ሁኔታው አይቀየርም
+        async function techSubmitOffRequest(reason) {
+            if (!technicianId) return;
+            try {
+                const req = { status: 'pending', reason: reason, at: new Date(), date: getBizDateKey(), by: technicianName };
+                await db.collection('staff').doc(technicianId).update({ offRequest: req });
+                window._techOffReq = req;
+                try { techRenderOffRequestBanner(); } catch (e) {}
+                showToast('📨 ጥያቄዎ ለአድሚን ተልኳል — እስኪያጸድቅ ይጠብቁ', 'success');
+                try {
+                    const adminsSnap = await db.collection('staff').where('role', '==', 'admin').where('status', '==', 'active').get();
+                    await Promise.all(adminsSnap.docs.filter(d => d.data().fcmToken).map(d => db.collection('pushQueue').add({
+                        toStaffId: d.id,
+                        title: '⚪ «ዛሬ አልወጣሁም» ጥያቄ — ' + technicianName,
+                        body: String(reason).slice(0, 200),
+                        locationUrl: ADMIN_PAGE_URL(), createdAt: Date.now(), sent: false
+                    })));
+                } catch (e) { console.warn('off request admin push failed (non-fatal)', e); }
+            } catch (e) { showToast('❌ ጥያቄው አልተላከም: ' + e.message, 'error'); }
+        }
+        function techRenderOffRequestBanner() {
+            const host = document.getElementById('statusDisplay'); if (!host) return;
+            let box = document.getElementById('techOffReqBanner');
+            if (!box) {
+                box = document.createElement('div'); box.id = 'techOffReqBanner';
+                box.style.cssText = 'margin:8px 0; padding:10px 12px; border-radius:10px; font-size:.86rem; line-height:1.6; font-weight:700;';
+                host.parentNode.insertBefore(box, host.nextSibling);
+            }
+            const r = window._techOffReq;
+            if (r && r.status === 'pending') {
+                box.style.cssText += 'background:#FFFBEB;border:1px solid #F59E0B;color:#92400E;';
+                box.textContent = '⏳ «ዛሬ አልወጣሁም» ጥያቄዎ አድሚን እስኪወስን በመጠባበቅ ላይ ነው — ምክንያት፦ ' + (r.reason || '');
+                box.style.display = '';
+            } else if (r && r.status === 'rejected' && r.date === getBizDateKey()) {
+                box.style.cssText += 'background:#FEF2F2;border:1px solid #EF4444;color:#991B1B;';
+                box.textContent = '❌ «ዛሬ አልወጣሁም» ጥያቄዎ ውድቅ ተደርጓል — ' + (r.rejectMessage || '') + ' (ስራዎን ይቀጥሉ)';
+                box.style.display = '';
+            } else { box.style.display = 'none'; }
+        }
         function techStartWaiveListener() {
             if (window._techWaiveL || !technicianId) return;
             window._techWaiveL = true;
@@ -10403,6 +10442,14 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     const dd = d.exists ? d.data() : {};
                     const v = String(dd.reportWaiveUntil || '');
                     window._techOffDate = String(dd.offDutyDate || '');
+                    window._techOffReq = dd.offRequest || null;
+                    try { techRenderOffRequestBanner(); } catch (e) {}
+                    // ✅ አድሚን ካጸደቀ ገጹ ወዲያው «ዛሬ አልወጣሁም» ይሆናል
+                    if (dd.status === 'off-duty' && currentStatus !== 'off-duty') {
+                        currentStatus = 'off-duty';
+                        try { techApplyStatusUI('off-duty'); } catch (e) {}
+                        try { if (typeof toggleLiveTracking === 'function') toggleLiveTracking(false); } catch (e) {}
+                    }
                     if (v !== (window._techWaive || '')) { window._techWaive = v; try { techSyncAutoStatus(); } catch (e) {} }
                     // 🟢 አድሚን «ዛሬ አልወጣሁም» ን ካነሳ ገጹ ወዲያው ይታደሳል
                     if (dd.status === 'free' && currentStatus === 'off-duty') { currentStatus = 'free'; try { techApplyStatusUI('free'); } catch (e) {} }
@@ -10663,9 +10710,12 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     let _offReason = '';
                     if (status === 'off-duty') {
                         if (currentStatus === 'off-duty') { showToast('⚪ «ዛሬ አልወጣሁም» ቀድሞ ተመዝግቧል', 'info'); return; }
-                        _offReason = (prompt('⚪ ዛሬ ለምን አልወጡም? ምክንያቱን ይጻፉ (ግዴታ)') || '').trim();
+                        if (window._techOffReq && window._techOffReq.status === 'pending') { showToast('⏳ ጥያቄዎ አድሚን እስኪወስን በመጠባበቅ ላይ ነው', 'info'); return; }
+                        _offReason = (prompt('⚪ ዛሬ ለምን አልወጡም? ምክንያቱን ይጻፉ (ግዴታ) — አድሚን አይቶ ያጸድቃል') || '').trim();
                         if (_offReason.length < 2) { showToast('⚠️ ምክንያት ሳይጻፍ «ዛሬ አልወጣሁም» መባል አይቻልም', 'error'); return; }
-                        window._offReasonPending = _offReason;
+                        // 📨 ሁኔታው አይቀየርም — ጥያቄ ብቻ ይላካል፤ አድሚን ሲያጸድቅ «ዛሬ አልወጣሁም» ይሆናል
+                        techSubmitOffRequest(_offReason);
+                        return;
                     }
                     document.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
                     this.classList.add('active');
@@ -12805,6 +12855,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 if (docRef.exists) {
                     const data = docRef.data();
                     document.getElementById('profileName').textContent = data.name || '—';
+                    try { techStartWaiveListener(); } catch (e) {}
                     document.getElementById('profileCode').textContent = data.code || '—';
                     document.getElementById('profilePhone').textContent = data.phone || '—';
                     document.getElementById('profileSpecialty').textContent = data.specialty || '—';
