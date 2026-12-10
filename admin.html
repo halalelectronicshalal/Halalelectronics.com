@@ -2362,11 +2362,6 @@ document.addEventListener('click', function (e) {
                     <textarea id="opsBulkMsg" rows="2" placeholder="📣 ለተመረጡት ማሳወቂያ (push) መልእክት…" style="width:100%; margin-top:10px;"></textarea>
                     <div class="flex" style="margin-top:6px;"><button class="btn btn-primary btn-sm" onclick="opsBulkMessage()"><i class="fas fa-paper-plane"></i> ላክ</button></div>
                 </div>
-                <div class="card" id="staffDupCard">
-                    <div class="card-header"><h3><i class="fas fa-clone"></i> 🧹 የተደጋገሙ የሰራተኛ መዝገቦች</h3></div>
-                    <p class="text-muted" style="margin-bottom:8px; font-size:0.88rem; line-height:1.6;">ተመሳሳይ ስልክ ያላቸው መዝገቦች (በ Firebase «staff» ውስጥ እያንዳንዳቸው የራሳቸው ሰነድ ናቸው — መታወቂያቸው ከታች ይታያል፤ በ Firebase ኮንሶል ውስጥ በዚያ መታወቂያ ይፈልጉ)። አንዱን ይምረጡ፤ ሌሎቹ ወደ እሱ ተዋህደው ይወገዳሉ።</p>
-                    <div id="opsDupList"></div>
-                </div>
                 <div class="card" id="recycleBinCard">
                     <div class="card-header"><h3><i class="fas fa-recycle"></i> ♻️ ሪሳይክል ቢን — የተሰረዙ ስራዎች <span id="recycleBinCount" class="text-muted" style="font-size:0.85rem;"></span></h3></div>
                     <p class="text-muted" style="margin-bottom:12px; font-size:0.88rem; line-height:1.6;">
@@ -3901,6 +3896,21 @@ function heDupOpenOrders(o) {
         return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
     } catch (e) { return []; }
 }
+// 👯 ተደራቢ ስራዎችን እዛው ማየት — ዝርዝር + 👁 ለመክፈት
+function heDupListHtml(o) {
+    const d = heDupOpenOrders(o);
+    if (!d.length) return '';
+    const ST = { Pending: '🆕 አዲስ (ያልተመደበ)', Assigned: '👷 ተመድቧል', PriceNotAgreed: '💰 ዋጋ አልተስማሙም', Other: '📝 ሌላ', PhoneNoAnswer: '📵 ስልክ አይነሳም' };
+    const dt = (v) => { try { return v ? formatEthDateTime(v) : '—'; } catch (e) { return '—'; } };
+    return '<details style="margin-top:4px;"><summary style="cursor:pointer;font-size:.78rem;color:#B91C1C;font-weight:700;">👁 ተደራቢ ' + d.length + ' ስራ እዚህ እይ</summary>' +
+        d.map(x => {
+            const who = (x.technician || x.scheduledTechnician) ? '👷 ' + escHtml(x.technician || x.scheduledTechnician) : '⏳ ያልተመደበ';
+            const when = x.scheduledReleaseDate ? ' · 📅 ቀጠሮ ' + escHtml(String(x.scheduledReleaseDate)) : '';
+            return '<div style="margin-top:4px;padding:6px 8px;border:1px solid #FECACA;border-radius:6px;background:#fff;font-size:.78rem;line-height:1.6;display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
+                '<div><b>' + escHtml(x.fullName || '—') + '</b> · ' + escHtml(x.appliance || '—') + '<br>' + (ST[x.status] || escHtml(x.status || '')) + ' · ' + who + when + '<br><span class="text-muted">🕒 ተመዘገበ፦ ' + escHtml(dt(x.createdAt)) + ' · #' + escHtml(String(x.id).slice(0, 6)) + '</span></div>' +
+                '<button class="btn btn-sm btn-primary" onclick="viewOrder(\'' + x.id + '\')"><i class="fas fa-eye"></i></button></div>';
+        }).join('') + '</details>';
+}
 function heDupAssignConfirm(o) {
     const d = heDupOpenOrders(o);
     if (!d.length) return true;
@@ -4988,6 +4998,20 @@ function techUniqueByName(list) {
                     <button class="btn btn-warning btn-sm" onclick="opsReturnJobs(false)">↩️ የተመረጡትን መልስ</button>
                 </div>` : '<p class="text-muted" style="font-size:.86rem;">ምንም ክፍት (የተመደበ) ስራ የለም ✅</p>'}
 
+                ${t.status === 'off-duty' ? (function () {
+                    const blockers = [];
+                    if (jobs.length) blockers.push('📋 ክፍት ስራ ' + jobs.length);
+                    if (missDays.length) blockers.push('📅 ሪፖርት ያላደረገባቸው ' + missDays.length + ' ቀን');
+                    if (ovnJobs.length) blockers.push('🌙 ያደረ ያልተላከ ስራ ' + ovnJobs.length);
+                    const when = (function () { try { return t.offDutyAt ? formatEthDateTime(t.offDutyAt) : ''; } catch (e) { return ''; } })();
+                    return `<h4 style="margin:18px 0 6px;">⚪ «ዛሬ አልወጣሁም» ን መፍታት</h4>
+                    <div style="padding:10px;border:1px solid var(--border);border-radius:10px;font-size:.86rem;line-height:1.7;">
+                        ምክንያት፦ <b>${escHtml(t.offDutyReason || '—')}</b>${when ? ' <span class="text-muted">(' + escHtml(when) + ')</span>' : ''}<br>
+                        ${blockers.length ? `<span style="color:#B91C1C;">🔒 ነፃ ማድረግ አይቻልም — ${blockers.join(' · ')}። መጀመሪያ እነዚህን ያጽዱ (ከላይ/ከታች ያሉት መሳሪያዎች)።</span>`
+                        : `<button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsClearOff()">🟢 ሃሳቡን ቀይሯል — ነፃ አድርግ</button><br><span class="text-muted" style="font-size:.76rem;">ምንም ክፍት ስራ ወይም ያልተላከ ሪፖርት የለበትም።</span>`}
+                    </div>`;
+                })() : ''}
+
                 <h4 style="margin:18px 0 6px;">🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት (ነፃ ማድረግ)</h4>
                 ${(missDays.length || ovnJobs.length) ? `
                 <div style="font-size:.86rem;line-height:1.7;margin-bottom:6px;color:#B91C1C;">📋 ሪፖርት ያላደረገባቸው ቀናት፦ <b>${missDays.length}</b>${ovnJobs.length ? ` · 🌙 ያደረ ስራ ሪፖርት ያልተደረገ፦ <b>${ovnJobs.length}</b>` : ''}<br><span class="text-muted" style="font-size:.78rem;">ይህ ነው ሰራተኛውን «በስራ ላይ» (🔴) የሚያደርገው — ሪፖርት እስኪልክ «ነጻ» አይሆንም።</span></div>
@@ -5104,6 +5128,27 @@ function techUniqueByName(list) {
             return ok > 0;
         }
 
+        // ⚪ «ዛሬ አልወጣሁም» ን ማንሳት — ክፍት ስራ/ያልተላከ ሪፖርት ከሌለ ብቻ
+        async function opsClearOff() {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const t = opsTech(); if (!t) return;
+            let md = [], oj = [];
+            try { md = missingReportDays(t); oj = techUnreportedOvernightJobs(t); } catch (e) {}
+            if (opsJobsOf(t).length || md.length || oj.length) { showToast('🔒 ክፍት ስራ ወይም ያልተላከ ሪፖርት አለ — መጀመሪያ ያጽዱ', 'error'); return; }
+            if (!confirm('🟢 «' + t.name + '» «ዛሬ አልወጣሁም» ተነስቶ «ነፃ» ይሆናል። ይቀጥሉ?')) return;
+            let ok = 0;
+            for (const id of opsIdsByName(t.name)) {
+                const rec = (allTechnicians || []).find(x => x.id === id) || {};
+                if (rec.status !== 'off-duty') continue;
+                try { await db.collection('staff').doc(id).update({ status: 'free', offDutyReason: '', offDutyDate: '', offDutyClearedBy: heActorName(), offDutyClearedAt: new Date() }); ok++; } catch (e) { console.warn('clear off failed', id, e); }
+            }
+            if (ok) {
+                await opsLog('admin_clear_offduty', '🟢 «ዛሬ አልወጣሁም» ተነስቷል (ነፃ ሆኗል): ' + t.name);
+                await opsPush(opsIdsByName(t.name).slice(0, 1), '🟢 ነፃ ሆነዋል', 'አድሚን «ዛሬ አልወጣሁም» ን አንስቷል — አሁን ነፃ ነዎት።');
+                showToast('✅ ነፃ ሆኗል', 'success');
+            } else showToast('❌ አልተሳካም', 'error');
+            opsRender();
+        }
         // 🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት — ሰራተኛው ከዚህ በኋላ ነፃ መሆን ይችላል
         async function opsWaive(on) {
             if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
@@ -5129,63 +5174,6 @@ function techUniqueByName(list) {
                 showToast(on ? '✅ ይቅር ተብሏል — ሰራተኛው ነፃ ሆኗል' : '✅ ይቅርታው ተሰርዟል', 'success');
             } else showToast('❌ አልተሳካም', 'error');
             opsRender();
-        }
-        // 🧹 የተደጋገሙ ሰራተኛ መዝገቦች (ተመሳሳይ ስልክ) — ማሳየት፣ አንዱን ማስቀረት፣ ሌሎቹን ወደ እሱ አዋህዶ ማስወገድ
-        function opsPh9(t) { return String((t && t.phone) || '').replace(/\D/g, '').slice(-9); }
-        function opsDupGroups() {
-            const m = new Map();
-            (allStaff || []).filter(t => t.role !== 'admin' && t.status !== 'rejected').forEach(t => { const k = opsPh9(t); if (k.length >= 9) { if (!m.has(k)) m.set(k, []); m.get(k).push(t); } });
-            return [...m.entries()].filter(([, a]) => a.length > 1);
-        }
-        function opsMs(v) { try { return v && v.toDate ? v.toDate().getTime() : (v ? new Date(v).getTime() : 0) || 0; } catch (e) { return 0; } }
-        function opsRepCount(id) { return (allDailyReports || []).filter(r => r.technicianId === id).length; }
-        function opsOrdCount(id) { return (allOrders || []).filter(o => o.technicianId === id).length; }
-        function opsBestKeep(arr) {
-            const sc = (t) => opsRepCount(t.id) * 1000 + (t.fcmToken ? 100 : 0) + (t.status === 'active' || t.status === 'free' || t.status === 'working' ? 50 : 0) + Math.min(40, opsMs(t.lastHeartbeat) / 1e11 % 40);
-            return arr.slice().sort((a, b) => sc(b) - sc(a) || opsMs(a.createdAt) - opsMs(b.createdAt))[0];
-        }
-        function opsRenderDup() {
-            const box = document.getElementById('opsDupList'); if (!box) return;
-            const groups = opsDupGroups();
-            window._opsDupKeep = window._opsDupKeep || {};
-            if (!groups.length) { box.innerHTML = '<p class="text-muted" style="font-size:.88rem;">የተደጋገመ መዝገብ የለም ✅</p>'; return; }
-            box.innerHTML = groups.map(([k, arr]) => {
-                const keepId = window._opsDupKeep[k] && arr.some(t => t.id === window._opsDupKeep[k]) ? window._opsDupKeep[k] : opsBestKeep(arr).id;
-                const rows = arr.map(t => {
-                    const hb = opsMs(t.lastHeartbeat);
-                    return `<label style="display:block;padding:8px;border:1px solid ${t.id === keepId ? '#16A34A' : 'var(--border-light)'};border-radius:8px;margin-top:6px;font-size:.8rem;line-height:1.6;cursor:pointer;">
-                        <input type="radio" name="opsKeep_${k}" value="${escHtml(t.id)}" ${t.id === keepId ? 'checked' : ''} onchange="window._opsDupKeep['${k}']=this.value; opsRenderDup()" />
-                        <b>${t.id === keepId ? '✅ ይቆይ' : '🗑 ይወገድ'}</b> · <span style="font-family:monospace;">${escHtml(t.id)}</span><br>
-                        ${escHtml(t.name || '—')} · ሁኔታ፦ ${escHtml(t.status || '—')} · ሚና፦ ${escHtml(t.role || '—')}<br>
-                        📅 ተመዘገበ፦ ${escHtml((function () { try { return t.createdAt ? formatEthDateTime(t.createdAt) : '—'; } catch (e) { return '—'; } })())} · 💓 ${hb ? escHtml((function () { try { return formatEthDateTime(new Date(hb)); } catch (e) { return '—'; } })()) : 'ከቶ አልገባም'}<br>
-                        📑 ${opsRepCount(t.id)} ሪፖርት · 📦 ${opsOrdCount(t.id)} ስራ (በመታወቂያ) · ${t.fcmToken ? '🔔 ማሳወቂያ አለው' : '🔕 ማሳወቂያ የለም'}</label>`;
-                }).join('');
-                return `<div style="margin-top:12px;padding:10px;border-radius:10px;background:var(--bg);"><b>${escHtml(arr[0].name || '—')}</b> · 📱 ${escHtml(arr[0].phone || '')} · <span style="color:#B91C1C;">${arr.length} መዝገብ</span>${rows}
-                    <button class="btn btn-danger btn-sm" style="margin-top:8px;" onclick="opsMergeDup('${k}')">🧹 ሌሎቹን ${arr.length - 1} አዋህድና አስወግድ</button></div>`;
-            }).join('');
-        }
-        async function opsMergeDup(k) {
-            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
-            const arr = (opsDupGroups().find(([kk]) => kk === k) || [, []])[1];
-            if (arr.length < 2) return;
-            const keepId = (window._opsDupKeep && window._opsDupKeep[k] && arr.some(t => t.id === window._opsDupKeep[k])) ? window._opsDupKeep[k] : opsBestKeep(arr).id;
-            const keep = arr.find(t => t.id === keepId), drop = arr.filter(t => t.id !== keepId);
-            if (!confirm('🧹 «' + keep.name + '» — ' + drop.length + ' የተደጋገሙ መዝገቦች ይወገዳሉ።\n\n• የሚቆየው፦ ' + keepId + '\n• ከሚወገዱት መዝገቦች ጋር የተያያዙ ስራዎች እና ሪፖርቶች ወደሚቆየው መዝገብ ይዛወራሉ (አይጠፉም)።\n• ⚠️ ሰራተኛው የሚቆየው መዝገብ በሌላ የይለፍ ቃል ከገባ መግባት ካልቻለ «የይለፍ ቃል ዳግም አስጀምር» ይጠቀሙ።\n\nይቀጥሉ?')) return;
-            let moved = 0, removed = 0;
-            for (const d of drop) {
-                try {
-                    for (const col of ['orders', 'dailyReports']) {
-                        const snap = await db.collection(col).where('technicianId', '==', d.id).get();
-                        for (const doc of snap.docs) { await doc.ref.update({ technicianId: keepId }); moved++; }
-                    }
-                    if (!keep.fcmToken && d.fcmToken) { try { await db.collection('staff').doc(keepId).update({ fcmToken: d.fcmToken }); } catch (e) {} }
-                    await db.collection('staff').doc(d.id).delete();
-                    removed++;
-                } catch (e) { console.warn('merge failed', d.id, e); showToast('❌ ' + d.id + ': ' + (e && e.message || ''), 'error'); }
-            }
-            await opsLog('admin_merge_duplicates', '🧹 ' + keep.name + ': ' + removed + ' የተደጋገመ መዝገብ ተወግዷል፣ ' + moved + ' ስራ/ሪፖርት ተዛውሯል (ቀሪ ' + keepId + ')');
-            showToast('✅ ' + removed + ' መዝገብ ተወግዷል · ' + moved + ' ስራ/ሪፖርት ወደ ቀሪው ተዛውሯል', removed ? 'success' : 'error');
-            opsRenderDup();
         }
         // 👥 ብዙ ሰራተኛ በአንድ ጊዜ
         function opsStaffEntries() {
@@ -5239,7 +5227,6 @@ function techUniqueByName(list) {
             if (typing) return;   // ሲጽፉ ገጹ እንዳይታደስ
             try { if (document.getElementById('opsPanel')) opsRender(); } catch (e) {}
             try { opsRenderBulk(); } catch (e) {}
-            try { opsRenderDup(); } catch (e) {}
         }
 
         function loadOrders() {
@@ -7215,6 +7202,7 @@ document.addEventListener('focusout', function (e) {
                     : `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#F3F4F6; color:#374151; font-size:0.78rem;">⏳ ገና አልተመደበም — ቀኑ ሲደርስ ወደ «አዲስ ትዕዛዞች» ይገባል</div>`;
                 const _dups = heDupOpenOrders(o);
                 const dupTag = _dups.length ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#FEF2F2; color:#B91C1C; font-size:0.78rem; font-weight:700;">⚠️ ድርብ ሊሆን ይችላል — ተመሳሳይ ስልክ እና እቃ ያላቸው ሌሎች ${_dups.length} ክፍት ስራዎች አሉ${o.dupSuspect && o.dupOk !== true ? ' — ተይዟል፣ አድሚን እስኪወስን ወደ ሰራተኛው አይገባም' : ''}</div>` : '';
+                const dupTag2 = dupTag + (_dups.length ? heDupListHtml(o) : '');
                 const assign = (!tn && o.status === 'Pending') ? `
                     <select class="dashAssignSelect" data-id="${o.id}" style="padding:4px 8px; font-size:0.78rem; border:1px solid var(--border); border-radius:6px;"><option value="">ቴክኒሻን ምረጥ</option>${techOptions}</select>
                     <button class="btn btn-sm btn-success" onclick="assignOrder('${o.id}')"><i class="fas fa-check"></i> መድብ</button>` : '';
@@ -7223,7 +7211,7 @@ document.addEventListener('focusout', function (e) {
                         <div style="font-size:0.8rem; font-weight:700; color:#2563EB; margin-bottom:2px;">📅 ቀጠሮ: ${escHtml(formatEthDate(d, true))} (${when})${o.rescheduledTime ? ' · ' + escHtml(heEthClockHM(o.rescheduledTime)) : ''}</div>
                         <div style="font-weight:600;">${escHtml(o.fullName || '—')} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${escHtml(o.appliance || '—')}</span></div>
                         <div class="text-muted" style="font-size:0.78rem;">📱 ${escHtml(o.phone || '—')} · 📍 ${escHtml(o.address || '—')}</div>
-                        ${note}${dupTag}
+                        ${note}${dupTag2}
                         ${admPriceTag(o)}
                     </div>
                     ${assign}
