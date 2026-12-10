@@ -10362,6 +10362,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const closeKey = getBizDateKey(d);
             if (!closeKey) return false;
             if (closeKey < TECH_OVN_RULE_START) return false; // ህጉ ከመጀመሩ በፊት የተዘጉ አይቆጠሩም
+            if (window._techWaive && closeKey <= window._techWaive) return false; // 🕊️ አድሚን ይቅር ያለው
             // 🌙 «ያደረ» ማለት ስራው ከተዘጋበት ቀን በፊት የጀመረ ብቻ ነው። በዚያው ቀን የተመዘገበና የተዘጋ ስራ (ለምሳሌ ሐሙስ ተሰርቶ አርብ የታየ) ያደረ አይደለም
             const baseKey = techJobBaseKey(o);
             // 🌙 ዛሬ የተዘጋ ያደረ ስራ በዛሬው ሪፖርት ይካተታል — ዛሬ ሪፖርት ባይደረግም «ነጻ ነኝ»ን አይከለክልም፤ ከዛሬ በፊት የተዘጋ ብቻ ይከለክላል
@@ -10388,7 +10389,19 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             return set;
         }
         // { unreported: ሪፖርት ያልተላኩ, unapproved: ተልኳል ግን አድሚን ገና ያላጸደቀው } — ሪፖርቶች ካልተጫኑ null
+        // 🕊️ አድሚን «ያልተላኩ ሪፖርቶችን ይቅር» ሲል (staff.reportWaiveUntil) ይህ ገጽ ወዲያው ይከታተላል
+        function techStartWaiveListener() {
+            if (window._techWaiveL || !technicianId) return;
+            window._techWaiveL = true;
+            try {
+                db.collection('staff').doc(technicianId).onSnapshot((d) => {
+                    const v = d.exists ? String(d.data().reportWaiveUntil || '') : '';
+                    if (v !== (window._techWaive || '')) { window._techWaive = v; try { techSyncAutoStatus(); } catch (e) {} }
+                }, () => { window._techWaiveL = false; });
+            } catch (e) { window._techWaiveL = false; }
+        }
         function techOvernightBlockers() {
+            techStartWaiveListener();
             if (!techSentReportsLoaded) return null; // fail-closed በጠሪዎች ይያዛል
             const reported = techReportedKeysAll();
             const approved = techApprovedReportedKeys();
@@ -10408,7 +10421,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     let k = first < TECH_OVN_RULE_START ? TECH_OVN_RULE_START : first;
                     let guard = 0;
                     while (k <= yk && guard++ < 400) {
-                        if (!have.has(k)) out.missingDays.push(k);
+                        if (!have.has(k) && !(window._techWaive && k <= window._techWaive)) out.missingDays.push(k);   // 🕊️ አድሚን ይቅር ያለው
                         const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); k = getDateKey(d);
                     }
                 }
