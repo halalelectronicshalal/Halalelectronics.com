@@ -279,7 +279,7 @@ function missingReportDays(tech) {
     if (!first) return out;
     let k = first < MISS_RULE_START ? MISS_RULE_START : first, g = 0;
     while (k <= yk && g++ < 400) {
-        if (!have.has(k)) out.push(k);
+        if (!have.has(k) && !(tech.reportWaiveUntil && k <= tech.reportWaiveUntil)) out.push(k);   // 🕊️ አድሚን ይቅር ያለባቸው ቀናት አይቆጠሩም
         const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); k = getDateKey(d);
     }
     return out;
@@ -287,7 +287,7 @@ function missingReportDays(tech) {
 let _missCache = { ver: '', m: new Map() };
 function techMissingCount(t) {
     if (!t || !allDailyReportsLoaded) return 0; // ሪፖርቶች ገና ካልተጫኑ ማንንም አትከልክል
-    const ver = (allDailyReports || []).length + '|' + (allOrders || []).length + '|' + _bizKey(Date.now());
+    const ver = (allDailyReports || []).length + '|' + (allOrders || []).length + '|' + _bizKey(Date.now()) + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
     if (_missCache.ver !== ver) _missCache = { ver, m: new Map() };
     if (!_missCache.m.has(t.id)) { let n = 0; try { n = missingReportDays(t).length; } catch (e) {} _missCache.m.set(t.id, n); }
     return _missCache.m.get(t.id);
@@ -326,6 +326,7 @@ function techUnreportedOvernightJobs(t) {
         const cm = toMs(o.completedAt) || toMs(o.createdAt); if (!cm) return false;
         const closeKey = _bizKey(cm);
         if (closeKey < MISS_RULE_START) return false;
+        if (t.reportWaiveUntil && closeKey <= t.reportWaiveUntil) return false;   // 🕊️ አድሚን ይቅር ያለው
         const base = ovnBaseKey(o);
         const overnight = !!base && base < closeKey && closeKey < today; // ያደረ = ከተዘጋበት ቀን በፊት የጀመረ፤ ዛሬ የተዘጋ በዛሬው ሪፖርት ይካተታል (ነጻን አይከለክልም)
         if (!overnight) return false;
@@ -339,7 +340,7 @@ function techUnreportedOvernightJobs(t) {
 let _ovnCache = { ver: '', m: new Map() };
 function techOvnCount(t) {
     if (!t || !allDailyReportsLoaded) return 0;
-    const ver = (allDailyReports || []).reduce((n, r) => n + 1 + (r && Array.isArray(r.jobStatuses) ? r.jobStatuses.length : 0) + (r && r.approved ? 1 : 0), 0) + '|' + (allOrders || []).length + '|' + _bizKey(Date.now());
+    const ver = (allDailyReports || []).reduce((n, r) => n + 1 + (r && Array.isArray(r.jobStatuses) ? r.jobStatuses.length : 0) + (r && r.approved ? 1 : 0), 0) + '|' + (allOrders || []).length + '|' + _bizKey(Date.now()) + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
     if (_ovnCache.ver !== ver) _ovnCache = { ver, m: new Map() };
     if (!_ovnCache.m.has(t.id)) { let n = 0; try { n = techUnreportedOvernightJobs(t).length; } catch (e) {} _ovnCache.m.set(t.id, n); }
     return _ovnCache.m.get(t.id);
