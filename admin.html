@@ -3759,7 +3759,7 @@ document.addEventListener('click', function (e) {
         let _missCache = { ver: '', m: new Map() };
         function techMissingCount(t) {
             if (!t || !allDailyReports || !allDailyReports.length) return 0; // ሪፖርቶች ገና ካልተጫኑ ማንንም አትከልክል
-            const ver = allDailyReports.length + '|' + (allOrders || []).length + '|' + getBizDateKey();
+            const ver = allDailyReports.length + '|' + (allOrders || []).length + '|' + getBizDateKey() + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
             if (_missCache.ver !== ver) _missCache = { ver, m: new Map() };
             if (!_missCache.m.has(t.id)) { let n = 0; try { n = missingReportDays(t).length; } catch (e) {} _missCache.m.set(t.id, n); }
             return _missCache.m.get(t.id);
@@ -3798,6 +3798,7 @@ function techUnreportedOvernightJobs(t) {
         const cm = toMs(o.completedAt) || toMs(o.createdAt); if (!cm) return false;
         const closeKey = getBizDateKey(new Date(cm));
         if (closeKey < MISS_RULE_START) return false;
+        if (t.reportWaiveUntil && closeKey <= t.reportWaiveUntil) return false;   // 🕊️ አድሚን ይቅር ያለው
         const base = ovnBaseKey(o);
         const overnight = !!base && base < closeKey && closeKey < today; // ያደረ = ከተዘጋበት ቀን በፊት የጀመረ፤ ዛሬ የተዘጋ በዛሬው ሪፖርት ይካተታል (ነጻን አይከለክልም)
         if (!overnight) return false;
@@ -3811,7 +3812,7 @@ function techUnreportedOvernightJobs(t) {
 let _ovnCache = { ver: '', m: new Map() };
 function techOvnCount(t) {
     if (!t || !(allDailyReports && allDailyReports.length)) return 0;
-    const ver = (allDailyReports || []).reduce((n, r) => n + 1 + (r && Array.isArray(r.jobStatuses) ? r.jobStatuses.length : 0) + (r && r.approved ? 1 : 0), 0) + '|' + (allOrders || []).length + '|' + getBizDateKey();
+    const ver = (allDailyReports || []).reduce((n, r) => n + 1 + (r && Array.isArray(r.jobStatuses) ? r.jobStatuses.length : 0) + (r && r.approved ? 1 : 0), 0) + '|' + (allOrders || []).length + '|' + getBizDateKey() + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
     if (_ovnCache.ver !== ver) _ovnCache = { ver, m: new Map() };
     if (!_ovnCache.m.has(t.id)) { let n = 0; try { n = techUnreportedOvernightJobs(t).length; } catch (e) {} _ovnCache.m.set(t.id, n); }
     return _ovnCache.m.get(t.id);
@@ -4947,6 +4948,7 @@ function techUniqueByName(list) {
             if (!t) { box.innerHTML = '<p class="text-muted" style="font-size:.88rem;">ሰራተኛ ይምረጡ — ከዚያ ስራዎቹን፣ ያልጸደቁ ሪፖርቶቹን እና ማገጃዎቹን እዚህ ያያሉ።</p>'; return; }
             const st = techWorkState(t), ui = TECH_STATE_UI[st] || { dot: '', text: '' };
             const jobs = opsJobsOf(t), reps = opsReportsOf(t);
+            let missDays = [], ovnJobs = []; try { missDays = missingReportDays(t); ovnJobs = techUnreportedOvernightJobs(t); } catch (e) {}
             const sj = window._opsSelJobs; [...sj].forEach(id => { if (!jobs.some(o => o.id === id)) sj.delete(id); });
             const jobRows = jobs.map(o => {
                 const fut = (typeof admIsFutureAppt === 'function' && admIsFutureAppt(o)) ? ' <span style="color:#2563EB;font-size:.72rem;">📅 ቀጠሮ</span>' : '';
@@ -4980,6 +4982,15 @@ function techUniqueByName(list) {
                     <button class="btn btn-danger btn-sm" onclick="opsReturnJobs(true)">↩️ ሁሉንም ${jobs.length} ስራ መልስ</button>
                     <button class="btn btn-warning btn-sm" onclick="opsReturnJobs(false)">↩️ የተመረጡትን መልስ</button>
                 </div>` : '<p class="text-muted" style="font-size:.86rem;">ምንም ክፍት (የተመደበ) ስራ የለም ✅</p>'}
+
+                <h4 style="margin:18px 0 6px;">🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት (ነፃ ማድረግ)</h4>
+                ${(missDays.length || ovnJobs.length) ? `
+                <div style="font-size:.86rem;line-height:1.7;margin-bottom:6px;color:#B91C1C;">📋 ሪፖርት ያላደረገባቸው ቀናት፦ <b>${missDays.length}</b>${ovnJobs.length ? ` · 🌙 ያደረ ስራ ሪፖርት ያልተደረገ፦ <b>${ovnJobs.length}</b>` : ''}<br><span class="text-muted" style="font-size:.78rem;">ይህ ነው ሰራተኛውን «በስራ ላይ» (🔴) የሚያደርገው — ሪፖርት እስኪልክ «ነጻ» አይሆንም።</span></div>
+                <div style="max-height:150px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:6px 8px;font-size:.8rem;">${missDays.map(k => { let d = k; try { d = formatEthDate(new Date(k + 'T12:00:00')); } catch (e) {} return '• ' + escHtml(d); }).join('<br>')}</div>
+                <div class="flex" style="margin-top:8px;"><button class="btn btn-success btn-sm" onclick="opsWaive(true)">🕊️ እስከ ትላንት ድረስ ይቅር በል — ነፃ አድርግ</button></div>
+                <p class="text-muted" style="font-size:.78rem;margin-top:4px;">እነዚህ ቀናት እንደ «ሪፖርት የተደረገ» ይቆጠራሉ (ሪፖርት አይፈጠርም፤ ሂሳብም አይነካም)። ከነገ ጀምሮ የሚመጡ ቀናት እንደተለመደው ይጠበቃሉ። በእንቅስቃሴ መዝገብ ይመዘገባል።</p>`
+                : '<p class="text-muted" style="font-size:.86rem;">ያልተላከ ሪፖርት የለም ✅</p>'}
+                ${t.reportWaiveUntil ? `<div style="font-size:.8rem;margin-top:6px;">🕊️ ይቅርታ ተሰጥቷል — እስከ ${escHtml((function () { try { return formatEthDate(new Date(t.reportWaiveUntil + 'T12:00:00')); } catch (e) { return t.reportWaiveUntil; } })())} <button class="btn btn-outline btn-sm" onclick="opsWaive(false)">↩️ ሰርዝ</button></div>` : ''}
 
                 <h4 style="margin:18px 0 6px;">✅ 2. የተከማቹ ሪፖርቶችን ማጽደቅ</h4>
                 ${reps.length ? `
@@ -5088,6 +5099,32 @@ function techUniqueByName(list) {
             return ok > 0;
         }
 
+        // 🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት — ሰራተኛው ከዚህ በኋላ ነፃ መሆን ይችላል
+        async function opsWaive(on) {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const t = opsTech(); if (!t) return;
+            let key = '';
+            if (on) {
+                const md = (function () { try { return missingReportDays(t).length; } catch (e) { return 0; } })();
+                const oj = (function () { try { return techUnreportedOvernightJobs(t).length; } catch (e) { return 0; } })();
+                if (!confirm('🕊️ ለ «' + t.name + '» ያልተላኩ ' + md + ' ቀን' + (oj ? ' እና ' + oj + ' ያደረ ስራ' : '') + ' ሪፖርት እስከ ትላንት ድረስ ይቅር ይባላሉ።\n\nሪፖርት አይፈጠርም፤ ሰራተኛው «ነፃ» ይሆናል። ይቀጥሉ?')) return;
+                key = getBizDateKey(new Date(Date.now() - 86400000));
+            }
+            const noJobs = opsJobsOf(t).length === 0;
+            let ok = 0;
+            for (const id of opsIdsByName(t.name)) {
+                const rec = (allTechnicians || []).find(x => x.id === id) || {};
+                const upd = on ? { reportWaiveUntil: key, reportWaivedAt: new Date(), reportWaivedBy: heActorName() } : { reportWaiveUntil: '' };
+                if (on && noJobs && rec.status !== 'off-duty' && rec.status !== 'suspended') upd.status = 'free';
+                try { await db.collection('staff').doc(id).update(upd); ok++; } catch (e) { console.warn('waive failed', id, e); }
+            }
+            if (ok) {
+                await opsLog(on ? 'admin_waive_reports' : 'admin_unwaive_reports', (on ? '🕊️ ያልተላኩ ሪፖርቶች እስከ ' + key + ' ይቅር ተባሉ: ' : '↩️ ይቅርታ ተሰርዟል: ') + t.name);
+                if (on) await opsPush(opsIdsByName(t.name).slice(0, 1), '🕊️ ያልተላኩ ሪፖርቶችዎ ይቅር ተባሉ', 'አድሚን ያለፉ ሪፖርቶችዎን ይቅር ብሏል — «ነጻ ነኝ» ማለት ይችላሉ።');
+                showToast(on ? '✅ ይቅር ተብሏል — ሰራተኛው ነፃ ሆኗል' : '✅ ይቅርታው ተሰርዟል', 'success');
+            } else showToast('❌ አልተሳካም', 'error');
+            opsRender();
+        }
         // 👥 ብዙ ሰራተኛ በአንድ ጊዜ
         function opsStaffEntries() {
             const m = new Map();
@@ -5599,7 +5636,7 @@ function techUniqueByName(list) {
             if (!first) return out;
             let k = first < MISS_RULE_START ? MISS_RULE_START : first, g = 0;
             while (k <= yk && g++ < 400) {
-                if (!have.has(k)) out.push(k);
+                if (!have.has(k) && !(tech.reportWaiveUntil && k <= tech.reportWaiveUntil)) out.push(k);   // 🕊️ አድሚን ይቅር ያለባቸው ቀናት አይቆጠሩም
                 const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); k = getDateKey(d);
             }
             return out;
