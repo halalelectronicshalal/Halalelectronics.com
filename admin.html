@@ -1708,6 +1708,7 @@ document.addEventListener('click', function (e) {
                 <div id="missingReportsCard"></div>
                 <div id="pendingReportsCard"></div>
                 <div id="holdRequestsCard"></div>
+                <div id="offRequestsCard"></div>
                 <div id="returnRequestsCard"></div>
                 <div id="completionRequestsCard"></div>
 
@@ -5303,6 +5304,7 @@ function techUniqueByName(list) {
                         if (isSectorStaff(data)) allSectorStaff.push(data); else allTechnicians.push(data);
                     }
                 });
+                try { admRenderOffRequests(); } catch (e) { console.warn('off requests card failed', e); }
                 try { renderStaff(); } catch (e) {}   // 💰 «ሰራተኞች» ዝርዝር ከዚሁ ንባብ (ሁለተኛ listener የለም)
                 try { opsRefresh(); } catch (e) {}
                 renderTechnicians();
@@ -6375,6 +6377,74 @@ function techUniqueByName(list) {
         }
 
         // ============================================================
+        // ⚪ «ዛሬ አልወጣሁም» ጥያቄዎች — ቴክኒሻኑ ምክንያት ጽፎ ሲጠይቅ አድሚን አይቶ ያጸድቃል ወይም ውድቅ ያደርጋል
+        //   staff.offRequest = { status: pending|approved|rejected, reason, at, date, decidedBy, decidedAt, rejectMessage }
+        // ============================================================
+        function admOffPendingList() {
+            const seen = {}, out = [];
+            (allTechnicians || []).forEach(t => {
+                if (!t || !t.offRequest || t.offRequest.status !== 'pending') return;
+                const k = String(t.name || '').trim().toLowerCase() || t.id;
+                if (seen[k]) return; seen[k] = 1; out.push(t);
+            });
+            return out;
+        }
+        function admRenderOffRequests() {
+            const box = document.getElementById('offRequestsCard');
+            if (!box) return;
+            const list = admOffPendingList();
+            if (!list.length) { box.innerHTML = ''; return; }
+            const e = escHtml;
+            const rows = list.map(t => {
+                const r = t.offRequest || {};
+                let when = '';
+                try { const at = r.at && r.at.toDate ? r.at.toDate() : (r.at ? new Date(r.at) : null); when = at ? formatEthDateTime(at) : ''; } catch (x) {}
+                const jobs = (typeof opsJobsOf === 'function') ? opsJobsOf(t).length : 0;
+                return `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
+                    <div style="flex:1; min-width:170px;">
+                        <strong>👷 ${e(t.name || '—')}</strong> — ⚪ «ዛሬ አልወጣሁም» ጠይቋል${when ? ' <span class="text-muted" style="font-size:.78rem;">(' + e(when) + ')</span>' : ''}
+                        <div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ምክንያት፦ ${e(r.reason || '—')}</div>
+                        ${jobs ? `<div style="font-size:0.8rem; color:#B91C1C; margin-top:3px;">⚠️ ክፍት ስራ ${jobs} አለበት</div>` : ''}
+                    </div>
+                    <button class="btn btn-success btn-sm" onclick="admDecideOff('${t.id}', true)"><i class="fas fa-check"></i> አጽድቅ</button>
+                    <button class="btn btn-danger btn-sm" onclick="admDecideOff('${t.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
+                </div>`;
+            }).join('');
+            box.innerHTML = `<div class="card" style="margin-bottom:14px; border:1px solid #64748B;"><div class="card-header"><h3>⚪ «ዛሬ አልወጣሁም» ማጽደቂያ (${list.length})</h3></div><div style="padding:10px;">${rows}</div></div>`;
+        }
+        async function admDecideOff(techId, approve, rejMsg) {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const t = (allTechnicians || []).find(x => x.id === techId);
+            if (!t || !t.offRequest || t.offRequest.status !== 'pending') return;
+            if (!approve && rejMsg === undefined) { admOpenOffRejectComposer(techId); return; }
+            const jobs = (typeof opsJobsOf === 'function') ? opsJobsOf(t).length : 0;
+            if (approve && !confirm('⚪ «' + t.name + '» ዛሬ አልወጣም ይባል?\nምክንያት፦ ' + (t.offRequest.reason || '—') + (jobs ? '\n\n⚠️ ' + jobs + ' ክፍት ስራ አለበት — ስራዎቹ ከእሱ ጋር ይቆያሉ (ከፈለጉ በቅንብሮች ይመልሱ)።' : ''))) return;
+            const now = new Date(), who = admWho();
+            const ids = (typeof opsIdsByName === 'function') ? opsIdsByName(t.name) : [techId];
+            let ok = 0;
+            for (const id of (ids.length ? ids : [techId])) {
+                const upd = approve
+                    ? { status: 'off-duty', isOnline: false, offDutyReason: t.offRequest.reason || '', offDutyAt: t.offRequest.at || now, offDutyDate: t.offRequest.date || getBizDateKey(), 'offRequest.status': 'approved', 'offRequest.decidedBy': who, 'offRequest.decidedAt': now }
+                    : { 'offRequest.status': 'rejected', 'offRequest.decidedBy': who, 'offRequest.decidedAt': now, 'offRequest.rejectMessage': rejMsg };
+                try { await db.collection('staff').doc(id).update(upd); ok++; } catch (err) { if (id === techId) console.warn('off decide failed', err); }
+            }
+            if (!ok) { showToast('❌ አልተሳካም', 'error'); return; }
+            showToast(approve ? '✅ ጸድቋል' : '✅ ውድቅ ተደርጓል', 'success');
+            try { db.collection('activity').add({ user: who, action: approve ? 'offduty_approved' : 'offduty_rejected', details: (approve ? '✅ «ዛሬ አልወጣሁም» ጸድቋል: ' : '❌ «ዛሬ አልወጣሁም» ውድቅ: ') + t.name + ' — ' + (approve ? (t.offRequest.reason || '') : rejMsg), timestamp: now }).catch(() => {}); } catch (e) {}
+            admNotifyTech(techId, approve ? '✅ «ዛሬ አልወጣሁም» ጸድቋል' : '❌ «ዛሬ አልወጣሁም» ውድቅ ተደርጓል', approve ? 'አድሚን ጥያቄዎን አጽድቋል።' : String(rejMsg).slice(0, 200));
+        }
+        function admOpenOffRejectComposer(techId) {
+            const t = (allTechnicians || []).find(x => x.id === techId) || {};
+            _admRej = { kind: 'off', techId };
+            const chips = ADM_REJ_PRESETS.map((p, i) => `<button type="button" class="btn btn-outline btn-xs" style="margin:0 4px 6px 0;" onclick="admRejPreset(${i})">${escHtml(p)}</button>`).join('');
+            openModal('❌ «ዛሬ አልወጣሁም» ውድቅ — መልእክት ጻፍ',
+                `<div class="text-muted" style="font-size:0.85rem; margin-bottom:8px;">👷 ${escHtml(t.name || '—')} · 📝 ${escHtml((t.offRequest && t.offRequest.reason) || '—')}</div>
+                 <div style="margin-bottom:6px;">${chips}</div>
+                 <textarea id="admRejMsg" rows="4" placeholder="ለቴክኒሻኑ የሚላክ መልእክት (ግዴታ)…" style="width:100%; padding:10px; border:2px solid var(--border); border-radius:10px;"></textarea>`,
+                `<button class="btn btn-danger" onclick="admRejSubmit()"><i class="fas fa-paper-plane"></i> ውድቅ አድርግና ላክ</button> <button class="btn btn-secondary" onclick="closeModal()">ተመለስ</button>`);
+        }
+
+        // ============================================================
         // 📵 «ስልክ አይነሳም» ጥያቄዎች — ቴክኒሻኑ «ስራው እኔጋር ይቆይ» ወይም «ወደ ኋላ ይመለስ» ብሎ ሲጠይቅ አድሚን ማጽደቅ አለበት
         // ============================================================
         function admRenderHoldRequests() {
@@ -6521,6 +6591,7 @@ function techUniqueByName(list) {
             if (ctx.kind === 'completion') await admDecideCompletion(ctx.orderId, false, msg);
             else if (ctx.kind === 'return') await admDecideReturn(ctx.orderId, false, msg);
             else if (ctx.kind === 'hold') await admDecideHold(ctx.orderId, false, msg);
+            else if (ctx.kind === 'off') await admDecideOff(ctx.techId, false, msg);
         }
         function admRenderCompletionRequests() {
             const box = document.getElementById('completionRequestsCard');
