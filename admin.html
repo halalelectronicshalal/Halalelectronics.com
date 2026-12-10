@@ -3897,6 +3897,18 @@ function heDupOpenOrders(o) {
     } catch (e) { return []; }
 }
 // 👯 ተደራቢ ስራዎችን እዛው ማየት — ዝርዝር + 👁 ለመክፈት
+// 🗑 ከተደራቢ ዝርዝር ውስጥ አንድ ስራ ማጥፋት
+async function heDupDelete(id) {
+    const x = (typeof allOrders !== 'undefined' ? allOrders : []).find(z => z.id === id);
+    const nm = x ? ((x.fullName || '—') + ' · ' + (x.appliance || '—')) : ('#' + String(id).slice(0, 6));
+    const warn = x && (x.technician || x.scheduledTechnician) ? '\n\n⚠️ ለ«' + (x.technician || x.scheduledTechnician) + '» ተመድቧል — ይህ ከሰራተኛው ዝርዝርም ይጠፋል።' : '';
+    if (!confirm('🗑 ይህን ተደራቢ ስራ ማጥፋት እርግጠኛ ነዎት?\n' + nm + warn)) return;
+    try {
+        await db.collection('orders').doc(id).delete();
+        try { await db.collection('activity').add({ user: heActorName(), action: 'delete_order', details: 'ተደራቢ ትዕዛዝ #' + String(id).substring(0, 8) + ' ተሰርዟል (' + nm + ')', timestamp: new Date() }); } catch (e) {}
+        showToast('✅ ተደራቢው ስራ ተሰርዟል', 'success');
+    } catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
 function heDupListHtml(o) {
     const d = heDupOpenOrders(o);
     if (!d.length) return '';
@@ -3908,7 +3920,8 @@ function heDupListHtml(o) {
             const when = x.scheduledReleaseDate ? ' · 📅 ቀጠሮ ' + escHtml(String(x.scheduledReleaseDate)) : '';
             return '<div style="margin-top:4px;padding:6px 8px;border:1px solid #FECACA;border-radius:6px;background:#fff;font-size:.78rem;line-height:1.6;display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
                 '<div><b>' + escHtml(x.fullName || '—') + '</b> · ' + escHtml(x.appliance || '—') + '<br>' + (ST[x.status] || escHtml(x.status || '')) + ' · ' + who + when + '<br><span class="text-muted">🕒 ተመዘገበ፦ ' + escHtml(dt(x.createdAt)) + ' · #' + escHtml(String(x.id).slice(0, 6)) + '</span></div>' +
-                '<button class="btn btn-sm btn-primary" onclick="viewOrder(\'' + x.id + '\')"><i class="fas fa-eye"></i></button></div>';
+                '<div style="display:flex;gap:6px;flex-shrink:0;"><button class="btn btn-sm btn-primary" title="ክፈት" onclick="viewOrder(\'' + x.id + '\')"><i class="fas fa-eye"></i></button>' +
+                '<button class="btn btn-sm btn-danger" title="ይህን ተደራቢ ስራ አጥፋ" onclick="heDupDelete(\'' + x.id + '\')"><i class="fas fa-trash"></i></button></div></div>';
         }).join('') + '</details>';
 }
 function heDupAssignConfirm(o) {
