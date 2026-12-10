@@ -2362,6 +2362,11 @@ document.addEventListener('click', function (e) {
                     <textarea id="opsBulkMsg" rows="2" placeholder="📣 ለተመረጡት ማሳወቂያ (push) መልእክት…" style="width:100%; margin-top:10px;"></textarea>
                     <div class="flex" style="margin-top:6px;"><button class="btn btn-primary btn-sm" onclick="opsBulkMessage()"><i class="fas fa-paper-plane"></i> ላክ</button></div>
                 </div>
+                <div class="card" id="staffDupCard">
+                    <div class="card-header"><h3><i class="fas fa-clone"></i> 🧹 የተደጋገሙ የሰራተኛ መዝገቦች</h3></div>
+                    <p class="text-muted" style="margin-bottom:8px; font-size:0.88rem; line-height:1.6;">ተመሳሳይ ስልክ ያላቸው መዝገቦች (በ Firebase «staff» ውስጥ እያንዳንዳቸው የራሳቸው ሰነድ ናቸው — መታወቂያቸው ከታች ይታያል፤ በ Firebase ኮንሶል ውስጥ በዚያ መታወቂያ ይፈልጉ)። አንዱን ይምረጡ፤ ሌሎቹ ወደ እሱ ተዋህደው ይወገዳሉ።</p>
+                    <div id="opsDupList"></div>
+                </div>
                 <div class="card" id="recycleBinCard">
                     <div class="card-header"><h3><i class="fas fa-recycle"></i> ♻️ ሪሳይክል ቢን — የተሰረዙ ስራዎች <span id="recycleBinCount" class="text-muted" style="font-size:0.85rem;"></span></h3></div>
                     <p class="text-muted" style="margin-bottom:12px; font-size:0.88rem; line-height:1.6;">
@@ -5125,6 +5130,63 @@ function techUniqueByName(list) {
             } else showToast('❌ አልተሳካም', 'error');
             opsRender();
         }
+        // 🧹 የተደጋገሙ ሰራተኛ መዝገቦች (ተመሳሳይ ስልክ) — ማሳየት፣ አንዱን ማስቀረት፣ ሌሎቹን ወደ እሱ አዋህዶ ማስወገድ
+        function opsPh9(t) { return String((t && t.phone) || '').replace(/\D/g, '').slice(-9); }
+        function opsDupGroups() {
+            const m = new Map();
+            (allStaff || []).filter(t => t.role !== 'admin' && t.status !== 'rejected').forEach(t => { const k = opsPh9(t); if (k.length >= 9) { if (!m.has(k)) m.set(k, []); m.get(k).push(t); } });
+            return [...m.entries()].filter(([, a]) => a.length > 1);
+        }
+        function opsMs(v) { try { return v && v.toDate ? v.toDate().getTime() : (v ? new Date(v).getTime() : 0) || 0; } catch (e) { return 0; } }
+        function opsRepCount(id) { return (allDailyReports || []).filter(r => r.technicianId === id).length; }
+        function opsOrdCount(id) { return (allOrders || []).filter(o => o.technicianId === id).length; }
+        function opsBestKeep(arr) {
+            const sc = (t) => opsRepCount(t.id) * 1000 + (t.fcmToken ? 100 : 0) + (t.status === 'active' || t.status === 'free' || t.status === 'working' ? 50 : 0) + Math.min(40, opsMs(t.lastHeartbeat) / 1e11 % 40);
+            return arr.slice().sort((a, b) => sc(b) - sc(a) || opsMs(a.createdAt) - opsMs(b.createdAt))[0];
+        }
+        function opsRenderDup() {
+            const box = document.getElementById('opsDupList'); if (!box) return;
+            const groups = opsDupGroups();
+            window._opsDupKeep = window._opsDupKeep || {};
+            if (!groups.length) { box.innerHTML = '<p class="text-muted" style="font-size:.88rem;">የተደጋገመ መዝገብ የለም ✅</p>'; return; }
+            box.innerHTML = groups.map(([k, arr]) => {
+                const keepId = window._opsDupKeep[k] && arr.some(t => t.id === window._opsDupKeep[k]) ? window._opsDupKeep[k] : opsBestKeep(arr).id;
+                const rows = arr.map(t => {
+                    const hb = opsMs(t.lastHeartbeat);
+                    return `<label style="display:block;padding:8px;border:1px solid ${t.id === keepId ? '#16A34A' : 'var(--border-light)'};border-radius:8px;margin-top:6px;font-size:.8rem;line-height:1.6;cursor:pointer;">
+                        <input type="radio" name="opsKeep_${k}" value="${escHtml(t.id)}" ${t.id === keepId ? 'checked' : ''} onchange="window._opsDupKeep['${k}']=this.value; opsRenderDup()" />
+                        <b>${t.id === keepId ? '✅ ይቆይ' : '🗑 ይወገድ'}</b> · <span style="font-family:monospace;">${escHtml(t.id)}</span><br>
+                        ${escHtml(t.name || '—')} · ሁኔታ፦ ${escHtml(t.status || '—')} · ሚና፦ ${escHtml(t.role || '—')}<br>
+                        📅 ተመዘገበ፦ ${escHtml((function () { try { return t.createdAt ? formatEthDateTime(t.createdAt) : '—'; } catch (e) { return '—'; } })())} · 💓 ${hb ? escHtml((function () { try { return formatEthDateTime(new Date(hb)); } catch (e) { return '—'; } })()) : 'ከቶ አልገባም'}<br>
+                        📑 ${opsRepCount(t.id)} ሪፖርት · 📦 ${opsOrdCount(t.id)} ስራ (በመታወቂያ) · ${t.fcmToken ? '🔔 ማሳወቂያ አለው' : '🔕 ማሳወቂያ የለም'}</label>`;
+                }).join('');
+                return `<div style="margin-top:12px;padding:10px;border-radius:10px;background:var(--bg);"><b>${escHtml(arr[0].name || '—')}</b> · 📱 ${escHtml(arr[0].phone || '')} · <span style="color:#B91C1C;">${arr.length} መዝገብ</span>${rows}
+                    <button class="btn btn-danger btn-sm" style="margin-top:8px;" onclick="opsMergeDup('${k}')">🧹 ሌሎቹን ${arr.length - 1} አዋህድና አስወግድ</button></div>`;
+            }).join('');
+        }
+        async function opsMergeDup(k) {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const arr = (opsDupGroups().find(([kk]) => kk === k) || [, []])[1];
+            if (arr.length < 2) return;
+            const keepId = (window._opsDupKeep && window._opsDupKeep[k] && arr.some(t => t.id === window._opsDupKeep[k])) ? window._opsDupKeep[k] : opsBestKeep(arr).id;
+            const keep = arr.find(t => t.id === keepId), drop = arr.filter(t => t.id !== keepId);
+            if (!confirm('🧹 «' + keep.name + '» — ' + drop.length + ' የተደጋገሙ መዝገቦች ይወገዳሉ።\n\n• የሚቆየው፦ ' + keepId + '\n• ከሚወገዱት መዝገቦች ጋር የተያያዙ ስራዎች እና ሪፖርቶች ወደሚቆየው መዝገብ ይዛወራሉ (አይጠፉም)።\n• ⚠️ ሰራተኛው የሚቆየው መዝገብ በሌላ የይለፍ ቃል ከገባ መግባት ካልቻለ «የይለፍ ቃል ዳግም አስጀምር» ይጠቀሙ።\n\nይቀጥሉ?')) return;
+            let moved = 0, removed = 0;
+            for (const d of drop) {
+                try {
+                    for (const col of ['orders', 'dailyReports']) {
+                        const snap = await db.collection(col).where('technicianId', '==', d.id).get();
+                        for (const doc of snap.docs) { await doc.ref.update({ technicianId: keepId }); moved++; }
+                    }
+                    if (!keep.fcmToken && d.fcmToken) { try { await db.collection('staff').doc(keepId).update({ fcmToken: d.fcmToken }); } catch (e) {} }
+                    await db.collection('staff').doc(d.id).delete();
+                    removed++;
+                } catch (e) { console.warn('merge failed', d.id, e); showToast('❌ ' + d.id + ': ' + (e && e.message || ''), 'error'); }
+            }
+            await opsLog('admin_merge_duplicates', '🧹 ' + keep.name + ': ' + removed + ' የተደጋገመ መዝገብ ተወግዷል፣ ' + moved + ' ስራ/ሪፖርት ተዛውሯል (ቀሪ ' + keepId + ')');
+            showToast('✅ ' + removed + ' መዝገብ ተወግዷል · ' + moved + ' ስራ/ሪፖርት ወደ ቀሪው ተዛውሯል', removed ? 'success' : 'error');
+            opsRenderDup();
+        }
         // 👥 ብዙ ሰራተኛ በአንድ ጊዜ
         function opsStaffEntries() {
             const m = new Map();
@@ -5177,6 +5239,7 @@ function techUniqueByName(list) {
             if (typing) return;   // ሲጽፉ ገጹ እንዳይታደስ
             try { if (document.getElementById('opsPanel')) opsRender(); } catch (e) {}
             try { opsRenderBulk(); } catch (e) {}
+            try { opsRenderDup(); } catch (e) {}
         }
 
         function loadOrders() {
