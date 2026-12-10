@@ -2706,6 +2706,10 @@ document.addEventListener('click', function (e) {
                     <div class="card-header">
                         <h3><i class="fas fa-user"></i> 👤 መገለጫ</h3>
                     </div>
+                    <div style="margin:4px 0 12px; padding:10px; border:1px dashed var(--border,#cbd5e1); border-radius:10px;">
+                        <button type="button" class="btn btn-sm btn-primary" id="techHardRefreshBtn" onclick="techHardRefresh(this)" style="width:100%;"><i class="fas fa-rotate"></i> 🔄 አድስ (አዲሱን ስሪት አምጣ)</button>
+                        <div class="text-muted" style="font-size:.74rem;margin-top:6px;line-height:1.5;">ገጹ የድሮ ስሪት የሚያሳይ ከሆነ ይንኩት። የተቀመጠ ገጽ ማህደረ ትውስታ (cache) ያጠፋል፤ <b>መግቢያዎ፣ ስራዎችዎ፣ ሪፖርትዎ እና ያልተላኩ ረቂቆች አይጠፉም</b>፣ እንደገና መግባት አያስፈልግም።</div>
+                    </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.9rem;">
                         <div><strong>👤 ስም:</strong> <span id="profileName">—</span></div>
                         <div><strong>🔐 ኮድ:</strong> <span id="profileCode">—</span></div>
@@ -11010,6 +11014,25 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             } catch (e) { console.warn('auto status sync failed', e); }
         }
         setInterval(techSyncAutoStatus, 60000);
+
+        // 🔄 የገጽ cache ብቻ ማጽዳት + አዲስ ስሪት ማምጣት — localStorage (መግቢያ/ረቂቅ)፣ IndexedDB (Firestore ዳታ) እና push (service worker) አይነኩም
+        async function techHardRefresh(btn) {
+            try { if (btn) { btn.disabled = true; btn.textContent = '⏳ በማደስ ላይ…'; } } catch (e) {}
+            try {
+                if (window.caches && caches.keys) {
+                    const ks = await caches.keys();
+                    await Promise.all(ks.map(k => caches.delete(k)));
+                }
+            } catch (e) { console.warn('cache clear failed', e); }
+            try {
+                // የአሳሹ HTTP cache ውስጥ ያሉ ዋና ፋይሎችን በአዲስ መተካት
+                const page = location.pathname.split('/').pop() || 'technician.html';
+                const files = [page, 'he-common.js', 'he-update.js', 'he-guard.js', 'he-common.css', 'manifest.json'];
+                await Promise.all(files.map(f => fetch(f, { cache: 'reload' }).catch(() => null)));
+            } catch (e) {}
+            try { showToast('✅ ተጠርጓል — በማደስ ላይ…', 'success'); } catch (e) {}
+            setTimeout(() => { location.reload(); }, 400);
+        }
         async function saveStatus(status) {
             if (!technicianId) return;
             try {
