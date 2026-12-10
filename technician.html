@@ -10395,8 +10395,12 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             window._techWaiveL = true;
             try {
                 db.collection('staff').doc(technicianId).onSnapshot((d) => {
-                    const v = d.exists ? String(d.data().reportWaiveUntil || '') : '';
+                    const dd = d.exists ? d.data() : {};
+                    const v = String(dd.reportWaiveUntil || '');
+                    window._techOffDate = String(dd.offDutyDate || '');
                     if (v !== (window._techWaive || '')) { window._techWaive = v; try { techSyncAutoStatus(); } catch (e) {} }
+                    // 🟢 አድሚን «ዛሬ አልወጣሁም» ን ካነሳ ገጹ ወዲያው ይታደሳል
+                    if (dd.status === 'free' && currentStatus === 'off-duty') { currentStatus = 'free'; try { techApplyStatusUI('free'); } catch (e) {} }
                 }, () => { window._techWaiveL = false; });
             } catch (e) { window._techWaiveL = false; }
         }
@@ -10573,6 +10577,11 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     // ✅ NEW: Availability Gate (fraud prevention) - ኮድ ደረጃ enforcement
                     // ቴክኒሻን የተመደበለት ስራ (Assigned) ገና ሳያጠናቅቅ "ነፃ ነኝ" ማለት በጭራሽ አይችልም።
                     // ይህ በ UI ብቻ ሳይሆን በራሱ በ button click logic ውስጥ ስለሚፈተሽ ማንም ሊያልፈው አይችልም።
+                    // ⚪ «ዛሬ አልወጣሁም» ካሉ እስከ ጠዋት 2:30 (አዲስ የስራ ቀን) ድረስ «ነጻ» ማለት አይቻልም — ከዚያ በኋላ ሪፖርት/ስራ ከሌለ ይቻላል
+                    if (status === 'free' && currentStatus === 'off-duty' && window._techOffDate && window._techOffDate === getBizDateKey()) {
+                        techFreeBlocked('⚪ «ዛሬ አልወጣሁም» ብለዋል — እስከ ጠዋት 2:30 (አዲስ የስራ ቀን) ድረስ «ነጻ ነኝ» ማለት አይቻልም። ሃሳብዎን ከቀየሩ አድሚንን ያናግሩ።', 'error');
+                        return;
+                    }
                     if (status === 'free') {
                         // 🔒 አንዴ «ነጻ» ብሎ ከላከ ድጋሜ መላክ አይችልም — ስራ ተመድቦ እስኪጠናቀቅ ድረስ
                         // 🌙 ያደረ ሪፖርት ፍተሻ መጀመሪያ (ከ 2:30 በኋላ)፦ ሪፖርት ካልላከ «ነጻ» ማለት አይችልም፤ ከላከ ይቀጥላል
