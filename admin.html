@@ -5628,8 +5628,29 @@ function techUniqueByName(list) {
                     ${x.r.receiptCheckText ? '<br><span style="color:' + (x.r.receiptCheckStatus === 'warn' ? '#dc2626' : '#15803d') + ';">' + escHtml(x.r.receiptCheckText) + '</span><br>' : ''}🏦 የገባ <b>${fm(x.dep)}</b>${flag ? ` <span style="color:#dc2626;">· ልዩነት ${x.diff > 0 ? '+' : ''}${fm(x.diff)} ${over ? '(ከትርፍ በላይ!)' : ''}</span>` : ' ✔️'}
                 </div>`;
             });
+            // 🚫 ለዚህ ቀን ከፋይናንስ የወጡ ሪፖርቶች — ከላይ ባለው ድምር ውስጥ የሉም፤ እዚህ ይታያሉ + መመለስ ይቻላል
+            const exRep = (allDailyReports || []).filter(r => r.financeExcluded && admRepDayKey(r) === key);
+            const exHtml = exRep.length ? `<div style="margin-top:12px; padding:10px; border-radius:8px; border:1px dashed #94A3B8; font-size:0.82rem;">
+                <b>🚫 ከፋይናንስ የወጡ ሪፖርቶች (${exRep.length}) — በዚህ ድምር ውስጥ የሉም</b>
+                ${exRep.map(r => `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+                    <span>👷 ${escHtml(r.technicianName || r.technician || '—')} · 🏦 ${fm(admDepositedOf(r))} ብር ${r.approved === true ? '✅' : '⏳'}</span>
+                    <button class="btn btn-xs btn-success" onclick="admRestoreExcluded('${r.id}', '${which}')"><i class="fas fa-undo"></i> መልስ</button></div>`).join('')}
+            </div>` : '';
             openModal(which === 'yesterday' ? '🏢 ወደ ድርጅቱ የገባ (ትላንት)' : '🏢 ወደ ድርጅቱ የገባ (ዛሬ)',
-                head + (cards.length ? cards.join('') : '<p class="text-muted text-center">ሪፖርት የለም</p>'));
+                head + (cards.length ? cards.join('') : '<p class="text-muted text-center">ሪፖርት የለም</p>') + exHtml);
+        }
+        async function admRestoreExcluded(reportId, which) {
+            const r = (allDailyReports || []).find(x => x.id === reportId);
+            if (!r) return;
+            if (!confirm('የ' + (r.technicianName || '') + ' ሪፖርት ወደ ፋይናንስ ይመለስ? (ሉሁም ይታደሳል)')) return;
+            try {
+                await db.collection('dailyReports').doc(reportId).update({ financeExcluded: false, financeExcludedAt: null, sheetDirtyAt: new Date() });
+                r.financeExcluded = false;
+                try { db.collection('activity').add({ user: heActorName(), action: 'finance_restore_report', details: 'ሪፖርት #' + reportId.substring(0, 8) + ' (' + (r.technicianName || '') + ' ' + (r.dateKey || '') + ') ወደ ፋይናንስ ተመልሷል', timestamp: new Date() }).catch(() => {}); } catch (e) {}
+                showToast('✅ ተመልሷል', 'success');
+                try { updateFinanceStats(); showTechIncomeSummary(); admUpdateCompanyIncomeCards(); } catch (e) {}
+                admCompanyDetail(which);
+            } catch (e) { showToast('❌ ' + e.message, 'error'); }
         }
         function admUpdateCompanyIncomeCards() {
             const elT = document.getElementById('statCompanyToday');
@@ -9572,8 +9593,8 @@ ${locationLine}
             if (exclude && !confirm(`የ${r.technicianName || ''} ሪፖርት (${r.dateKey || ''}) ከፋይናንስ ይውጣ?\n\nሪፖርቱ እና ሌሎች ዳታዎች አይሰረዙም፤ ከፋይናንስ ድምር ብቻ ይወጣል።`)) return;
             try {
                 await db.collection('dailyReports').doc(reportId).update(exclude
-                    ? { financeExcluded: true, financeExcludedAt: new Date() }
-                    : { financeExcluded: false, financeExcludedAt: null });
+                    ? { financeExcluded: true, financeExcludedAt: new Date(), sheetDirtyAt: new Date() }
+                    : { financeExcluded: false, financeExcludedAt: null, sheetDirtyAt: new Date() });
                 r.financeExcluded = !!exclude; // ወዲያውኑ ለማሳየት (snapshot ቀጥሎ ያድሰዋል)
                 db.collection('activity').add({ user: heActorName(), action: exclude ? 'finance_exclude_report' : 'finance_restore_report',
                     details: `ሪፖርት #${reportId.substring(0, 8)} (${r.technicianName || ''} ${r.dateKey || ''}) ${exclude ? 'ከፋይናንስ ወጥቷል' : 'ወደ ፋይናንስ ተመልሷል'}`, timestamp: new Date() }).catch(() => {});
@@ -11457,7 +11478,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     let n = 0;
                     for (let i = 0; i < reps.length; i += 400) {
                         const batch = db.batch();
-                        reps.slice(i, i + 400).forEach(r => batch.update(db.collection('dailyReports').doc(r.id), { financeExcluded: true, financeExcludedAt: new Date() }));
+                        reps.slice(i, i + 400).forEach(r => batch.update(db.collection('dailyReports').doc(r.id), { financeExcluded: true, financeExcludedAt: new Date(), sheetDirtyAt: new Date() }));
                         await batch.commit();
                         n += Math.min(400, reps.length - i);
                     }
@@ -11483,7 +11504,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             try {
                 for (let i = 0; i < list.length; i += 400) {
                     const batch = db.batch();
-                    list.slice(i, i + 400).forEach(r => batch.update(db.collection('dailyReports').doc(r.id), { financeExcluded: false, financeExcludedAt: null }));
+                    list.slice(i, i + 400).forEach(r => batch.update(db.collection('dailyReports').doc(r.id), { financeExcluded: false, financeExcludedAt: null, sheetDirtyAt: new Date() }));
                     await batch.commit();
                 }
                 list.forEach(r => { r.financeExcluded = false; });
