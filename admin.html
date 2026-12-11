@@ -3278,21 +3278,27 @@ document.addEventListener('click', function (e) {
                     const f = list.find(o => o.fullName || o.address) || {};
                     const name = (cust && cust.name) || f.fullName || '—';
                     const addr = (cust && cust.address && cust.address !== '—') ? cust.address : (f.address || '');
+                    const nCont = list.filter(o => o.rescheduledFrom && list.some(x => x.id === o.rescheduledFrom)).length;
                     const nDone = list.filter(o => o.status === 'Completed').length, nOpen = list.filter(o => ['Pending', 'Assigned'].includes(o.status || 'Pending')).length;
                     html += `<div class="card" style="padding:12px; margin-bottom:8px; border-left:4px solid #16A34A;">
                         <div style="font-weight:700; margin-bottom:4px;">🧑‍💼 ደንበኛ — ${escHtml(name)}</div>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:2px 12px; font-size:0.85rem;">
                             ${row('📞 ስልክ', input.value.trim())}${row('📍 አድራሻ', addr)}${row('📅 የመጀመሪያ ትዕዛዝ', list.length ? dt(list[list.length - 1].createdAt) : '')}
-                            ${row('ጠቅላላ ትዕዛዞች', list.length)}${row('✅ የተጠናቀቁ', nDone)}${row('⏳ ክፍት', nOpen)}
+                            ${row('ጠቅላላ ትዕዛዞች', list.length + (nCont ? ' (' + nCont + ' የቀጠለ ስራ ተካቷል)' : ''))}${row('✅ የተጠናቀቁ', nDone)}${row('⏳ ክፍት', nOpen)}
                         </div>
                         <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
                         ${list.slice(0, 40).map(o => {
                             const stt = o.status || 'Pending';
                             const w = heTechOf(o);
+                            const _cur = o.technician || '';   // አሁን የተመደበለት
+                            const _tech = (stt === 'Pending' && !_cur) ? ('ገና አልተመደበም' + (w ? ' (ያለፈው ቴክኒሻን፦ ' + escHtml(w) + ')' : '')) : escHtml(w || 'ገና አልተመደበም');
+                            const _kid = list.find(x => x.rescheduledFrom === o.id);
+                            const _link = o.rescheduledFrom && list.some(x => x.id === o.rescheduledFrom) ? '<br>🔗 ከ #' + escHtml(String(o.rescheduledFrom).slice(0, 6)) + ' የቀጠለ ስራ (ለሌላ ቀን የተላለፈ)'
+                                : (_kid ? '<br>➡️ ወደ ሌላ ቀን ተላልፏል — አዲሱ ትዕዛዝ #' + escHtml(String(_kid.id).slice(0, 6)) : '');
                             const reason = o.returnReason || o.notTodayReason || o.otherReason || o.cancelReason || '';
                             return `<div style="padding:8px 10px; border-radius:8px; background:var(--bg); border:1px solid var(--border); font-size:0.83rem; line-height:1.55;">
-                                <b>🔌 ${escHtml(o.appliance || '—')}</b> · ${escHtml(SL[stt] || stt)} · 📅 ${escHtml(dt(o.createdAt) || '—')}<br>
-                                👨‍🔧 ${escHtml(w || 'ገና አልተመደበም')}${o.address ? ' · 📍 ' + escHtml(o.address) : ''}
+                                <b>🔌 ${escHtml(o.appliance || '—')}</b> ${heDupBadge(o)}· ${escHtml(SL[stt] || stt)} · 📅 ${escHtml(dt(o.createdAt) || '—')}<br>
+                                👨‍🔧 ${_tech}${_link}${o.address ? ' · 📍 ' + escHtml(o.address) : ''}
                                 ${o.price ? '<br>💰 ' + escHtml(String(o.price)) + ' ብር' : ''}${o.expense ? ' · ወጪ ' + escHtml(String(o.expense)) : ''}${hePctTxt(o) ? '<br>' + escHtml(hePctTxt(o)) : ''}
                                 ${o.completedAt ? '<br>✅ የተጠናቀቀበት: ' + escHtml(dt(o.completedAt)) : ''}${o.rescheduledDate ? '<br>📅 ቀጠሮ: ' + escHtml(heEthDay(o.rescheduledDate)) + (o.rescheduledTime ? ' ' + escHtml(heEthClockHM(o.rescheduledTime)) : '') : ''}
                                 ${reason ? '<br>ምክንያት: ' + escHtml(reason) : ''}${o.operatorNote ? '<br>✍️ ' + escHtml(o.operatorNote) : ''}
@@ -3896,6 +3902,16 @@ function heDupOpenOrders(o) {
         const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
         return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
     } catch (e) { return []; }
+}
+// 👯 ትንሽ «ድርብ» ምልክት — ተመሳሳይ ስልክ + እቃ ያለው ሌላ ክፍት ስራ ሲኖር በካርዱ ላይ ይታያል (የተዘጋ ስራ አይመለከትም)
+function heDupBadge(o) {
+    try {
+        if (!o || !['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'].includes(o.status || 'Pending')) return '';
+        const d = heDupOpenOrders(o);
+        if (!d.length) return '';
+        const ids = d.map(x => '#' + String(x.id).slice(0, 6)).join('، ');
+        return '<span title="ተመሳሳይ ስልክ + እቃ ያላቸው ሌሎች ክፍት ስራዎች: ' + ids + '" style="display:inline-block; margin:2px 4px 0 0; padding:1px 7px; border-radius:10px; background:#FEE2E2; color:#B91C1C; font-size:0.7rem; font-weight:800; border:1px solid #FCA5A5;">👯 ድርብ ×' + (d.length + 1) + '</span>';
+    } catch (e) { return ''; }
 }
 // 👯 ተደራቢ ስራዎችን እዛው ማየት — ዝርዝር + 👁 ለመክፈት
 // 🗑 ከተደራቢ ዝርዝር ውስጥ አንድ ስራ ማጥፋት
@@ -6211,7 +6227,7 @@ function techUniqueByName(list) {
                     ${o.foundUsText ? `<div>📣 ${escHtml(o.foundUsText)}</div>` : ''}
                     ${o.correctionTechnician ? `<div>🛠️ እርማት የሚጠየቅበት ቴክኒሻን: <strong>${escHtml(o.correctionTechnician)}</strong>${o.correctionDate ? ' · 📅 ' + escHtml(o.correctionDate) : ''}</div>` : ''}
                     ${o.referredBy ? `<div>🔗 ሪፈራል ከ: <strong>${escHtml(o.referredBy)}</strong></div>` : ''}
-                    ${schedHoldTag(o)}
+                    ${schedHoldTag(o)}${heDupBadge(o)}
                     ${(o.status === 'Pending' && admIsReturnedRaw(o)) ? `<div>↩️ የመለሰው ቴክኒሻን: <strong>${escHtml(o.returnedFrom || '—')}</strong>${toMs(o.returnedAt) ? ` &nbsp;•&nbsp; 🕒 ${formatEthDateTime(new Date(toMs(o.returnedAt)))}` : ''}</div>` : ''}
                     <div class="text-muted">📅 ${d ? formatEthDate(d) : '—'}${opts.showAge && days > 0 ? ` &nbsp;•&nbsp; <strong style="color:#DC2626;">⏰ ${days} ቀን አድሯል</strong>` : ''}${o.price ? ` &nbsp;•&nbsp; 💰 ${escHtml(o.price)} ብር` : ''}</div>
                     ${!done && reason ? `<div style="color:#B91C1C;">📝 ምክንያት: ${escHtml(reason)}</div>` : ''}
@@ -7374,7 +7390,7 @@ document.addEventListener('focusout', function (e) {
                         <div style="font-weight:600;">${order.fullName || '—'} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${order.appliance || '—'}</span></div>
                         <div class="text-muted" style="font-size:0.78rem;">📱 ${order.phone ? `<a href="tel:${escHtml(order.phone)}" style="color:var(--secondary); font-weight:600;">${escHtml(order.phone)}</a>` : '—'} &nbsp; <i class="fas fa-map-marker-alt"></i> ${escHtml(order.address || '—')} </div>
                         ${order.returnReason ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#FEF3C7; color:#92400E; font-size:0.78rem;">↩️ <strong>ተመለሰ${order.returnedFrom ? ' ከ ' + escHtml(order.returnedFrom) : ''}</strong> — ምክንያት: ${escHtml(order.returnReason)}</div>` : ''}
-                        ${schedHoldTag(order)}
+                        ${schedHoldTag(order)}${heDupBadge(order)}
                         ${admPriceTag(order)}
                     </div>
                     <select class="dashAssignSelect" data-id="${order.id}" style="padding:4px 8px; font-size:0.78rem; border:1px solid var(--border); border-radius:6px;">
@@ -7464,7 +7480,7 @@ document.addEventListener('focusout', function (e) {
                     <td>${order.fullName || '—'}<br><span style="font-size:0.72rem; color:var(--text-muted);">📍 ${escHtml(order.address || '—')}</span><br><span style="font-size:0.68rem; color:var(--text-muted);">${srcLabel(order)}</span></td>
                     <td>${order.phone ? `<a href="tel:${escHtml(order.phone)}" style="color:var(--secondary);">${escHtml(order.phone)}</a>` : '—'}</td>
                     <td>${order.appliance || '—'}</td>
-                    <td><span class="status-badge ${statusClass}">${order.status || 'Pending'}</span><br>${orderCompletionBadge(order)}</td>
+                    <td><span class="status-badge ${statusClass}">${order.status || 'Pending'}</span><br>${orderCompletionBadge(order)}${heDupBadge(order)}</td>
                     <td>${heTechOf(order) || '—'}</td>
                     <td>${order.price ? order.price + ' ብር' : '—'}${hePctTxt(order) ? '<br><small style="color:var(--text-muted);">' + hePctTxt(order) + '</small>' : ''}</td>
                     <td>${formatEthDate(date)}${isOvernightNow(order) ? `<br><strong style="color:#DC2626; font-size:0.72rem;">⏰ ${orderDaysOld(order)} ቀን አድሯል</strong>` : ''}</td>
@@ -7954,7 +7970,7 @@ ${locationLine}
                     <div><strong>📣 ከየት አገኙን:</strong> ${escHtml(order.foundUsText || '—')}</div>
                     <div style="grid-column: span 2;"><strong>📝 ችግር:</strong> ${order.problem || '—'}</div>
                     ${order.customerLat ? `<div><strong>🗺️ ቦታ:</strong> <a href="https://www.google.com/maps?q=${order.customerLat},${order.customerLng}" target="_blank" style="color:var(--secondary);">${order.customerLat}, ${order.customerLng}</a>${order.customerLocationAccuracy ? ` <span class="status-badge ${order.customerLocationAccuracy > 200 ? 'status-pending' : order.customerLocationAccuracy > 50 ? 'status-assigned' : 'status-completed'}">${order.customerLocationAccuracy > 200 ? '⚠️' : '🎯'} ±${order.customerLocationAccuracy}ሜ</span>` : ''}</div>` : ''}
-                    ${heTechOf(order) ? `<div><strong>👨‍🔧 ቴክኒሻን:</strong> ${heTechOf(order)}</div>` : ''}
+                    ${heTechOf(order) ? `<div><strong>${(order.status === 'Pending' && !order.technician) ? '👨‍🔧 ያለፈው ቴክኒሻን (ገና አልተመደበም):' : '👨‍🔧 ቴክኒሻን:'}</strong> ${heTechOf(order)}</div>` : ''}
                     ${order.price ? `<div><strong>💰 ዋጋ:</strong> ${order.price} ብር</div>` : ''}
                     ${hePctTxt(order) ? `<div><strong>${hePctTxt(order)}</strong></div>` : ''}
                     <div><strong>📅 ሁኔታ:</strong> <span class="status-badge ${getStatusClass(order.status)}">${order.status || 'Pending'}</span></div>
@@ -10710,7 +10726,10 @@ ${locationLine}
                     }
                 }
 
-                const docRef = await db.collection('orders').add(orderData);
+                // 🔒 አንድ ትዕዛዝ አንድ ጊዜ ብቻ — ድርብ መታ/እንደገና መላክ ሁለተኛ ቅጂ አይፈጥርም
+                const _once = await heCreateOrderOnce(db, orderData);
+                const docRef = _once.ref;
+                if (_once.existed) { showToast('ℹ️ ይህ ትዕዛዝ ቀድሞ ተመዝግቧል (#' + _once.id.slice(0, 6) + ') — ድጋሜ አልተፈጠረም', 'info'); try { closeModal(); } catch (e) {} return; }
 
                 // 📁 ደንበኛው ቀድሞ ከተመዘገበ ስልኩ ላይ ታሪክ ይጨመራል (እንደ አዲስ አይመዘገብም)
                 try { await custUpsertWithHistory({ phone, name: fullName, address, orderId: docRef.id, appliance, problem: orderData.problem, workType, source: orderData.source, appointmentDate: apptKey, technician }); }
@@ -14169,29 +14188,37 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             if (!orderId || !newDate) { showToast('እባክዎ ሁሉንም መስኮች ይሙሉ', 'error'); return; }
             try {
                 const orderRef = db.collection('orders').doc(orderId);
-                const orderSnap = await orderRef.get();
-                const orderData = orderSnap.data();
-                await db.collection('orders').add({
-                    fullName: orderData.fullName,
-                    phone: orderData.phone,
-                    address: orderData.address,
-                    appliance: orderData.appliance,
-                    problem: orderData.problem,
-                    status: 'Pending',
-                    source: orderData.source || 'web',
-                    createdById: orderData.createdById || '',
-                    createdByName: orderData.createdByName || '',
-                    technician: technicianName,
-                    rescheduledFrom: orderId,
-                    rescheduledDate: newDate,
-                    createdAt: new Date()
-                });
-                await orderRef.update({
-                    status: 'Rescheduled',
-                    completionOption: 'another-day',
-                    rescheduledDate: newDate,
-                    completedAt: new Date(),
-                    technician: technicianName
+                const newRef = db.collection('orders').doc();
+                let orderData = null;
+                // 🔒 አንድ ስራ ለሌላ ቀን አንድ ጊዜ ብቻ ይተላለፋል — አዲሱ ትዕዛዝ እና የድሮው መዝጊያ በአንድ transaction (ድርብ ቅጂ እንዳይፈጠር)
+                await db.runTransaction(async (tx) => {
+                    const snap = await tx.get(orderRef);
+                    if (!snap.exists) { const e = new Error('ትዕዛዙ አልተገኘም'); e.code = 'nf'; throw e; }
+                    const cur = snap.data() || {};
+                    if (cur.status === 'Rescheduled' || cur.completionOption === 'another-day') { const e = new Error('DONE'); e.code = 'already-done'; throw e; }
+                    orderData = cur;
+                    tx.set(newRef, {
+                        fullName: cur.fullName,
+                        phone: cur.phone,
+                        address: cur.address,
+                        appliance: cur.appliance,
+                        problem: cur.problem,
+                        status: 'Pending',
+                        source: cur.source || 'web',
+                        createdById: cur.createdById || '',
+                        createdByName: cur.createdByName || '',
+                        technician: technicianName,
+                        rescheduledFrom: orderId,
+                        rescheduledDate: newDate,
+                        createdAt: new Date()
+                    });
+                    tx.update(orderRef, {
+                        status: 'Rescheduled',
+                        completionOption: 'another-day',
+                        rescheduledDate: newDate,
+                        completedAt: new Date(),
+                        technician: technicianName
+                    });
                 });
                 // ✅ NEW: ስራው "አልተሰራም" የሚለውን ግልጽ ሁኔታ + ሁሉንም የደንበኛ/ትዕዛዝ መረጃ
                 // ወደ አድሚን መላክ (ከዚህ ቀደም ኦርደር መለያ እና አዲስ ቀን ብቻ ነበር የሚላከው)
@@ -14213,7 +14240,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 `);
                 showToast('✅ ለሌላ ቀን ተዘጋጅቷል', 'success');
                 resetCompletionForm();
-            } catch (error) { showToast('❌ ' + error.message, 'error'); }
+            } catch (error) { if (error && error.code === 'already-done') { showToast('ℹ️ ይህ ስራ ቀድሞ ለሌላ ቀን ተላልፏል — ድርብ አልተፈጠረም', 'info'); return; } showToast('❌ ' + error.message, 'error'); }
         }
 
         async function submitNotToday() {
@@ -16459,5 +16486,6 @@ document.addEventListener('visibilitychange', function () {
 </script>
 
 <script src="he-update.js" defer></script>
+<script src="he-once.js"></script>
 </body>
 </html>
