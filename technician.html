@@ -7830,7 +7830,10 @@ ${locationLine}
                     createdAt: new Date()
                 };
 
-                const docRef = await db.collection('orders').add(orderData);
+                // 🔒 አንድ ትዕዛዝ አንድ ጊዜ ብቻ — ድርብ መታ/እንደገና መላክ ሁለተኛ ቅጂ አይፈጥርም
+                const _once = await heCreateOrderOnce(db, orderData);
+                const docRef = _once.ref;
+                if (_once.existed) { showToast('ℹ️ ይህ ትዕዛዝ ቀድሞ ተመዝግቧል (#' + _once.id.slice(0, 6) + ') — ድጋሜ አልተፈጠረም', 'info'); try { closeModal(); } catch (e) {} return; }
 
                 // 📁 ደንበኛው ቀድሞ ከተመዘገበ ስልኩ ላይ ታሪክ ይጨመራል (እንደ አዲስ አይመዘገብም)
                 try { await custUpsertWithHistory({ phone, name: fullName, address, orderId: docRef.id, appliance, problem: orderData.problem, workType, source: orderData.source, appointmentDate: '', technician }); }
@@ -15742,5 +15745,6 @@ document.addEventListener('visibilitychange', function () {
 </script>
 <script src="he-update.js" defer></script>
 <script src="he-guard.js" defer></script>
+<script src="he-once.js"></script>
 </body>
 </html>
