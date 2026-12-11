@@ -1690,7 +1690,7 @@ document.addEventListener('click', function (e) {
             <!-- 🔎 ስልክ ቁጥር ፍለጋ — በዚህ ስልክ የተመዘገበ ደንበኛም ሆነ ሰራተኛ ሙሉ ዝርዝር -->
             <div id="admSearchWrap" style="padding:8px 14px 0;">
                 <div style="display:flex; gap:6px; align-items:center;">
-                    <input type="text" id="admSearchPhone" inputmode="text" placeholder="🔎 ስልክ ቁጥር ወይም ስም ይፈልጉ (ደንበኛ ወይም ሰራተኛ) — 09XXXXXXXX / ስም" autocomplete="off"
+                    <input type="tel" id="admSearchPhone" inputmode="tel" placeholder="🔎 ስልክ ቁጥር ይፈልጉ (ደንበኛ ወይም ሰራተኛ) — 09XXXXXXXX" autocomplete="off"
                         oninput="admSearchWatch()" onkeydown="if(event.key==='Enter'){admSearchRun();}"
                         style="flex:1; padding:9px 12px; border:1.5px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:0.9rem;">
                     <button type="button" class="btn btn-outline btn-sm" onclick="admSearchClear()" title="አጽዳ" style="padding:8px 10px;">✖</button>
@@ -1708,20 +1708,19 @@ document.addEventListener('click', function (e) {
                 <div id="missingReportsCard"></div>
                 <div id="pendingReportsCard"></div>
                 <div id="holdRequestsCard"></div>
-                <div id="offRequestsCard"></div>
                 <div id="returnRequestsCard"></div>
                 <div id="completionRequestsCard"></div>
 
                 <!-- Stats -->
                 <div class="stats-grid" id="dashboardStats">
                     <!-- 🏢 ወደ ድርጅቱ የገባ ገቢ — ከጸደቁ ሪፖርቶች (companyAmount) ብቻ -->
-                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="admCompanyDetail('today')" onkeydown="if(event.key==='Enter')admCompanyDetail('today')" title="ዝርዝር ለማየት ይጫኑ">
+                    <div class="stat-card">
                         <div class="icon"><i class="fas fa-building" style="color:#059669;"></i></div>
                         <div class="number" id="statCompanyToday" style="color:#059669;">0 ብር</div>
                         <div class="label">🏢 ወደ ድርጅቱ የገባ ገቢ (ዛሬ)</div>
                         <div class="label" id="statCompanyTodayNote" style="font-size:0.7rem; opacity:.75;">ከጸደቁ ሪፖርቶች ብቻ</div>
                     </div>
-                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="admCompanyDetail('yesterday')" onkeydown="if(event.key==='Enter')admCompanyDetail('yesterday')" title="ዝርዝር ለማየት ይጫኑ">
+                    <div class="stat-card">
                         <div class="icon"><i class="fas fa-building" style="color:#7C3AED;"></i></div>
                         <div class="number" id="statCompanyYesterday" style="color:#7C3AED;">0 ብር</div>
                         <div class="label">🏢 ወደ ድርጅቱ የገባ ገቢ (ትላንት)</div>
@@ -1748,12 +1747,7 @@ document.addEventListener('click', function (e) {
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('pending')" onkeydown="if(event.key==='Enter')openStatDetail('pending')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-clock" style="color:var(--warning);"></i></div>
                         <div class="number" id="statPendingOrders">0</div>
-                        <div class="label">🆕 አዲስ ትዕዛዝ (ገና ያልተመደቡ)</div>
-                    </div>
-                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('assignedOpen')" onkeydown="if(event.key==='Enter')openStatDetail('assignedOpen')" title="ዝርዝር ለማየት ይጫኑ">
-                        <div class="icon"><i class="fas fa-user-check" style="color:var(--primary);"></i></div>
-                        <div class="number" id="statAssignedOpen" style="color:var(--primary);">0</div>
-                        <div class="label">📋 የተመደቡ ያልተጠናቀቁ ስራዎች</div>
+                        <div class="label">በመጠባበቅ ላይ</div>
                     </div>
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('completed')" onkeydown="if(event.key==='Enter')openStatDetail('completed')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-check-circle" style="color:var(--success);"></i></div>
@@ -1763,7 +1757,7 @@ document.addEventListener('click', function (e) {
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('income')" onkeydown="if(event.key==='Enter')openStatDetail('income')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-money-bill-wave" style="color:var(--secondary);"></i></div>
                         <div class="number" id="statTodayIncome">0 ብር</div>
-                        <div class="label">📅 የዛሬ ጠቅላላ ገቢ</div>
+                        <div class="label">የዛሬ ገቢ</div>
                     </div>
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('techs')" onkeydown="if(event.key==='Enter')openStatDetail('techs')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-user-check" style="color:var(--primary);"></i></div>
@@ -2096,12 +2090,6 @@ document.addEventListener('click', function (e) {
                                 <button class="btn btn-secondary btn-sm" id="exportFinanceBtn" onclick="showFinanceExportModal()"><i class="fas fa-file-download"></i> የሂሳብ ማውረጃ (CSV)</button>
                             </div>
                         </div>
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-                            <span style="font-size:.85rem; font-weight:600;">📅 በቀን ምረጥ፦</span>
-                            <input type="date" id="txFilterDate" onchange="txSetFilter(this.value)" style="padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--text);" />
-                            <button class="btn btn-outline btn-sm" type="button" onclick="txSetFilter('')">ሁሉም</button>
-                            <span id="txFilterInfo" class="text-muted" style="font-size:.8rem;"></span>
-                        </div>
                         <div id="txList"><p class="text-muted text-center">ምንም ግቤት የለም</p></div>
                     </div>
 
@@ -2334,35 +2322,6 @@ document.addEventListener('click', function (e) {
                     </div>
                     <div id="rulesPreview" style="display:none; margin-top:12px; background:var(--bg); border:2px solid var(--secondary); border-radius:var(--radius-sm); padding:16px; white-space:pre-wrap; max-height:300px; overflow-y:auto;"></div>
                 </div>
-                <div class="card" id="staffOpsCard">
-                    <div class="card-header"><h3><i class="fas fa-user-cog"></i> 🛠️ የሰራተኛ አስተዳደር እርምጃዎች</h3></div>
-                    <p class="text-muted" style="margin-bottom:10px; font-size:0.88rem; line-height:1.6;">ሰራተኛ ይምረጡ — ስራዎቹን መመለስ፣ የተከማቹ ሪፖርቶችን ማጽደቅ፣ ስራ/ገጽ ማገድ ይችላሉ። ሁሉም እርምጃ በ«እንቅስቃሴ» መዝገብ ይመዘገባል።</p>
-                    <select id="opsTechSel" onchange="window._opsSelJobs = new Set(); opsRender()" style="width:100%; margin-bottom:6px;"><option value="">— ሰራተኛ ይምረጡ —</option></select>
-                    <div id="opsPanel"></div>
-                </div>
-                <div class="card" id="staffBlockCard">
-                    <div class="card-header"><h3><i class="fas fa-users-slash"></i> ⛔ ማገድ እና መልእክት — ብዙ ሰራተኛ በአንድ ጊዜ</h3></div>
-                    <p class="text-muted" style="margin-bottom:10px; font-size:0.88rem; line-height:1.6;"><b>🚫 ስራ አግድ</b>፦ ለታገደው ሰራተኛ ስራ መዳቢዋም አድሚንም መመደብ አይችሉም («ታግዷል — አድሚን ያናግሩ» ይላል)። <b>⛔ ገጽ አግድ</b>፦ ሰራተኛው ገጹን ሲከፍት «ታግዷል» ብቻ ያያል፤ ሁሉም ገጾች (ቴክኒሻን፣ ኦፕሬተር፣ ስራ መዳቢ፣ ፋይናንስ…)።</p>
-                    <input type="text" id="opsBulkSearch" oninput="opsRenderBulk()" placeholder="🔍 ሰራተኛ ፈልግ" style="width:100%; margin-bottom:6px;" />
-                    <div class="flex" style="gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-                        <button class="btn btn-outline btn-sm" onclick="opsBulkSelAll(true)">ሁሉንም ምረጥ</button>
-                        <button class="btn btn-outline btn-sm" onclick="opsBulkSelAll(false)">አጽዳ</button>
-                        <span id="opsBulkCount" class="text-muted" style="font-size:.8rem; align-self:center;">የተመረጡ፦ 0</span>
-                    </div>
-                    <div id="opsBulkList" style="max-height:320px; overflow-y:auto; border:1px solid var(--border-light); border-radius:8px; padding:0 8px;"></div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
-                        <select id="opsBulkUntil"><option value="">ያለ ገደብ (እስክከፍት)</option><option value="1h">ለ1 ሰዓት</option><option value="3h">ለ3 ሰዓት</option><option value="morning">እስከ ነገ ጠዋት 8:30</option><option value="1d">ለ24 ሰዓት</option></select>
-                        <input type="text" id="opsBulkReason" placeholder="ምክንያት (አማራጭ)" style="flex:1; min-width:140px;" />
-                    </div>
-                    <div class="flex" style="gap:6px; flex-wrap:wrap; margin-top:8px;">
-                        <button class="btn btn-danger btn-sm" onclick="opsBulkBlock('assign', true)">🚫 ስራ አግድ</button>
-                        <button class="btn btn-success btn-sm" onclick="opsBulkBlock('assign', false)">✅ ስራ ክፈት</button>
-                        <button class="btn btn-danger btn-sm" onclick="opsBulkBlock('page', true)">⛔ ገጽ አግድ</button>
-                        <button class="btn btn-success btn-sm" onclick="opsBulkBlock('page', false)">✅ ገጽ ክፈት</button>
-                    </div>
-                    <textarea id="opsBulkMsg" rows="2" placeholder="📣 ለተመረጡት ማሳወቂያ (push) መልእክት…" style="width:100%; margin-top:10px;"></textarea>
-                    <div class="flex" style="margin-top:6px;"><button class="btn btn-primary btn-sm" onclick="opsBulkMessage()"><i class="fas fa-paper-plane"></i> ላክ</button></div>
-                </div>
                 <div class="card" id="recycleBinCard">
                     <div class="card-header"><h3><i class="fas fa-recycle"></i> ♻️ ሪሳይክል ቢን — የተሰረዙ ስራዎች <span id="recycleBinCount" class="text-muted" style="font-size:0.85rem;"></span></h3></div>
                     <p class="text-muted" style="margin-bottom:12px; font-size:0.88rem; line-height:1.6;">
@@ -2442,7 +2401,7 @@ document.addEventListener('click', function (e) {
                         <h3><i class="fas fa-search-dollar"></i> 🔎 ሪፖርት ማረጋገጫ</h3>
                         <select id="rcMonthSel" onchange="rcRender()" style="padding:6px 10px; border-radius:8px; border:1px solid var(--border,#cbd5e1); background:var(--card,#fff); color:inherit;"></select>
                     </div>
-                    <p class="text-muted" style="font-size:0.85rem; margin:0 0 10px;">የባንክ ደረሰኝ ፎቶ በ AI ተነብቦ ከ«ወደ ድርጅት የገባ» ጋር ሲነጻጸር ችግር ያለባቸው የወሩ ሪፖርቶች — ሙሉ ወሩ ይታያል፣ ወር መቀየር ይቻላል (ውጤት ያላቸው ብቻ፤ ከ Google Sheet ጋር አንድ ነው)። <b>✏️ አስተካክል</b> = ቁጥሩን ያርሙ፤ <b>👌 ባለበት ይቀጥል</b> = ትክክል ነው ብለው ከዝርዝሩ ያውጡ (ሁኔታው ከተቀየረ እንደገና ይታያል)። AI ሊሳሳት ይችላል — ፎቶውን ራስዎ ያረጋግጡ።</p>
+                    <p class="text-muted" style="font-size:0.85rem; margin:0 0 10px;">የባንክ ደረሰኝ ፎቶ በ AI ተነብቦ ከ«ወደ ድርጅት የገባ» ጋር ሲነጻጸር ችግር ያለባቸው የትላንት ሪፖርቶች (ውጤት ያላቸው ብቻ)። <b>✏️ አስተካክል</b> = ቁጥሩን ያርሙ፤ <b>👌 ባለበት ይቀጥል</b> = ትክክል ነው ብለው ከዝርዝሩ ያውጡ (ሁኔታው ከተቀየረ እንደገና ይታያል)። AI ሊሳሳት ይችላል — ፎቶውን ራስዎ ያረጋግጡ።</p>
                     <div id="rcBody"><div class="text-center text-muted">—</div></div>
                 </div>
             </div>
@@ -3160,75 +3119,21 @@ document.addEventListener('click', function (e) {
             const tail = d.slice(-9);
             return [...new Set([String(raw).trim(), tail, '0' + tail, '251' + tail, '+251' + tail])];
         }
-        // ስም ፍለጋ — ፊደል/ስፔሊንግ ልዩነት ይታገሳል (ሀ/ሐ/ኀ፣ ሰ/ሠ፣ አ/ዐ፣ ጸ/ፀ፣ ካፒታል፣ ክፍተት)
-        function admNameNorm(s) {
-            return String(s || '').toLowerCase().replace(/[ሐኀኅ]/g, 'ሀ').replace(/ሠ/g, 'ሰ').replace(/ዐ/g, 'አ').replace(/ፀ/g, 'ጸ')
-                .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-        }
-        function admIsNameQuery(raw) {
-            const t = String(raw || '').trim();
-            if (t.length < 2) return false;
-            const digits = t.replace(/\D/g, '').length;
-            return !(digits >= 7 && /^[+\d\s\-()]+$/.test(t)) && /\p{L}/u.test(t);
-        }
-        function admNameMatch(name, q) {
-            const n = admNameNorm(name), words = admNameNorm(q).split(' ').filter(Boolean);
-            if (!n || !words.length) return false;
-            return words.every(w => n.includes(w));
-        }
-        function admSearchByName(q) {
-            const staffList = (typeof allStaff !== 'undefined' ? allStaff : []).filter(st => st && admNameMatch(st.name, q));
-            const ords = (typeof allOrders !== 'undefined' ? allOrders : []).filter(o => o && o.orderType !== 'referral' && !o.workTag && admNameMatch(o.fullName || o.name, q));
-            return { staffList, ords };
-        }
         function admSearchWatch() {
             clearTimeout(_admSearchT);
             const box = document.getElementById('admSearchResult');
-            const _v = document.getElementById('admSearchPhone').value;
-            if (admIsNameQuery(_v)) { _admSearchT = setTimeout(admSearchRun, 300); return; }
-            if (!admSearchVars(_v).length) { if (box) { box.style.display = 'none'; box.innerHTML = ''; } return; }
+            if (!admSearchVars(document.getElementById('admSearchPhone').value).length) { if (box) { box.style.display = 'none'; box.innerHTML = ''; } return; }
             _admSearchT = setTimeout(admSearchRun, 600);
         }
         function admSearchClear() {
             const i = document.getElementById('admSearchPhone'); if (i) i.value = '';
             const box = document.getElementById('admSearchResult'); if (box) { box.style.display = 'none'; box.innerHTML = ''; }
         }
-        function admSearchRunName(input, box) {
-            const q = input.value.trim();
-            const { staffList, ords } = admSearchByName(q);
-            const ROLE = { admin: '👑 አድሚን', technician: '🔧 ቴክኒሻን', operator: '🎧 ኦፕሬተር' };
-            const dt = v => (v ? formatEthDateTime(v) : '');
-            // ደንበኞችን በስልክ ሰብስብ
-            const groups = {};
-            ords.forEach(o => { const k = String(o.phone || o.fullName).replace(/\D/g, '').slice(-9) || o.fullName; (groups[k] = groups[k] || []).push(o); });
-            const ts = o => { const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : (o.createdAt ? new Date(o.createdAt) : null); return d && !isNaN(d) ? d.getTime() : 0; };
-            let html = '';
-            staffList.slice(0, 20).forEach(st => {
-                html += `<div class="card" style="padding:10px; margin-bottom:6px; border-left:4px solid var(--primary); display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <div><b>${ROLE[st.role] || '👤 ሰራተኛ'} — ${escHtml(st.name || '—')}</b><div style="font-size:0.82rem;color:var(--text-muted);">📞 ${escHtml(st.phone || '—')}</div></div>
-                    ${st.phone ? `<button class="btn btn-secondary" style="padding:4px 10px;" onclick="admSearchPick('${escHtml(st.phone)}')">ዝርዝር ክፈት</button>` : ''}</div>`;
-            });
-            Object.values(groups).slice(0, 30).forEach(g => {
-                g.sort((a, b) => ts(b) - ts(a));
-                const f = g[0], nDone = g.filter(o => o.status === 'Completed').length;
-                html += `<div class="card" style="padding:10px; margin-bottom:6px; border-left:4px solid #16A34A; display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <div><b>🧑‍💼 ደንበኛ — ${escHtml(f.fullName || f.name || '—')}</b>
-                    <div style="font-size:0.82rem;color:var(--text-muted);">📞 ${escHtml(f.phone || '—')}${f.address ? ' · 📍 ' + escHtml(f.address) : ''} · ${g.length} ትዕዛዝ (✅ ${nDone}) · የመጨረሻ ${escHtml(dt(f.createdAt) || '—')}</div></div>
-                    ${f.phone ? `<button class="btn btn-secondary" style="padding:4px 10px;" onclick="admSearchPick('${escHtml(f.phone)}')">ዝርዝር ክፈት</button>` : ''}</div>`;
-            });
-            if (!html) html = `<div class="card" style="padding:12px;">ℹ️ በ«${escHtml(q)}» ስም የተገኘ ደንበኛ ወይም ሰራተኛ የለም</div>`;
-            box.style.display = 'block'; box.innerHTML = html;
-        }
-        function admSearchPick(phone) {
-            const i = document.getElementById('admSearchPhone'); if (!i) return;
-            i.value = phone; admSearchRun();
-        }
         async function admSearchRun() {
             const input = document.getElementById('admSearchPhone'), box = document.getElementById('admSearchResult');
             if (!input || !box) return;
-            if (admIsNameQuery(input.value)) { return admSearchRunName(input, box); }
             const vars = admSearchVars(input.value);
-            if (!vars.length) { box.style.display = 'block'; box.innerHTML = '<div class="card" style="padding:10px;">ሙሉ ስልክ ቁጥር (9 ዲጂት እና በላይ) ወይም ስም ያስገቡ</div>'; return; }
+            if (!vars.length) { box.style.display = 'block'; box.innerHTML = '<div class="card" style="padding:10px;">ሙሉ ስልክ ቁጥር (9 ዲጂት እና በላይ) ያስገቡ</div>'; return; }
             const seq = ++_admSearchSeq;
             box.style.display = 'block'; box.innerHTML = '<div class="card" style="padding:10px;">⏳ እየተፈለገ ነው...</div>';
             const orders = {}, staff = {}; let cust = null, err = null;
@@ -3755,80 +3660,13 @@ document.addEventListener('click', function (e) {
         }
         /** 🔴 በስራ ላይ ያለ ቴክኒሻን ክፍት (Assigned) ስራዎች ብዛት */
         function techOpenAssignedCount(t) {
-            return allOrders.filter(o => o.status === 'Assigned' && !admIsFutureAppt(o) && techOwnsOrder(t, o)).length;
+            return allOrders.filter(o => o.status === 'Assigned' && techOwnsOrder(t, o)).length;
         }
-        let _missCache = { ver: '', m: new Map() };
-        function techMissingCount(t) {
-            if (!t || !allDailyReports || !allDailyReports.length) return 0; // ሪፖርቶች ገና ካልተጫኑ ማንንም አትከልክል
-            const ver = allDailyReports.length + '|' + (allOrders || []).length + '|' + getBizDateKey() + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
-            if (_missCache.ver !== ver) _missCache = { ver, m: new Map() };
-            if (!_missCache.m.has(t.id)) { let n = 0; try { n = missingReportDays(t).length; } catch (e) {} _missCache.m.set(t.id, n); }
-            return _missCache.m.get(t.id);
-        }
-
-/* 🌙 ያደረ ያልተላከ ሪፖርት — ከቴክኒሻን ገጽ ህግ (techOvernightBlockers.unreported) ጋር አንድ ነው፦
-   ከዛሬ በፊት የተዘጋ (ወይም ከተመዘገበበት ቀን በኋላ የተዘጋ) ስራ ሪፖርት ካልተደረገበት ቴክኒሻኑ «ነጻ» መሆን አይችልም። */
-function ovnApptFuture(o) {
-    if (!(o && o.rescheduledFrom && o.rescheduledDate)) return false;
-    const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(o.rescheduledDate)); if (!d) return false;
-    const tm = /^(\d{1,2}):(\d{2})/.exec(String(o.rescheduledTime || ''));
-    const ms = new Date(+d[1], +d[2] - 1, +d[3], tm ? +tm[1] : 0, tm ? +tm[2] : 0, 0, 0).getTime();
-    return ms > Date.now();
-}
-function ovnBaseKey(o) {
-    const k = (v) => { const m = toMs(v); return m ? getBizDateKey(new Date(m)) : ''; };
-    const ap = String((o && ((o.rescheduledFrom && o.rescheduledDate) || o.appointmentDate)) || '').slice(0, 10);
-    const apKey = /^\d{4}-\d{2}-\d{2}$/.test(ap) ? ap : '';
-    return [k(o && o.createdAt), k(o && o.assignedAt), k(o && o.returnedAt), apKey].reduce((m, x) => x > m ? x : m, '');
-}
-function techUnreportedOvernightJobs(t) {
-    if (!t) return [];
-    const reps = (allDailyReports || []).filter(r => repBelongsTo(t, r));
-    const reported = new Set(), approved = new Set();
-    reps.forEach(r => (Array.isArray(r.jobStatuses) ? r.jobStatuses : []).forEach(j => {
-        if (!j || !j.orderId) return;
-        const key = j.orderId + '|' + (j.status === 'completed' ? 'C' : 'N');
-        reported.add(key); if (r.approved === true) approved.add(key);
-    }));
-    const today = getBizDateKey();
-    return (allOrders || []).filter(o => {
-        if (!o || o.convertedInReportId || o.workTag) return false;
-        if (o.status === 'Pending' || o.status === 'Assigned') return false;
-        if (!techOwnsOrder(t, o)) return false;
-        if (ovnApptFuture(o)) return false;
-        const cm = toMs(o.completedAt) || toMs(o.createdAt); if (!cm) return false;
-        const closeKey = getBizDateKey(new Date(cm));
-        if (closeKey < MISS_RULE_START) return false;
-        if (t.reportWaiveUntil && closeKey <= t.reportWaiveUntil) return false;   // 🕊️ አድሚን ይቅር ያለው
-        const base = ovnBaseKey(o);
-        const overnight = !!base && base < closeKey && closeKey < today; // ያደረ = ከተዘጋበት ቀን በፊት የጀመረ፤ ዛሬ የተዘጋ በዛሬው ሪፖርት ይካተታል (ነጻን አይከለክልም)
-        if (!overnight) return false;
-        const key = o.id + '|' + (o.status === 'Completed' ? 'C' : 'N');
-        if (reported.has(key)) return false; // ሪፖርት ከተደረገበት (አድሚን ባያጸድቅም) አይከለክልም
-        // የዚያ ቀን ሪፖርት ጸድቋል (ከመዘጋቱ በኋላ የተላከ) → እንደተሸፈነ
-        if (reps.some(r => r.approved === true && String(r.dateKey || '').slice(0, 10) === closeKey && (!toMs(r.submittedAt) || toMs(r.submittedAt) >= cm - 60000))) return false;
-        return true;
-    });
-}
-let _ovnCache = { ver: '', m: new Map() };
-function techOvnCount(t) {
-    if (!t || !(allDailyReports && allDailyReports.length)) return 0;
-    const ver = (allDailyReports || []).reduce((n, r) => n + 1 + (r && Array.isArray(r.jobStatuses) ? r.jobStatuses.length : 0) + (r && r.approved ? 1 : 0), 0) + '|' + (allOrders || []).length + '|' + getBizDateKey() + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
-    if (_ovnCache.ver !== ver) _ovnCache = { ver, m: new Map() };
-    if (!_ovnCache.m.has(t.id)) { let n = 0; try { n = techUnreportedOvernightJobs(t).length; } catch (e) {} _ovnCache.m.set(t.id, n); }
-    return _ovnCache.m.get(t.id);
-}
         /** 'busy' (🔴 በስራ ላይ) | 'off' (⚪ «ዛሬ አልወጣሁም» ያለ) | 'free' (🟢 ከሁለቱ ውጪ ሁሉ — «ነጻ ነኝ» ባይልክም) */
-        // 🚫 ማገጃ ንቁ ነው? kind = 'assign' (ስራ አይመደብለትም) | 'page' (ገጹ ታግዷል) — ጊዜ ካለው ሲያልፍ በራሱ ይከፈታል
-        function heBlockOn(t, kind) {
-            if (!t || t[kind + 'Blocked'] !== true) return false;
-            const u = Number(t[kind + 'BlockedUntil']) || 0;
-            return !u || u > Date.now();
-        }
         function techWorkState(t) {
             if (t.status === 'working' || techOpenAssignedCount(t) > 0) return 'busy';
-            if (t.status === 'free') return (techMissingCount(t) > 0 || techOvnCount(t) > 0) ? 'busy' : 'free'; // 📋 ሪፖርት ያላደረገ ነፃ መሆን አይችልም // 🟢 «ነፃ ነኝ» ብሎ ያሳወቀ እና ክፍት ስራ የሌለው ብቻ — ብቸኛው የ«ነፃ» ትርጉም (ካርድ፣ ዝርዝር፣ ምርጫ ሁሉም ከዚህ ያነባሉ)
-            return 'off';
+            if (t.status === 'off-duty') return 'off';
+            return 'free';
         }
         /* ============================================================
            🏅 የቴክኒሻን ራንክ — 50% ባስገባው ገቢ + 50% ጠቅላላ የስራ አፈጻጸም (ባለፉት 30 ቀናት ሪፖርቶች)
@@ -3887,71 +3725,14 @@ function techOvnCount(t) {
             free: { dot: '🟢', color: '#16A34A', text: 'ነጻ' },
             off:  { dot: '⚪', color: '#64748B', text: 'ዛሬ አልወጣም' }
         };
-// 👯 ተመሳሳይ ስልክ + ተመሳሳይ እቃ ያላቸው ሌሎች ክፍት ስራዎች (ድርብ ሊሆኑ የሚችሉ)
-function heDupOpenOrders(o) {
-    try {
-        const l9 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
-        const ph = l9(o && o.phone); if (!ph) return [];
-        const ap = String(o.appliance || '').toLowerCase().trim();
-        const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
-        return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
-    } catch (e) { return []; }
-}
-// 👯 ተደራቢ ስራዎችን እዛው ማየት — ዝርዝር + 👁 ለመክፈት
-// 🗑 ከተደራቢ ዝርዝር ውስጥ አንድ ስራ ማጥፋት
-async function heDupDelete(id) {
-    const x = (typeof allOrders !== 'undefined' ? allOrders : []).find(z => z.id === id);
-    const nm = x ? ((x.fullName || '—') + ' · ' + (x.appliance || '—')) : ('#' + String(id).slice(0, 6));
-    const warn = x && (x.technician || x.scheduledTechnician) ? '\n\n⚠️ ለ«' + (x.technician || x.scheduledTechnician) + '» ተመድቧል — ይህ ከሰራተኛው ዝርዝርም ይጠፋል።' : '';
-    if (!confirm('🗑 ይህን ተደራቢ ስራ ማጥፋት እርግጠኛ ነዎት?\n' + nm + warn)) return;
-    try {
-        await db.collection('orders').doc(id).delete();
-        try { await db.collection('activity').add({ user: heActorName(), action: 'delete_order', details: 'ተደራቢ ትዕዛዝ #' + String(id).substring(0, 8) + ' ተሰርዟል (' + nm + ')', timestamp: new Date() }); } catch (e) {}
-        showToast('✅ ተደራቢው ስራ ተሰርዟል', 'success');
-    } catch (e) { showToast('❌ ' + e.message, 'error'); }
-}
-function heDupListHtml(o) {
-    const d = heDupOpenOrders(o);
-    if (!d.length) return '';
-    const ST = { Pending: '🆕 አዲስ (ያልተመደበ)', Assigned: '👷 ተመድቧል', PriceNotAgreed: '💰 ዋጋ አልተስማሙም', Other: '📝 ሌላ', PhoneNoAnswer: '📵 ስልክ አይነሳም' };
-    const dt = (v) => { try { return v ? formatEthDateTime(v) : '—'; } catch (e) { return '—'; } };
-    return '<details style="margin-top:4px;"><summary style="cursor:pointer;font-size:.78rem;color:#B91C1C;font-weight:700;">👁 ተደራቢ ' + d.length + ' ስራ እዚህ እይ</summary>' +
-        d.map(x => {
-            const who = (x.technician || x.scheduledTechnician) ? '👷 ' + escHtml(x.technician || x.scheduledTechnician) : '⏳ ያልተመደበ';
-            const when = x.scheduledReleaseDate ? ' · 📅 ቀጠሮ ' + escHtml(String(x.scheduledReleaseDate)) : '';
-            return '<div style="margin-top:4px;padding:6px 8px;border:1px solid #FECACA;border-radius:6px;background:#fff;font-size:.78rem;line-height:1.6;display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
-                '<div><b>' + escHtml(x.fullName || '—') + '</b> · ' + escHtml(x.appliance || '—') + '<br>' + (ST[x.status] || escHtml(x.status || '')) + ' · ' + who + when + '<br><span class="text-muted">🕒 ተመዘገበ፦ ' + escHtml(dt(x.createdAt)) + ' · #' + escHtml(String(x.id).slice(0, 6)) + '</span></div>' +
-                '<div style="display:flex;gap:6px;flex-shrink:0;"><button class="btn btn-sm btn-primary" title="ክፈት" onclick="viewOrder(\'' + x.id + '\')"><i class="fas fa-eye"></i></button>' +
-                '<button class="btn btn-sm btn-danger" title="ይህን ተደራቢ ስራ አጥፋ" onclick="heDupDelete(\'' + x.id + '\')"><i class="fas fa-trash"></i></button></div></div>';
-        }).join('') + '</details>';
-}
-function heDupAssignConfirm(o) {
-    const d = heDupOpenOrders(o);
-    if (!d.length) return true;
-    const who = d.map(x => (x.technician || x.scheduledTechnician) ? '👷 ' + (x.technician || x.scheduledTechnician) : '⏳ ያልተመደበ').join('፣ ');
-    return confirm('⚠️ በዚህ ስልክ እና ተመሳሳይ እቃ (' + (o.appliance || '—') + ') ሌላ ' + d.length + ' ክፍት ስራ አለ (' + who + ')።\nድርብ ትዕዛዝ ሊሆን ይችላል።\n\nቢሆንም ይመድቡት?');
-}
-// 👥 በአንድ ስም ከአንድ በላይ መዝገብ ካለ በዝርዝሩ አንዴ ብቻ ይታያል (ከነጻ/በስራ ላይ ያለው ይመረጣል)
-function techUniqueByName(list) {
-    const rank = t => { const st = techWorkState(t); return st === 'free' ? 0 : st === 'busy' ? 1 : 2; };
-    const m = new Map();
-    (list || []).forEach(t => {
-        const k = String(t.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        if (!k) { m.set(Symbol(), t); return; }
-        const c = m.get(k);
-        if (!c || rank(t) < rank(c)) m.set(k, t);
-    });
-    return [...m.values()];
-}
         function techOptionsHtml() {
             const _rk = techRankMap();
-            return techUniqueByName(fieldTechs()).map(t => {
+            return fieldTechs().map(t => {
                 const st = techWorkState(t);
                 const ui = TECH_STATE_UI[st];
                 const nt = techNotTodayToday(t);
                 const w = techWarning(t);
-                const _mc = techMissingCount(t);
-                const tags = ' (' + ui.text + (st === 'off' && t.offDutyReason && t.offDutyDate === getBizDateKey() ? ' — ' + t.offDutyReason : '') + ')' + (heBlockOn(t, 'assign') ? ' 🚫ስራ ታግዷል' : '') + (_mc ? ' 📋ሪፖርት አላደረገም (' + _mc + ' ቀን)' : '') + (techOvnCount(t) ? ' 🌙ያደረ ስራ ሪፖርት አልተደረገም (' + techOvnCount(t) + ')' : '') + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
+                const tags = ' (' + ui.text + ')' + (nt ? ' ⚠️ዛሬ አይመቸኝም' : '') + (w ? ' 🚩ዋርኒግ' : '');
                 const addr = t.address && t.address !== '—' ? ' - ' + t.address : '';
                 const rk = _rk.get(t.id);
                 const rkTxt = rk ? ` 🏅#${rk.rank}·${rk.score}%` : '';
@@ -4903,346 +4684,6 @@ function techUniqueByName(list) {
         // ============================================================
         // LOAD ORDERS
         // ============================================================
-        // 💰 ከ allOrders (አንድ ንባብ) የሚሰሉ ዝርዝሮች — ድሮ እያንዳንዱ ራሱን የቻለ listener ነበር (ትዕዛዞች 3 ጊዜ ይነበቡ ነበር)
-        function admDeriveFromOrders() {
-            const customersMap = {};
-            const wars = [];
-            (allOrders || []).forEach(data => {
-                if (data.fullName && data.phone) {
-                    const key = custKey(data.phone);
-                    if (!customersMap[key]) customersMap[key] = { id: key, name: data.fullName, phone: key, address: data.address || '—', orders: 0, lastOrder: data.createdAt || null };
-                    customersMap[key].orders++;
-                    if (data.createdAt && (!customersMap[key].lastOrder || data.createdAt > customersMap[key].lastOrder)) customersMap[key].lastOrder = data.createdAt;
-                }
-                if (data.status === 'Completed' && data.warrantyNumber) wars.push(data);
-            });
-            customersFromOrders = customersMap;
-            allWarranties = wars;
-            try { mergeAndRenderCustomers(); } catch (e) {}
-            try { updateWarrantyStats(); renderWarranties(); } catch (e) {}
-            try { opsRefresh(); } catch (e) {}
-        }
-
-        /* ============================================================
-           🛠️ የሰራተኛ አስተዳደር እርምጃዎች (ቅንብሮች ውስጥ)
-           1) የሰራተኛውን ስራ መመለስ (ያለ ሰራተኛው ፈቃድ — ሁሉንም ወይም የተመረጡትን)
-           2) የተከማቹ ያልጸደቁ ሪፖርቶችን በአንድ ጊዜ ማጽደቅ
-           3) ስራ እንዳይመደብለት ማገድ  /  ገጹን ለጊዜው ማገድ (አንድ ወይም ብዙ ሰራተኛ)
-           4) ለተመረጡት መልእክት (push) መላክ
-           ============================================================ */
-        window._opsSelJobs = window._opsSelJobs || new Set();
-        window._opsSelStaff = window._opsSelStaff || new Set();
-        function opsNameKey(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-        // ተመሳሳይ ስም ያላቸው የተደጋገሙ መዝገቦች ሁሉም ይታገዳሉ (የትኛው መዝገብ እንደሚጠቀም ስለማይታወቅ)
-        function opsIdsByName(name) { const k = opsNameKey(name); return [...(allTechnicians || []), ...(allSectorStaff || [])].filter(t => opsNameKey(t.name) === k).map(t => t.id); }
-        function opsUntilText(t, kind) {
-            const u = Number(t && t[kind + 'BlockedUntil']) || 0;
-            return u ? (' እስከ ' + (function () { try { return formatEthDateTime(new Date(u)); } catch (e) { return new Date(u).toLocaleString(); } })()) : ' (ያለ ገደብ)';
-        }
-        function opsBadges(t) {
-            let h = '';
-            if (heBlockOn(t, 'assign')) h += `<span style="background:#FEE2E2;color:#B91C1C;border-radius:50px;padding:1px 8px;font-size:.72rem;font-weight:700;margin-right:4px;" title="${escHtml(t.assignBlockReason || '')}">🚫 ስራ ታግዷል${escHtml(opsUntilText(t, 'assign'))}</span>`;
-            if (heBlockOn(t, 'page')) h += `<span style="background:#1F2937;color:#fff;border-radius:50px;padding:1px 8px;font-size:.72rem;font-weight:700;margin-right:4px;" title="${escHtml(t.pageBlockReason || '')}">⛔ ገጽ ታግዷል${escHtml(opsUntilText(t, 'page'))}</span>`;
-            return h;
-        }
-        function opsUntilFromSel(v) {
-            const now = Date.now();
-            if (v === '1h') return now + 3600e3;
-            if (v === '3h') return now + 3 * 3600e3;
-            if (v === '1d') return now + 24 * 3600e3;
-            if (v === 'morning') { const d = new Date(); d.setHours(8, 30, 0, 0); if (d.getTime() <= now) d.setDate(d.getDate() + 1); return d.getTime(); }
-            return 0;
-        }
-        const OPS_UNTIL_OPTS = '<option value="">ያለ ገደብ (እስክከፍት)</option><option value="1h">ለ1 ሰዓት</option><option value="3h">ለ3 ሰዓት</option><option value="morning">እስከ ነገ ጠዋት 8:30</option><option value="1d">ለ24 ሰዓት</option>';
-
-        function opsFillSelect() {
-            const sel = document.getElementById('opsTechSel'); if (!sel) return;
-            const cur = sel.value;
-            const list = techUniqueByName(fieldTechs()).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
-            const sig = list.map(t => t.id + ':' + t.name).join('|');
-            if (sel.dataset.sig !== sig) {
-                sel.innerHTML = '<option value="">— ሰራተኛ ይምረጡ —</option>' + list.map(t => `<option value="${escHtml(t.id)}">${escHtml(t.name)}</option>`).join('');
-                sel.dataset.sig = sig;
-                if (cur && list.some(t => t.id === cur)) sel.value = cur;
-            }
-        }
-        function opsTech() { const sel = document.getElementById('opsTechSel'); const id = sel && sel.value; return id ? (allTechnicians || []).find(t => t.id === id) || null : null; }
-        function opsJobsOf(t) { return (allOrders || []).filter(o => o.status === 'Assigned' && techOwnsOrder(t, o)); }
-        function opsReportsOf(t) { return (allDailyReports || []).filter(r => r.approved !== true && repBelongsTo(t, r)); }
-        function opsRepFlag(r) { const dep = admDepositedOf(r), comp = parseFloat(r.companyAmount); return isFinite(comp) && Math.abs(dep - comp) > 1; }
-
-        function opsRender() {
-            const box = document.getElementById('opsPanel'); if (!box) return;
-            const t = opsTech();
-            if (!t) { box.innerHTML = '<p class="text-muted" style="font-size:.88rem;">ሰራተኛ ይምረጡ — ከዚያ ስራዎቹን፣ ያልጸደቁ ሪፖርቶቹን እና ማገጃዎቹን እዚህ ያያሉ።</p>'; return; }
-            const st = techWorkState(t), ui = TECH_STATE_UI[st] || { dot: '', text: '' };
-            const jobs = opsJobsOf(t), reps = opsReportsOf(t);
-            let missDays = [], ovnJobs = []; try { missDays = missingReportDays(t); ovnJobs = techUnreportedOvernightJobs(t); } catch (e) {}
-            const sj = window._opsSelJobs; [...sj].forEach(id => { if (!jobs.some(o => o.id === id)) sj.delete(id); });
-            const jobRows = jobs.map(o => {
-                const fut = (typeof admIsFutureAppt === 'function' && admIsFutureAppt(o)) ? ' <span style="color:#2563EB;font-size:.72rem;">📅 ቀጠሮ</span>' : '';
-                return `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border-light);cursor:pointer;">
-                    <input type="checkbox" class="opsJobChk" value="${escHtml(o.id)}" ${sj.has(o.id) ? 'checked' : ''} onchange="opsToggleJob(this)" style="width:18px;height:18px;flex:0 0 18px;margin-top:2px;" />
-                    <span style="flex:1;min-width:0;"><b>${escHtml(o.fullName || '—')}</b> <span class="text-muted" style="font-size:.8rem;">• ${escHtml(o.appliance || '—')}</span>${fut}<br><span class="text-muted" style="font-size:.78rem;">📱 ${escHtml(o.phone || '—')} · 📍 ${escHtml(o.address || '—')}</span></span></label>`;
-            }).join('');
-            const flagged = reps.filter(opsRepFlag), pend = reps.filter(r => r.photosPending === true);
-            const totDep = reps.reduce((s, r) => s + admDepositedOf(r), 0);
-            const repRows = reps.slice().sort((a, b) => String(a.dateKey || '').localeCompare(String(b.dateKey || ''))).map(r => {
-                const f = opsRepFlag(r);
-                let dt = r.dateKey || '—'; try { dt = formatEthDate(new Date(String(r.dateKey).slice(0, 10) + 'T12:00:00')); } catch (e) {}
-                return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border-light);font-size:.84rem;${f ? 'background:#FEF2F2;' : ''}"><span>📅 ${escHtml(dt)}${f ? ' 🚩' : ''}${r.photosPending === true ? ' 📸⏳' : ''}</span><span>ወደ ድርጅት ${Math.round(admDepositedOf(r)).toLocaleString()} ብር</span></div>`;
-            }).join('');
-            box.innerHTML = `
-                <div style="margin:10px 0;padding:10px;border-radius:10px;background:var(--bg);font-size:.88rem;line-height:1.7;">
-                    ${ui.dot} <b>${escHtml(t.name)}</b> — ${escHtml(ui.text)}<br>
-                    📋 ክፍት ስራ፦ <b>${jobs.length}</b> · ✅ ያልጸደቀ ሪፖርት፦ <b>${reps.length}</b> ${opsBadges(t) ? '<br>' + opsBadges(t) : ''}
-                </div>
-
-                <h4 style="margin:14px 0 6px;">↩️ 1. ስራዎችን መመለስ <span class="text-muted" style="font-weight:400;font-size:.8rem;">(ሰራተኛው ሳያውቅ/ሳይፈቅድ ወደ «አዲስ ትዕዛዞች» ይመለሳሉ)</span></h4>
-                ${jobs.length ? `
-                <div class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                    <button class="btn btn-outline btn-sm" onclick="opsSelJobs(true)">ሁሉንም ምረጥ</button>
-                    <button class="btn btn-outline btn-sm" onclick="opsSelJobs(false)">አጽዳ</button>
-                    <span id="opsJobCount" class="text-muted" style="font-size:.8rem;align-self:center;">የተመረጡ፦ ${sj.size} / ${jobs.length}</span>
-                </div>
-                <div style="max-height:260px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:0 8px;">${jobRows}</div>
-                <input type="text" id="opsReason" value="አድሚን መልሷል" style="width:100%;margin-top:8px;" placeholder="ምክንያት (ለሰራተኛው እና ለታሪክ ይመዘገባል)" />
-                <div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:8px;">
-                    <button class="btn btn-danger btn-sm" onclick="opsReturnJobs(true)">↩️ ሁሉንም ${jobs.length} ስራ መልስ</button>
-                    <button class="btn btn-warning btn-sm" onclick="opsReturnJobs(false)">↩️ የተመረጡትን መልስ</button>
-                </div>` : '<p class="text-muted" style="font-size:.86rem;">ምንም ክፍት (የተመደበ) ስራ የለም ✅</p>'}
-
-                ${t.status === 'off-duty' ? (function () {
-                    const blockers = [];
-                    if (jobs.length) blockers.push('📋 ክፍት ስራ ' + jobs.length);
-                    if (missDays.length) blockers.push('📅 ሪፖርት ያላደረገባቸው ' + missDays.length + ' ቀን');
-                    if (ovnJobs.length) blockers.push('🌙 ያደረ ያልተላከ ስራ ' + ovnJobs.length);
-                    const when = (function () { try { return t.offDutyAt ? formatEthDateTime(t.offDutyAt) : ''; } catch (e) { return ''; } })();
-                    return `<h4 style="margin:18px 0 6px;">⚪ «ዛሬ አልወጣሁም» ን መፍታት</h4>
-                    <div style="padding:10px;border:1px solid var(--border);border-radius:10px;font-size:.86rem;line-height:1.7;">
-                        ምክንያት፦ <b>${escHtml(t.offDutyReason || '—')}</b>${when ? ' <span class="text-muted">(' + escHtml(when) + ')</span>' : ''}<br>
-                        ${blockers.length ? `<span style="color:#B91C1C;">🔒 ነፃ ማድረግ አይቻልም — ${blockers.join(' · ')}። መጀመሪያ እነዚህን ያጽዱ (ከላይ/ከታች ያሉት መሳሪያዎች)።</span>`
-                        : `<button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsClearOff()">🟢 ሃሳቡን ቀይሯል — ነፃ አድርግ</button><br><span class="text-muted" style="font-size:.76rem;">ምንም ክፍት ስራ ወይም ያልተላከ ሪፖርት የለበትም።</span>`}
-                    </div>`;
-                })() : ''}
-
-                <h4 style="margin:18px 0 6px;">🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት (ነፃ ማድረግ)</h4>
-                ${(missDays.length || ovnJobs.length) ? `
-                <div style="font-size:.86rem;line-height:1.7;margin-bottom:6px;color:#B91C1C;">📋 ሪፖርት ያላደረገባቸው ቀናት፦ <b>${missDays.length}</b>${ovnJobs.length ? ` · 🌙 ያደረ ስራ ሪፖርት ያልተደረገ፦ <b>${ovnJobs.length}</b>` : ''}<br><span class="text-muted" style="font-size:.78rem;">ይህ ነው ሰራተኛውን «በስራ ላይ» (🔴) የሚያደርገው — ሪፖርት እስኪልክ «ነጻ» አይሆንም።</span></div>
-                <div style="max-height:150px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:6px 8px;font-size:.8rem;">${missDays.map(k => { let d = k; try { d = formatEthDate(new Date(k + 'T12:00:00')); } catch (e) {} return '• ' + escHtml(d); }).join('<br>')}</div>
-                <div class="flex" style="margin-top:8px;"><button class="btn btn-success btn-sm" onclick="opsWaive(true)">🕊️ እስከ ትላንት ድረስ ይቅር በል — ነፃ አድርግ</button></div>
-                <p class="text-muted" style="font-size:.78rem;margin-top:4px;">እነዚህ ቀናት እንደ «ሪፖርት የተደረገ» ይቆጠራሉ (ሪፖርት አይፈጠርም፤ ሂሳብም አይነካም)። ከነገ ጀምሮ የሚመጡ ቀናት እንደተለመደው ይጠበቃሉ። በእንቅስቃሴ መዝገብ ይመዘገባል።</p>`
-                : '<p class="text-muted" style="font-size:.86rem;">ያልተላከ ሪፖርት የለም ✅</p>'}
-                ${t.reportWaiveUntil ? `<div style="font-size:.8rem;margin-top:6px;">🕊️ ይቅርታ ተሰጥቷል — እስከ ${escHtml((function () { try { return formatEthDate(new Date(t.reportWaiveUntil + 'T12:00:00')); } catch (e) { return t.reportWaiveUntil; } })())} <button class="btn btn-outline btn-sm" onclick="opsWaive(false)">↩️ ሰርዝ</button></div>` : ''}
-
-                <h4 style="margin:18px 0 6px;">✅ 2. የተከማቹ ሪፖርቶችን ማጽደቅ</h4>
-                ${reps.length ? `
-                <div style="font-size:.86rem;margin-bottom:6px;">ያልጸደቀ፦ <b>${reps.length}</b> ሪፖርት · ወደ ድርጅት ድምር፦ <b>${Math.round(totDep).toLocaleString()} ብር</b>${flagged.length ? ` · 🚩 ቀይ ምልክት ያለባቸው፦ <b style="color:#B91C1C;">${flagged.length}</b>` : ''}${pend.length ? ` · 📸 ፎቶ እየተጫነ፦ ${pend.length}` : ''}</div>
-                <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-light);border-radius:8px;padding:0 8px;">${repRows}</div>
-                <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.86rem;cursor:pointer;"><input type="checkbox" id="opsSkipFlagged" checked style="width:18px;height:18px;" /> 🚩 ቀይ ምልክት ያለባቸውን ዝለል (በእጅ ይታዩ)</label>
-                <div class="flex" style="margin-top:8px;"><button class="btn btn-success btn-sm" onclick="opsApproveAll()">✅ ሁሉንም አጽድቅ</button></div>
-                <p class="text-muted" style="font-size:.78rem;margin-top:4px;">ሲጸድቁ እንደ ተራ ማጽደቅ ነው የሚሰሩት፦ ገቢ/ወጪ ወደ ሂሳብ ይገባል፣ ወደ ቴሌግራም እና ወደ ሉሁ ይላካሉ። ሰራተኛው «ነፃ» ይሆናል።</p>` : '<p class="text-muted" style="font-size:.86rem;">ምንም ያልጸደቀ ሪፖርት የለም ✅</p>'}
-
-                <h4 style="margin:18px 0 6px;">🚫 3. ማገድ</h4>
-                <div style="display:grid;gap:8px;">
-                    <div style="padding:10px;border:1px solid var(--border);border-radius:10px;">
-                        <b>🚫 ስራ እንዳይመደብለት</b> <span class="text-muted" style="font-size:.78rem;">(ስራ መዳቢዋም አድሚንም መመደብ አይችሉም)</span><br>
-                        ${heBlockOn(t, 'assign') ? `<span style="color:#B91C1C;font-size:.84rem;">አሁን ታግዷል${escHtml(opsUntilText(t, 'assign'))}${t.assignBlockReason ? ' — ' + escHtml(t.assignBlockReason) : ''}</span><br><button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsBlockOne('assign', false)">✅ ክፈት</button>`
-                        : `<select id="opsAssignUntil" style="margin-top:6px;">${OPS_UNTIL_OPTS}</select> <input type="text" id="opsAssignReason" placeholder="ምክንያት (አማራጭ)" style="margin-top:6px;" /> <button class="btn btn-danger btn-sm" style="margin-top:6px;" onclick="opsBlockOne('assign', true)">🚫 አግድ</button>`}
-                    </div>
-                    <div style="padding:10px;border:1px solid var(--border);border-radius:10px;">
-                        <b>⛔ ገጹን ለጊዜው ማገድ</b> <span class="text-muted" style="font-size:.78rem;">(ገጹ ሲከፍት «ታግዷል» ይላል፤ ስራ መስራት አይችልም)</span><br>
-                        ${heBlockOn(t, 'page') ? `<span style="color:#B91C1C;font-size:.84rem;">አሁን ታግዷል${escHtml(opsUntilText(t, 'page'))}${t.pageBlockReason ? ' — ' + escHtml(t.pageBlockReason) : ''}</span><br><button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsBlockOne('page', false)">✅ ክፈት</button>`
-                        : `<select id="opsPageUntil" style="margin-top:6px;">${OPS_UNTIL_OPTS}</select> <input type="text" id="opsPageReason" placeholder="ምክንያት (አማራጭ)" style="margin-top:6px;" /> <button class="btn btn-danger btn-sm" style="margin-top:6px;" onclick="opsBlockOne('page', true)">⛔ አግድ</button>`}
-                    </div>
-                </div>`;
-        }
-        function opsToggleJob(el) { if (el.checked) window._opsSelJobs.add(el.value); else window._opsSelJobs.delete(el.value); const c = document.getElementById('opsJobCount'); const t = opsTech(); if (c && t) c.textContent = 'የተመረጡ፦ ' + window._opsSelJobs.size + ' / ' + opsJobsOf(t).length; }
-        function opsSelJobs(v) { const t = opsTech(); if (!t) return; window._opsSelJobs = new Set(v ? opsJobsOf(t).map(o => o.id) : []); opsRender(); }
-
-        async function opsLog(action, details) { try { await db.collection('activity').add({ user: heActorName(), action, details, timestamp: new Date() }); } catch (e) {} }
-        async function opsPush(staffIds, title, body) {
-            for (const id of staffIds) { try { await db.collection('pushQueue').add({ toStaffId: id, title, body: String(body).slice(0, 300), createdAt: Date.now(), sent: false }); } catch (e) {} }
-        }
-
-        // ↩️ ስራዎችን መመለስ
-        async function opsReturnJobs(all) {
-            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
-            const t = opsTech(); if (!t) return;
-            const jobs = opsJobsOf(t);
-            const pick = all ? jobs : jobs.filter(o => window._opsSelJobs.has(o.id));
-            if (!pick.length) { showToast('ስራ አልተመረጠም', 'error'); return; }
-            const reason = ((document.getElementById('opsReason') || {}).value || '').trim() || 'አድሚን መልሷል';
-            if (!confirm('↩️ ' + pick.length + ' ስራ ከ «' + t.name + '» ይመለሳል — ሰራተኛውን ሳይጠይቅ ወደ «አዲስ ትዕዛዞች» ይገባል።\n\nምክንያት፦ ' + reason + '\n\nይቀጥሉ?')) return;
-            let ok = 0, skipped = 0; const now = new Date(); const who = heActorName();
-            for (const o of pick) {
-                try {
-                    const ref = db.collection('orders').doc(o.id);
-                    await db.runTransaction(async (tx) => {
-                        const s = await tx.get(ref); const d = s.exists ? s.data() : null;
-                        if (!d || d.status !== 'Assigned' || !techOwnsOrder(t, d)) { const e = new Error('SKIP'); e.skip = true; throw e; }
-                        tx.update(ref, {
-                            status: 'Pending', technician: '', completionOption: 'return-job', onHold: false,
-                            returnedFrom: t.name, returnedFromId: t.id, returnReason: reason, returnedAt: now, adminReturned: true,
-                            history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who + ' (አድሚን)', text: '↩️ ከ ' + t.name + ' ተመልሷል — ' + reason, st: 'Pending' })
-                        });
-                    });
-                    ok++;
-                } catch (e) { if (e && e.skip) skipped++; else console.warn('ops return failed', o.id, e); }
-            }
-            window._opsSelJobs = new Set();
-            if (ok) {
-                await opsLog('admin_return_jobs', '↩️ ' + ok + ' ስራ ከ ' + t.name + ' ተመልሷል (' + reason + ')');
-                await opsPush(opsIdsByName(t.name), '↩️ ስራ ተመልሷል', ok + ' ስራ ከእርስዎ ወጥቷል — ' + reason);
-            }
-            showToast('✅ ' + ok + ' ስራ ተመልሷል' + (skipped ? ' · ' + skipped + ' ተዘልሏል (ሁኔታው ተቀይሯል)' : ''), ok ? 'success' : 'error');
-            opsRender();
-        }
-
-        // ✅ ሪፖርቶችን በአንድ ጊዜ ማጽደቅ
-        async function opsApproveAll() {
-            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
-            const t = opsTech(); if (!t) return;
-            const skipFlag = !!(document.getElementById('opsSkipFlagged') || {}).checked;
-            const reps = opsReportsOf(t).filter(r => r.photosPending !== true && !(skipFlag && opsRepFlag(r)));
-            const skipped = opsReportsOf(t).length - reps.length;
-            if (!reps.length) { showToast('የሚጸድቅ ሪፖርት የለም' + (skipped ? ' (' + skipped + ' ተዘሏል)' : ''), 'error'); return; }
-            const tot = reps.reduce((s, r) => s + admDepositedOf(r), 0);
-            if (!confirm('✅ ' + reps.length + ' ሪፖርት ከ «' + t.name + '» ይጸድቃል (ወደ ድርጅት ድምር ' + Math.round(tot).toLocaleString() + ' ብር)።' + (skipped ? '\n' + skipped + ' ሪፖርት (ቀይ ምልክት/ፎቶ እየተጫነ) ይዘለላል።' : '') + '\n\nይቀጥሉ?')) return;
-            let ok = 0;
-            for (let i = 0; i < reps.length; i++) {
-                showToast('⏳ ' + (i + 1) + ' / ' + reps.length + ' እያጸደቀ ነው…', 'info');
-                try { if (await approveReport(reps[i].id, t.id, true, true)) ok++; } catch (e) { console.warn('bulk approve failed', e); }
-            }
-            await opsLog('admin_bulk_approve', '✅ ' + ok + ' ሪፖርት ለ ' + t.name + ' በአንድ ጊዜ ጸድቋል');
-            showToast('✅ ' + ok + ' / ' + reps.length + ' ሪፖርት ጸድቋል' + (skipped ? ' · ' + skipped + ' ተዘሏል' : ''), ok ? 'success' : 'error');
-            opsRender();
-        }
-
-        // 🚫/⛔ ማገድ (አንድ ሰራተኛ — በተመረጠው)
-        async function opsBlockOne(kind, on) {
-            const t = opsTech(); if (!t) return;
-            const until = on ? opsUntilFromSel((document.getElementById(kind === 'assign' ? 'opsAssignUntil' : 'opsPageUntil') || {}).value) : 0;
-            const reason = on ? ((document.getElementById(kind === 'assign' ? 'opsAssignReason' : 'opsPageReason') || {}).value || '').trim() : '';
-            await opsSetBlock(opsIdsByName(t.name), t.name, kind, on, until, reason);
-            opsRender();
-        }
-        async function opsSetBlock(ids, label, kind, on, until, reason) {
-            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return false; }
-            const f = kind + 'Block';
-            const upd = on
-                ? { [kind + 'Blocked']: true, [kind + 'BlockedUntil']: until || 0, [f + 'Reason']: reason || '', [kind + 'BlockedAt']: new Date(), [kind + 'BlockedBy']: heActorName() }
-                : { [kind + 'Blocked']: false, [kind + 'BlockedUntil']: 0, [f + 'Reason']: '' };
-            let ok = 0;
-            for (const id of ids) { try { await db.collection('staff').doc(id).update(upd); ok++; } catch (e) { console.warn('block failed', id, e); } }
-            if (ok) {
-                await opsLog(on ? 'admin_block' : 'admin_unblock', (on ? (kind === 'assign' ? '🚫 ስራ ታግዷል: ' : '⛔ ገጽ ታግዷል: ') : '✅ ተከፍቷል (' + (kind === 'assign' ? 'ስራ' : 'ገጽ') + '): ') + label + (on && reason ? ' — ' + reason : ''));
-                showToast(on ? '✅ ታግዷል' : '✅ ተከፍቷል', 'success');
-            } else showToast('❌ አልተሳካም', 'error');
-            return ok > 0;
-        }
-
-        // ⚪ «ዛሬ አልወጣሁም» ን ማንሳት — ክፍት ስራ/ያልተላከ ሪፖርት ከሌለ ብቻ
-        async function opsClearOff() {
-            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
-            const t = opsTech(); if (!t) return;
-            let md = [], oj = [];
-            try { md = missingReportDays(t); oj = techUnreportedOvernightJobs(t); } catch (e) {}
-            if (opsJobsOf(t).length || md.length || oj.length) { showToast('🔒 ክፍት ስራ ወይም ያልተላከ ሪፖርት አለ — መጀመሪያ ያጽዱ', 'error'); return; }
-            if (!confirm('🟢 «' + t.name + '» «ዛሬ አልወጣሁም» ተነስቶ «ነፃ» ይሆናል። ይቀጥሉ?')) return;
-            let ok = 0;
-            for (const id of opsIdsByName(t.name)) {
-                const rec = (allTechnicians || []).find(x => x.id === id) || {};
-                if (rec.status !== 'off-duty') continue;
-                try { await db.collection('staff').doc(id).update({ status: 'free', offDutyReason: '', offDutyDate: '', offDutyClearedBy: heActorName(), offDutyClearedAt: new Date() }); ok++; } catch (e) { console.warn('clear off failed', id, e); }
-            }
-            if (ok) {
-                await opsLog('admin_clear_offduty', '🟢 «ዛሬ አልወጣሁም» ተነስቷል (ነፃ ሆኗል): ' + t.name);
-                await opsPush(opsIdsByName(t.name).slice(0, 1), '🟢 ነፃ ሆነዋል', 'አድሚን «ዛሬ አልወጣሁም» ን አንስቷል — አሁን ነፃ ነዎት።');
-                showToast('✅ ነፃ ሆኗል', 'success');
-            } else showToast('❌ አልተሳካም', 'error');
-            opsRender();
-        }
-        // 🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት — ሰራተኛው ከዚህ በኋላ ነፃ መሆን ይችላል
-        async function opsWaive(on) {
-            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
-            const t = opsTech(); if (!t) return;
-            let key = '';
-            if (on) {
-                const md = (function () { try { return missingReportDays(t).length; } catch (e) { return 0; } })();
-                const oj = (function () { try { return techUnreportedOvernightJobs(t).length; } catch (e) { return 0; } })();
-                if (!confirm('🕊️ ለ «' + t.name + '» ያልተላኩ ' + md + ' ቀን' + (oj ? ' እና ' + oj + ' ያደረ ስራ' : '') + ' ሪፖርት እስከ ትላንት ድረስ ይቅር ይባላሉ።\n\nሪፖርት አይፈጠርም፤ ሰራተኛው «ነፃ» ይሆናል። ይቀጥሉ?')) return;
-                key = getBizDateKey(new Date(Date.now() - 86400000));
-            }
-            const noJobs = opsJobsOf(t).length === 0;
-            let ok = 0;
-            for (const id of opsIdsByName(t.name)) {
-                const rec = (allTechnicians || []).find(x => x.id === id) || {};
-                const upd = on ? { reportWaiveUntil: key, reportWaivedAt: new Date(), reportWaivedBy: heActorName() } : { reportWaiveUntil: '' };
-                if (on && noJobs && rec.status !== 'off-duty' && rec.status !== 'suspended') upd.status = 'free';
-                try { await db.collection('staff').doc(id).update(upd); ok++; } catch (e) { console.warn('waive failed', id, e); }
-            }
-            if (ok) {
-                await opsLog(on ? 'admin_waive_reports' : 'admin_unwaive_reports', (on ? '🕊️ ያልተላኩ ሪፖርቶች እስከ ' + key + ' ይቅር ተባሉ: ' : '↩️ ይቅርታ ተሰርዟል: ') + t.name);
-                if (on) await opsPush(opsIdsByName(t.name).slice(0, 1), '🕊️ ያልተላኩ ሪፖርቶችዎ ይቅር ተባሉ', 'አድሚን ያለፉ ሪፖርቶችዎን ይቅር ብሏል — «ነጻ ነኝ» ማለት ይችላሉ።');
-                showToast(on ? '✅ ይቅር ተብሏል — ሰራተኛው ነፃ ሆኗል' : '✅ ይቅርታው ተሰርዟል', 'success');
-            } else showToast('❌ አልተሳካም', 'error');
-            opsRender();
-        }
-        // 👥 ብዙ ሰራተኛ በአንድ ጊዜ
-        function opsStaffEntries() {
-            const m = new Map();
-            [...(allTechnicians || []), ...(allSectorStaff || [])].forEach(t => {
-                const k = opsNameKey(t.name) || ('id:' + t.id);
-                if (!m.has(k)) m.set(k, { key: k, name: t.name || '—', ids: [], t });
-                m.get(k).ids.push(t.id);
-                const e = m.get(k); if (heBlockOn(t, 'assign') || heBlockOn(t, 'page')) e.t = t;
-            });
-            return [...m.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
-        }
-        function opsRoleLabel(t) { return (t && (t.isPhoneOperator === true)) ? '📞 ኦፕሬተር' : (Array.isArray(t && t.pages) && t.pages.length ? '🧭 ' + t.pages.join('/') : '🔧 ቴክኒሻን'); }
-        function opsRenderBulk() {
-            const box = document.getElementById('opsBulkList'); if (!box) return;
-            const q = opsNameKey((document.getElementById('opsBulkSearch') || {}).value);
-            const ss = window._opsSelStaff;
-            const rows = opsStaffEntries().filter(e => !q || opsNameKey(e.name).indexOf(q) >= 0);
-            box.innerHTML = rows.map(e => `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-light);cursor:pointer;">
-                <input type="checkbox" class="opsStaffChk" value="${escHtml(e.key)}" ${ss.has(e.key) ? 'checked' : ''} onchange="opsToggleStaff(this)" style="width:18px;height:18px;flex:0 0 18px;" />
-                <span style="flex:1;min-width:0;"><b>${escHtml(e.name)}</b> <span class="text-muted" style="font-size:.74rem;">${escHtml(opsRoleLabel(e.t))}</span>${opsBadges(e.t) ? '<br>' + opsBadges(e.t) : ''}</span></label>`).join('') || '<p class="text-muted">ሰራተኛ አልተገኘም</p>';
-            const c = document.getElementById('opsBulkCount'); if (c) c.textContent = 'የተመረጡ፦ ' + ss.size;
-        }
-        function opsToggleStaff(el) { if (el.checked) window._opsSelStaff.add(el.value); else window._opsSelStaff.delete(el.value); const c = document.getElementById('opsBulkCount'); if (c) c.textContent = 'የተመረጡ፦ ' + window._opsSelStaff.size; }
-        function opsBulkSelAll(v) { const q = opsNameKey((document.getElementById('opsBulkSearch') || {}).value); opsStaffEntries().filter(e => !q || opsNameKey(e.name).indexOf(q) >= 0).forEach(e => { if (v) window._opsSelStaff.add(e.key); else window._opsSelStaff.delete(e.key); }); opsRenderBulk(); }
-        function opsBulkPicked() { return opsStaffEntries().filter(e => window._opsSelStaff.has(e.key)); }
-        async function opsBulkBlock(kind, on) {
-            const picked = opsBulkPicked(); if (!picked.length) { showToast('ሰራተኛ አልተመረጠም', 'error'); return; }
-            const until = on ? opsUntilFromSel((document.getElementById('opsBulkUntil') || {}).value) : 0;
-            const reason = on ? ((document.getElementById('opsBulkReason') || {}).value || '').trim() : '';
-            if (!confirm((on ? (kind === 'assign' ? '🚫 ስራ እንዳይመደብላቸው ' : '⛔ ገጻቸው ') + 'ይታገዳል' : '✅ ' + (kind === 'assign' ? 'የስራ ማገጃ' : 'የገጽ ማገጃ') + ' ይከፈታል') + ' — ' + picked.length + ' ሰራተኛ:\n' + picked.map(e => e.name).join('፣ ') + '\n\nይቀጥሉ?')) return;
-            for (const e of picked) await opsSetBlock(e.ids, e.name, kind, on, until, reason);
-            opsRenderBulk(); opsRender();
-        }
-        async function opsBulkMessage() {
-            const picked = opsBulkPicked(); if (!picked.length) { showToast('ሰራተኛ አልተመረጠም', 'error'); return; }
-            const msg = ((document.getElementById('opsBulkMsg') || {}).value || '').trim();
-            if (!msg) { showToast('መልእክት ይጻፉ', 'error'); return; }
-            if (!confirm('📣 ለ ' + picked.length + ' ሰራተኛ መልእክት ይላክ?')) return;
-            for (const e of picked) await opsPush(e.ids.slice(0, 1), '📣 መልእክት ከአድሚን', msg);
-            await opsLog('admin_message', '📣 ለ ' + picked.length + ' ሰራተኛ መልእክት ተላከ: ' + msg.slice(0, 80));
-            showToast('✅ ተልኳል', 'success');
-            const m = document.getElementById('opsBulkMsg'); if (m) m.value = '';
-        }
-        setTimeout(function () { try { document.querySelectorAll('[data-tab="settings"]').forEach(function (a) { a.addEventListener('click', function () { setTimeout(opsRefresh, 80); }); }); } catch (e) {} }, 1500);
-        function opsRefresh() {
-            const _c = document.getElementById('staffOpsCard'); if (!_c || !_c.offsetParent) return;   // ቅንብሮች ትር ካልተከፈተ አይሰራም
-            try { opsFillSelect(); } catch (e) {}
-            const act = document.activeElement;
-            const typing = act && act.closest && act.closest('#staffOpsCard') && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox';
-            if (typing) return;   // ሲጽፉ ገጹ እንዳይታደስ
-            try { if (document.getElementById('opsPanel')) opsRender(); } catch (e) {}
-            try { opsRenderBulk(); } catch (e) {}
-        }
-
         function loadOrders() {
             db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
                 allOrders = [];
@@ -5251,7 +4692,6 @@ function techUniqueByName(list) {
                     data.id = doc.id;
                     allOrders.push(data);
                 });
-                try { admDeriveFromOrders(); } catch (e) { console.warn('derive from orders failed', e); }   // 💰 ደንበኞች + ዋስትና ከዚሁ ዝርዝር (ተጨማሪ ንባብ የለም)
 
                 // ✅ NEW: ገና ያልተመደቡ (Pending) አዲስ ትዕዛዞችን በቀጥታ (real-time) ማወቅ -
                 // የመጀመሪያው load ላይ ላሉት ነባር ትዕዛዞች ማንቂያ እንዳይነሳ (ordersFirstLoadDone) ይጠንቀቅ
@@ -5289,14 +4729,12 @@ function techUniqueByName(list) {
         // ============================================================
         function loadTechnicians() {
             db.collection('staff').onSnapshot((snapshot) => {
-                allStaff = [];
                 allTechnicians = [];
                 allSectorStaff = [];
                 allPendingRegistrations = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
                     data.id = doc.id;
-                    allStaff.push(Object.assign({}, data));
                     if (data.status === 'pending') {
                         allPendingRegistrations.push(data);
                     } else if (data.role !== 'admin' && data.status !== 'rejected') {
@@ -5304,9 +4742,6 @@ function techUniqueByName(list) {
                         if (isSectorStaff(data)) allSectorStaff.push(data); else allTechnicians.push(data);
                     }
                 });
-                try { admRenderOffRequests(); } catch (e) { console.warn('off requests card failed', e); }
-                try { renderStaff(); } catch (e) {}   // 💰 «ሰራተኞች» ዝርዝር ከዚሁ ንባብ (ሁለተኛ listener የለም)
-                try { opsRefresh(); } catch (e) {}
                 renderTechnicians();
                 renderSectorStaff();
                 renderPendingRegistrations();
@@ -5502,14 +4937,47 @@ function techUniqueByName(list) {
                 showToast('⚠️ የደንበኞች ዝርዝር ማንበብ አልተቻለም: ' + (err && err.message ? err.message : err), 'error');
             });
 
-            // 💰 «ከትዕዛዞች የተገኙ ደንበኞች» ከ loadOrders ዝርዝር ይሰላሉ (admDeriveFromOrders) — ትዕዛዞችን ሁለተኛ ጊዜ አናነብም
+            db.collection('orders').onSnapshot((snapshot) => {
+                const customersMap = {};
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.fullName && data.phone) {
+                        const key = custKey(data.phone);
+                        if (!customersMap[key]) {
+                            customersMap[key] = {
+                                id: key,
+                                name: data.fullName,
+                                phone: key,
+                                address: data.address || '—',
+                                orders: 0,
+                                lastOrder: data.createdAt || null
+                            };
+                        }
+                        customersMap[key].orders++;
+                        if (data.createdAt && (!customersMap[key].lastOrder || data.createdAt > customersMap[key]
+                                .lastOrder)) {
+                            customersMap[key].lastOrder = data.createdAt;
+                        }
+                    }
+                });
+                customersFromOrders = customersMap;
+                mergeAndRenderCustomers();
+            });
         }
 
         // ============================================================
         // LOAD STAFF
         // ============================================================
         function loadStaff() {
-            // 💰 allStaff በ loadTechnicians ንባብ ይሞላል — ሁለተኛ የ staff listener አያስፈልግም
+            db.collection('staff').onSnapshot((snapshot) => {
+                allStaff = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    data.id = doc.id;
+                    allStaff.push(data);
+                });
+                renderStaff();
+            });
         }
 
         // ============================================================
@@ -5584,53 +5052,7 @@ function techUniqueByName(list) {
                 if (/^\d{4}-\d{2}-\d{2}/.test(String(r.date || ''))) return String(r.date).slice(0, 10);
                 try { const d = r.submittedAt && r.submittedAt.toDate ? r.submittedAt.toDate() : null; return d ? getBizDateKey(d) : ''; } catch (e) { return ''; }
             }
-        // 💰 ጠቅላላ ገቢ = ከወጪ በኋላ (ገቢ − ወጪ)፤ የቴክኒሻን ድርሻ አይቀነስም
-        const admRepIncome = (r) => {
-            const inc = parseFloat(r.totalIncome !== undefined ? r.totalIncome : r.income);
-            const ex = parseFloat(r.totalExpense);
-            if (isFinite(inc)) return inc - (isFinite(ex) ? ex : 0);
-            const p = parseFloat(r.profit); return isFinite(p) ? p : 0;
-        };
-        // 🏢 «ወደ ድርጅቱ የገባ» ዝርዝር — በሪፖርት፦ ገቢ፣ ወጪ፣ ትርፍ፣ ድርሻ፣ ለድርጅት (የተሰላ)፣ የገባ (በእጅ የተጻፈ)፣ ልዩነት
-        function admCompanyDetail(which) {
-            const now = bizNow();
-            const key = getDateKey(which === 'yesterday' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1) : now);
-            const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
-            const fm = n => (Math.round(n * 100) / 100).toLocaleString('en-US');
-            const reps = (financeReports() || []).filter(r => admRepDayKey(r) === key);
-            const rowsData = reps.map(r => {
-                const inc = num(r.totalIncome !== undefined ? r.totalIncome : r.income), exp = num(r.totalExpense);
-                const profit = inc - exp, tech = num(r.techShareAmount);
-                const comp = (r.companyAmount !== undefined && r.companyAmount !== null && r.companyAmount !== '') ? num(r.companyAmount) : profit - tech;
-                const dep = admDepositedOf(r);
-                return { r, inc, exp, profit, tech, comp, dep, diff: dep - comp, approved: r.approved === true };
-            });
-            const ap = rowsData.filter(x => x.approved);
-            const sum = (a, k) => a.reduce((t, x) => t + x[k], 0);
-            const bad = ap.filter(x => Math.abs(x.diff) > 1).length;
-            const lowN = ap.filter(x => x.profit > 0 && x.tech < x.profit / 2 - 1).length;
-            const head = `<div style="font-size:0.85rem; line-height:1.7; margin-bottom:10px; padding:10px; border-radius:8px; background:var(--bg);">
-                ✅ የጸደቁ ${ap.length} ሪፖርት<br>
-                💰 ገቢ − ወጪ (ትርፍ): <b>${fm(sum(ap, 'profit'))}</b> ብር<br>
-                👷 የሰራተኛ ድርሻ: <b>${fm(sum(ap, 'tech'))}</b> ብር · 🏢 ለድርጅት (የተሰላ): <b>${fm(sum(ap, 'comp'))}</b> ብር<br>
-                🏦 ወደ ድርጅት የገባ (በእጅ የተጻፈ): <b>${fm(sum(ap, 'dep'))}</b> ብር<br>
-                ${lowN ? `<span style="color:#dc2626;">⚠️ ${lowN} ሪፖርት የሰራተኛ ድርሻ ከ50% በታች ነው</span><br>` : ''}
-                ${bad ? `<span style="color:#dc2626;">⚠️ ${bad} ሪፖርት «የገባ» ከ«ለድርጅት» ጋር አይመጣጠንም — ልዩነት ድምር ${fm(sum(ap, 'diff'))} ብር</span>` : '<span style="color:#16a34a;">✔️ ሁሉም ተመጣጣኝ ነው</span>'}
-            </div>`;
-            const cards = rowsData.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).map(x => {
-                const low = x.profit > 0 && x.tech < x.profit / 2 - 1;   // 👷 ድርሻ ከ50% በታች
-                const flag = Math.abs(x.diff) > 1 || low;
-                const over = x.dep > x.profit + 1;
-                return `<div style="padding:8px 10px; margin-bottom:6px; border-radius:8px; border:1px solid ${flag ? '#dc2626' : 'var(--border)'}; background:${flag ? 'rgba(220,38,38,.06)' : 'var(--bg)'}; font-size:0.82rem; line-height:1.6;">
-                    <b>👷 ${escHtml(x.r.technicianName || x.r.technician || '—')}</b> ${x.approved ? '✅ ጸድቋል' : '⏳ ማጽደቅ ይጠብቃል'}${x.r.editedByAdmin ? ' ✏️ አድሚን አስተካክሏል' : ''}<br>
-                    ገቢ ${fm(x.inc)} − ወጪ ${fm(x.exp)} = ትርፍ <b>${fm(x.profit)}</b><br>
-                    ድርሻ ${fm(num(x.r.techSharePercent))}% → ሰራተኛ ${fm(x.tech)} (${x.profit > 0 ? fm(x.tech / x.profit * 100) : 0}%)${low ? ' <span style="color:#dc2626;">⚠️ ከ50% በታች</span>' : ''} · ለድርጅት <b>${fm(x.comp)}</b><br>
-                    ${x.r.receiptCheckText ? '<br><span style="color:' + (x.r.receiptCheckStatus === 'warn' ? '#dc2626' : '#15803d') + ';">' + escHtml(x.r.receiptCheckText) + '</span><br>' : ''}🏦 የገባ <b>${fm(x.dep)}</b>${flag ? ` <span style="color:#dc2626;">· ልዩነት ${x.diff > 0 ? '+' : ''}${fm(x.diff)} ${over ? '(ከትርፍ በላይ!)' : ''}</span>` : ' ✔️'}
-                </div>`;
-            });
-            openModal(which === 'yesterday' ? '🏢 ወደ ድርጅቱ የገባ (ትላንት)' : '🏢 ወደ ድርጅቱ የገባ (ዛሬ)',
-                head + (cards.length ? cards.join('') : '<p class="text-muted text-center">ሪፖርት የለም</p>'));
-        }
+        const admRepIncome = (r) => { const v = parseFloat(r.totalIncome !== undefined ? r.totalIncome : r.income); return isFinite(v) ? v : 0; };
         function admUpdateCompanyIncomeCards() {
             const elT = document.getElementById('statCompanyToday');
             const elY = document.getElementById('statCompanyYesterday');
@@ -5668,9 +5090,6 @@ function techUniqueByName(list) {
         // ============================================================
         const MISS_RULE_START = '2026-11-21';
         let missOpen = false;
-        const MISS_BUNDLE_OVER = 5;          // ከ 5 ቀን በላይ ያላደረገ ቴክኒሻን ቀናቱ በአንድ እቅፍ ይጠቃለላል
-        const missBundleOpen = new Set();    // የተከፈቱ እቅፎች (ዝርዝሩ ሲታደስ እንዳይዘጉ)
-        function missBundleToggle(id, open) { if (open) missBundleOpen.add(id); else missBundleOpen.delete(id); }
 
         // 🔧 ሪፖርቱ የማን ነው? — technicianId ከተመሳሰለ አዎ፤ ሪፖርቱ መለያ ከሌለው ወይም መለያው ከማንም አሁን ካለ ቴክኒሻን ጋር የማይመሳሰል (የድሮ/የተለወጠ መለያ) ከሆነ በስም ይመሳሰላል።
         //    ድሮ በመለያ ብቻ ነበር፤ መለያው የተለየ ቴክኒሻን «ሪፖርት አልላኩም» ይባል ነበር ምንም ሪፖርት ቢልክም።
@@ -5701,7 +5120,7 @@ function techUniqueByName(list) {
             if (!first) return out;
             let k = first < MISS_RULE_START ? MISS_RULE_START : first, g = 0;
             while (k <= yk && g++ < 400) {
-                if (!have.has(k) && !(tech.reportWaiveUntil && k <= tech.reportWaiveUntil)) out.push(k);   // 🕊️ አድሚን ይቅር ያለባቸው ቀናት አይቆጠሩም
+                if (!have.has(k)) out.push(k);
                 const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); k = getDateKey(d);
             }
             return out;
@@ -5710,22 +5129,9 @@ function techUniqueByName(list) {
             const box = document.getElementById('missingReportsCard'); if (!box) return;
             try {
                 if (!allTechnicians.length || !allDailyReports) { box.innerHTML = ''; return; }
-                // 👥 አንድ ሰው በተደጋጋሚ መዝገብ (duplicate staff docs) ካለው አንዴ ብቻ ይታያል፤ ቀን «ያልተደረገ» የሚባለው በሁሉም መዝገቦቹ ሪፖርት ከሌለ ብቻ ነው
-                const _grp = new Map();
-                fieldTechs().filter(t => t.status !== 'suspended' && t.status !== 'rejected' && t.status !== 'pending').forEach(t => {
-                    const k = String(t.name || '').trim().toLowerCase().replace(/\s+/g, ' ') || ('id:' + t.id);
-                    if (!_grp.has(k)) _grp.set(k, []); _grp.get(k).push(t);
-                });
-                const rows = [..._grp.values()].map(mem => {
-                    const per = mem.map(t => ({ t, days: missingReportDays(t), ovn: techUnreportedOvernightJobs(t) }));
-                    let days = per[0].days;
-                    for (let i = 1; i < per.length; i++) { const s2 = new Set(per[i].days); days = days.filter(d => s2.has(d)); }
-                    const oseen = new Set(), ovn = [];
-                    per.forEach(x => (x.ovn || []).forEach(o => { if (!oseen.has(o.id)) { oseen.add(o.id); ovn.push(o); } }));
-                    const prim = mem.find(t => t.fcmToken) || mem[0];
-                    return { t: prim, ids: mem.map(t => t.id), days, ovn };
-                }).filter(x => x.days.length || x.ovn.length)
-                    .sort((a, b) => (b.days.length + b.ovn.length) - (a.days.length + a.ovn.length));
+                const rows = fieldTechs().filter(t => t.status !== 'suspended' && t.status !== 'rejected' && t.status !== 'pending')
+                    .map(t => ({ t, days: missingReportDays(t) })).filter(x => x.days.length)
+                    .sort((a, b) => b.days.length - a.days.length);
                 if (!rows.length) { box.innerHTML = ''; return; }
                 const typed = (document.getElementById('missMsg') || {}).value || '';
                 const eth = (k) => { try { return formatEthDate(new Date(k + 'T12:00:00'), true); } catch (e) { return k; } };
@@ -5748,12 +5154,9 @@ function techUniqueByName(list) {
                             <label style="display:flex; align-items:center; gap:8px; cursor:pointer; min-width:0; flex-wrap:wrap;">
                                 <input type="checkbox" class="missChk" value="${escHtml(x.t.id)}" checked style="width:18px; height:18px; min-height:0; padding:0; flex:0 0 18px; margin:0;" />
                                 <strong style="flex:1 1 0; min-width:0; overflow-wrap:anywhere;">👤 ${escHtml(x.t.name || '—')}</strong>
-                                <span class="status-badge status-pending" style="flex:0 0 auto;">⚠️ ${x.days.length ? x.days.length + ' ቀን' : x.ovn.length + ' ያደረ ስራ'}</span>
+                                <span class="status-badge status-pending" style="flex:0 0 auto;">⚠️ ${x.days.length} ቀን</span>
                             </label>
-                            ${x.ovn.length ? `<div style="font-size:.82rem; margin-top:6px; color:#B91C1C; font-weight:700;">🌙 ${x.ovn.length} ያደረ ስራ ሪፖርት አልተደረገም — ${[...new Set(x.ovn.map(o => { try { return eth(getBizDateKey(new Date(toMs(o.completedAt) || toMs(o.createdAt)))); } catch (e) { return ''; } }))].join('፣ ')}</div>` : ''}
-                            <div style="font-size:.82rem; margin-top:6px; line-height:1.6;">${x.days.length > MISS_BUNDLE_OVER
-                                ? `<details ${missBundleOpen.has(x.t.id) ? 'open' : ''} ontoggle="missBundleToggle('${escHtml(x.t.id)}', this.open)"><summary style="cursor:pointer; font-weight:700; color:#B91C1C; padding:4px 0;">📦 ${x.days.length} ቀን ሪፖርት አላደረገም (${escHtml(eth(x.days[0]))} — ${escHtml(eth(x.days[x.days.length - 1]))}) · ዝርዝር ለማየት ይንኩ</summary>${x.days.map(k => `<span style="display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:8px; background:rgba(220,38,38,.1); color:#B91C1C;">📅 ${escHtml(eth(k))}</span>`).join('')}</details>`
-                                : x.days.map(k => `<span style="display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:8px; background:rgba(220,38,38,.1); color:#B91C1C;">📅 ${escHtml(eth(k))}</span>`).join('')}</div>
+                            <div style="font-size:.82rem; margin-top:6px; line-height:1.6;">${x.days.map(k => `<span style="display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:8px; background:rgba(220,38,38,.1); color:#B91C1C;">📅 ${escHtml(eth(k))}</span>`).join('')}</div>
                         </div>`).join('')}
                     </div>
                 </div>`;
@@ -5771,7 +5174,7 @@ function techUniqueByName(list) {
             let sent = 0, noTok = 0;
             for (const id of ids) {
                 const row = rows.find(r => r.t.id === id); if (!row) continue;
-                const body = (custom ? custom + '\n' : '') + (row.days.length ? 'ሪፖርት ያላደረጉባቸው ቀናት፦ ' + row.days.map(eth).join('፣ ') : '') + (row.ovn && row.ovn.length ? (row.days.length ? '\n' : '') + '🌙 ' + row.ovn.length + ' ያደረ ስራ ሪፖርት አልተደረገም' : '');
+                const body = (custom ? custom + '\n' : '') + 'ሪፖርት ያላደረጉባቸው ቀናት፦ ' + row.days.map(eth).join('፣ ');
                 try {
                     await db.collection('pushQueue').add({ toStaffId: id, title: '⚠️ ሪፖርት ያልተደረገባቸው ቀናት አሉ', body: body.slice(0, 480), locationUrl: location.origin + location.pathname.replace(/[^/]*$/, 'technician.html'), createdAt: Date.now(), sent: false });
                     sent++;
@@ -5796,7 +5199,6 @@ function techUniqueByName(list) {
                     allDailyReports.push(data);
                 });
                 try { if (!document.activeElement || document.activeElement.id !== 'missMsg') renderMissingReportsCard(); } catch (e) {}
-                try { opsRefresh(); } catch (e) {}
                 try { if (heIsAdminSession() && heApproveAllowedSync()) heSweepApprovedReports(allDailyReports); } catch (e) {} // ✅ ከዚህ በፊት የጸደቁ ስራዎች ወደ አድሚን ይመለሳሉ
                 try { admUpdateCompanyIncomeCards(); } catch (e) {}
                 try { updateFinanceStats(); } catch (e) {}
@@ -5941,7 +5343,18 @@ function techUniqueByName(list) {
         // LOAD WARRANTIES
         // ============================================================
         function loadWarranties() {
-            // 💰 ዋስትናዎች ከ loadOrders ዝርዝር ይሰላሉ (admDeriveFromOrders) — ተጨማሪ ንባብ የለም
+            db.collection('orders').where('status', '==', 'Completed').onSnapshot((snapshot) => {
+                allWarranties = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.warrantyNumber) {
+                        data.id = doc.id;
+                        allWarranties.push(data);
+                    }
+                });
+                updateWarrantyStats();
+                renderWarranties();
+            });
         }
 
         // ============================================================
@@ -6024,13 +5437,6 @@ function techUniqueByName(list) {
         }
         const admIsReturnedJob = (o) => admIsReturnedRaw(o) && !admIsHandledNow(o);
         const isAdmOvernightJob = (o) => !!o && !o.workTag && !ADM_FINISHED_STATUSES.includes(o.status);
-        // 🔢 የካርድ ቁጥሮች ከ new-orders.html ጋር አንድ ደንብ — ሁለቱም ገጾች ተመሳሳይ ቁጥር ያሳያሉ
-        // ⏰ ያደረ (ያልተመደበ ወይም የተመደበ ክፍት) — ዛሬ የተመደበ/የተያዘ አይቆጠርም
-        const admIsOvernightOpen = (o) => isAdmOvernightJob(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
-        // 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው)
-        const admIsNewOpen = (o) => !!o && o.status === 'Pending' && !admIsFutureAppt(o) && !admIsReturnedRaw(o) && !admIsOvernightOpen(o);
-        // 📋 የተመደበ ያልተጠናቀቀ = Assigned እና ቀጠሮው ያልራቀ — ሲጠናቀቅ/ሲመለስ/ሲቀጠር ከዚህ ይወጣል (ቁጥሩ ይቀንሳል)
-        const admIsAssignedOpen = (o) => !!o && o.status === 'Assigned' && !admIsFutureAppt(o);
         function orderReasonText(o) {
             return o.notTodayReason || o.returnReason || o.otherReason || o.priceNotAgreedReason || o.phoneNoAnswerNote || o.reason || '';
         }
@@ -6236,19 +5642,10 @@ function techUniqueByName(list) {
                 return d.toDateString() === dateStr && t.type === 'income';
             });
             let title = '', rows = [], summary = '';
-            if (kind === 'pending') {
-                const list = allOrders.filter(admIsNewOpen).sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
-                title = '🆕 አዲስ ትዕዛዝ (ገና ያልተመደቡ)';
-                summary = `${list.length} ገና ያልተመደቡ አዲስ ትዕዛዞች — ያደሩ፣ የተመለሱ እና ቀጠሮ ያላቸው በራሳቸው ካርድ ውስጥ ናቸው`;
-                rows = list.map(o => orderDetailRowHTML(o));
-            } else if (kind === 'assignedOpen') {
-                const list = allOrders.filter(admIsAssignedOpen).sort((a, b) => toMs(b.assignedAt || b.createdAt) - toMs(a.assignedAt || a.createdAt));
-                title = '📋 የተመደቡ ያልተጠናቀቁ ስራዎች';
-                summary = `${list.length} ለቴክኒሻን የተመደቡ ገና ያልተዘጉ ስራዎች — ሲጠናቀቁ ወደ «ተጠናቋል»፣ ሲመለሱ ወደ «የተመለሱ»፣ ሲቀጠሩ ወደ «ቀጠሮ» ይገባሉ፤ ቁጥሩም ይቀንሳል`;
-                rows = list.map(o => orderDetailRowHTML(o));
-            } else if (kind === 'today' || kind === 'completed') {
+            if (kind === 'today' || kind === 'pending' || kind === 'completed') {
                 let list = allOrders.filter(isToday);
                 title = '📋 የዛሬ ጠቅላላ ትዕዛዞች';
+                if (kind === 'pending') { list = list.filter(o => o.status === 'Pending'); title = '⏳ የዛሬ በመጠባበቅ ላይ ያሉ'; }
                 if (kind === 'completed') { list = list.filter(admIsClosedJob); title = '✅ የዛሬ የተጠናቀቁ (በአጠናቅ የተዘጉ)'; }
                 const done = list.filter(o => o.status === 'Completed').length;
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
@@ -6266,7 +5663,7 @@ function techUniqueByName(list) {
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
                 rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'overdue') {
-                const list = allOrders.filter(admIsOvernightOpen)
+                const list = allOrders.filter(o => isAdmOvernightJob(o) && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0))
                     .sort((a, b) => overnightBaseMs(b) - overnightBaseMs(a));
                 title = '⏰ ያደሩ ስራዎች';
                 summary = `${list.length} ያልተጠናቀቁ ስራዎች ከትናንት እና ከዚያ በፊት የቆዩ (አዲሱ ከላይ)`;
@@ -6323,6 +5720,7 @@ function techUniqueByName(list) {
                 return d.toDateString() === todayStr;
             });
             const total = todayOrders.length;
+            const pending = todayOrders.filter(o => o.status === 'Pending').length;
             const completed = todayOrders.filter(admIsClosedJob).length;
             const today = todayStr;
             const todayTx = allTransactions.filter(t => {
@@ -6333,7 +5731,13 @@ function techUniqueByName(list) {
             const activeTechs = fieldTechs().filter(t => t.status === 'active' || t.isOnline === true).length;
 
             // ✅ NEW: "ያደሩ ስራዎች" (overdue) - ገና ካልተጠናቀቁ status ውስጥ ካሉ እና ዛሬ ካልተፈጠሩ (ካደሩ) ብቻ
-            const overdueJobs = allOrders.filter(admIsOvernightOpen).length; // አጠናቅ የተነካ እና ሪፈራል/እርማት አይቆጠርም፤ ዛሬ የተመደበ ይቀንሳል፤ ከ new-orders.html ጋር አንድ ደንብ
+            const overdueJobs = allOrders.filter(o => {
+                if (!isAdmOvernightJob(o)) return false; // አጠናቅ የተነካ (ሀ–ሰ) እና ሪፈራል/እርማት አይቆጠርም
+                if (admIsHandledNow(o)) return false; // ✅ ዛሬ የተመደበ/የተያዘ ከቆጣሪው ይቀንሳል
+                const ms = overnightBaseMs(o);
+                const _s = new Date(); _s.setHours(0, 0, 0, 0);
+                return ms > 0 && ms < _s.getTime(); // ከዛሬ በፊት ያለፈ ብቻ (ወደፊት የተቀጠረ አይቆጠርም)፤ ከዝርዝሩ ጋር አንድ ደንብ
+            }).length;
 
             // ✅ NEW: "የትላንት ጠቅላላ ገቢ"
             const yesterday = new Date();
@@ -6346,8 +5750,7 @@ function techUniqueByName(list) {
             const yesterdayIncome = yesterdayTx.reduce((s, t) => s + parseFloat(t.amount || 0), 0);
 
             document.getElementById('statTotalOrders').textContent = total;
-            document.getElementById('statPendingOrders').textContent = allOrders.filter(admIsNewOpen).length; // 🆕 ከ«አዲስ ትዕዛዞች» ዝርዝር እና ከ new-orders.html ጋር አንድ ቁጥር
-            const _sa = document.getElementById('statAssignedOpen'); if (_sa) _sa.textContent = allOrders.filter(admIsAssignedOpen).length;
+            document.getElementById('statPendingOrders').textContent = pending;
             document.getElementById('statCompletedOrders').textContent = completed;
             document.getElementById('statActiveTechs').textContent = activeTechs;
             document.getElementById('statOverdueJobs').textContent = overdueJobs;
@@ -6377,74 +5780,6 @@ function techUniqueByName(list) {
         }
 
         // ============================================================
-        // ⚪ «ዛሬ አልወጣሁም» ጥያቄዎች — ቴክኒሻኑ ምክንያት ጽፎ ሲጠይቅ አድሚን አይቶ ያጸድቃል ወይም ውድቅ ያደርጋል
-        //   staff.offRequest = { status: pending|approved|rejected, reason, at, date, decidedBy, decidedAt, rejectMessage }
-        // ============================================================
-        function admOffPendingList() {
-            const seen = {}, out = [];
-            (allTechnicians || []).forEach(t => {
-                if (!t || !t.offRequest || t.offRequest.status !== 'pending') return;
-                const k = String(t.name || '').trim().toLowerCase() || t.id;
-                if (seen[k]) return; seen[k] = 1; out.push(t);
-            });
-            return out;
-        }
-        function admRenderOffRequests() {
-            const box = document.getElementById('offRequestsCard');
-            if (!box) return;
-            const list = admOffPendingList();
-            if (!list.length) { box.innerHTML = ''; return; }
-            const e = escHtml;
-            const rows = list.map(t => {
-                const r = t.offRequest || {};
-                let when = '';
-                try { const at = r.at && r.at.toDate ? r.at.toDate() : (r.at ? new Date(r.at) : null); when = at ? formatEthDateTime(at) : ''; } catch (x) {}
-                const jobs = (typeof opsJobsOf === 'function') ? opsJobsOf(t).length : 0;
-                return `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
-                    <div style="flex:1; min-width:170px;">
-                        <strong>👷 ${e(t.name || '—')}</strong> — ⚪ «ዛሬ አልወጣሁም» ጠይቋል${when ? ' <span class="text-muted" style="font-size:.78rem;">(' + e(when) + ')</span>' : ''}
-                        <div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ምክንያት፦ ${e(r.reason || '—')}</div>
-                        ${jobs ? `<div style="font-size:0.8rem; color:#B91C1C; margin-top:3px;">⚠️ ክፍት ስራ ${jobs} አለበት</div>` : ''}
-                    </div>
-                    <button class="btn btn-success btn-sm" onclick="admDecideOff('${t.id}', true)"><i class="fas fa-check"></i> አጽድቅ</button>
-                    <button class="btn btn-danger btn-sm" onclick="admDecideOff('${t.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
-                </div>`;
-            }).join('');
-            box.innerHTML = `<div class="card" style="margin-bottom:14px; border:1px solid #64748B;"><div class="card-header"><h3>⚪ «ዛሬ አልወጣሁም» ማጽደቂያ (${list.length})</h3></div><div style="padding:10px;">${rows}</div></div>`;
-        }
-        async function admDecideOff(techId, approve, rejMsg) {
-            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
-            const t = (allTechnicians || []).find(x => x.id === techId);
-            if (!t || !t.offRequest || t.offRequest.status !== 'pending') return;
-            if (!approve && rejMsg === undefined) { admOpenOffRejectComposer(techId); return; }
-            const jobs = (typeof opsJobsOf === 'function') ? opsJobsOf(t).length : 0;
-            if (approve && !confirm('⚪ «' + t.name + '» ዛሬ አልወጣም ይባል?\nምክንያት፦ ' + (t.offRequest.reason || '—') + (jobs ? '\n\n⚠️ ' + jobs + ' ክፍት ስራ አለበት — ስራዎቹ ከእሱ ጋር ይቆያሉ (ከፈለጉ በቅንብሮች ይመልሱ)።' : ''))) return;
-            const now = new Date(), who = admWho();
-            const ids = (typeof opsIdsByName === 'function') ? opsIdsByName(t.name) : [techId];
-            let ok = 0;
-            for (const id of (ids.length ? ids : [techId])) {
-                const upd = approve
-                    ? { status: 'off-duty', isOnline: false, offDutyReason: t.offRequest.reason || '', offDutyAt: t.offRequest.at || now, offDutyDate: t.offRequest.date || getBizDateKey(), 'offRequest.status': 'approved', 'offRequest.decidedBy': who, 'offRequest.decidedAt': now }
-                    : { 'offRequest.status': 'rejected', 'offRequest.decidedBy': who, 'offRequest.decidedAt': now, 'offRequest.rejectMessage': rejMsg };
-                try { await db.collection('staff').doc(id).update(upd); ok++; } catch (err) { if (id === techId) console.warn('off decide failed', err); }
-            }
-            if (!ok) { showToast('❌ አልተሳካም', 'error'); return; }
-            showToast(approve ? '✅ ጸድቋል' : '✅ ውድቅ ተደርጓል', 'success');
-            try { db.collection('activity').add({ user: who, action: approve ? 'offduty_approved' : 'offduty_rejected', details: (approve ? '✅ «ዛሬ አልወጣሁም» ጸድቋል: ' : '❌ «ዛሬ አልወጣሁም» ውድቅ: ') + t.name + ' — ' + (approve ? (t.offRequest.reason || '') : rejMsg), timestamp: now }).catch(() => {}); } catch (e) {}
-            admNotifyTech(techId, approve ? '✅ «ዛሬ አልወጣሁም» ጸድቋል' : '❌ «ዛሬ አልወጣሁም» ውድቅ ተደርጓል', approve ? 'አድሚን ጥያቄዎን አጽድቋል።' : String(rejMsg).slice(0, 200));
-        }
-        function admOpenOffRejectComposer(techId) {
-            const t = (allTechnicians || []).find(x => x.id === techId) || {};
-            _admRej = { kind: 'off', techId };
-            const chips = ADM_REJ_PRESETS.map((p, i) => `<button type="button" class="btn btn-outline btn-xs" style="margin:0 4px 6px 0;" onclick="admRejPreset(${i})">${escHtml(p)}</button>`).join('');
-            openModal('❌ «ዛሬ አልወጣሁም» ውድቅ — መልእክት ጻፍ',
-                `<div class="text-muted" style="font-size:0.85rem; margin-bottom:8px;">👷 ${escHtml(t.name || '—')} · 📝 ${escHtml((t.offRequest && t.offRequest.reason) || '—')}</div>
-                 <div style="margin-bottom:6px;">${chips}</div>
-                 <textarea id="admRejMsg" rows="4" placeholder="ለቴክኒሻኑ የሚላክ መልእክት (ግዴታ)…" style="width:100%; padding:10px; border:2px solid var(--border); border-radius:10px;"></textarea>`,
-                `<button class="btn btn-danger" onclick="admRejSubmit()"><i class="fas fa-paper-plane"></i> ውድቅ አድርግና ላክ</button> <button class="btn btn-secondary" onclick="closeModal()">ተመለስ</button>`);
-        }
-
-        // ============================================================
         // 📵 «ስልክ አይነሳም» ጥያቄዎች — ቴክኒሻኑ «ስራው እኔጋር ይቆይ» ወይም «ወደ ኋላ ይመለስ» ብሎ ሲጠይቅ አድሚን ማጽደቅ አለበት
         // ============================================================
         function admRenderHoldRequests() {
@@ -6460,6 +5795,7 @@ function techUniqueByName(list) {
                         <strong>👷 ${e(o.technician || '—')}</strong> — ${e(o.fullName || '—')} (${e(o.appliance || '—')})
                         <div style="font-size:0.8rem; color:var(--text-muted);">📵 ስልክ አይነሳም · ቢሮ ተደውሏል: ${o.calledOffice === 'yes' ? 'አዎ' : '—'} · ${keep ? '📌 ስራው እኔጋር ይቆይ' : '↩️ ወደ ኋላ (ወደ አድሚን) ይመለስ'}</div>
                     </div>
+                    <button class="btn btn-outline btn-sm" onclick="viewOrder('${o.id}')" title="ዝርዝር እና ታሪክ ተመልከት"><i class="fas fa-eye"></i></button>
                     <button class="btn btn-success btn-sm" onclick="admDecideHold('${o.id}', true)"><i class="fas fa-check"></i> አጽድቅ</button>
                     <button class="btn btn-danger btn-sm" onclick="admDecideHold('${o.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
                 </div>`;
@@ -6504,9 +5840,10 @@ function techUniqueByName(list) {
             const rows = list.map(o => `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
                     <div style="flex:1; min-width:170px;">
                         <strong>👷 ${e(o.technician || o.returnRequest.by || '—')}</strong> — ${e(o.fullName || '—')} (${e(o.appliance || '—')})
-                        <div style="font-size:0.8rem; color:var(--text-muted);">↩️ ስራ መመለስ ጠይቋል · 🆔 #${e(String(o.id).substring(0, 8))}</div>
+                        <div style="font-size:0.8rem; color:var(--text-muted);">↩️ ስራ መመለስ ጠይቋል · 🆔 #${e(String(o.id).substring(0, 8))}${o.createdAt && o.createdAt.toDate ? ' · 🕒 ተመዝግቧል፦ ' + e(formatEthDateTime(o.createdAt.toDate())) : ''}</div>
                         <div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ምክንያት፦ ${e(o.returnRequest.reason || '—')}</div>
                     </div>
+                    <button class="btn btn-outline btn-sm" onclick="viewOrder('${o.id}')" title="ዝርዝር እና ታሪክ ተመልከት"><i class="fas fa-eye"></i></button>
                     <button class="btn btn-success btn-sm" onclick="admDecideReturn('${o.id}', true)"><i class="fas fa-check"></i> አጽድቅ (ስራው ይመለስ)</button>
                     <button class="btn btn-danger btn-sm" onclick="admDecideReturn('${o.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
                 </div>`).join('');
@@ -6591,7 +5928,6 @@ function techUniqueByName(list) {
             if (ctx.kind === 'completion') await admDecideCompletion(ctx.orderId, false, msg);
             else if (ctx.kind === 'return') await admDecideReturn(ctx.orderId, false, msg);
             else if (ctx.kind === 'hold') await admDecideHold(ctx.orderId, false, msg);
-            else if (ctx.kind === 'off') await admDecideOff(ctx.techId, false, msg);
         }
         function admRenderCompletionRequests() {
             const box = document.getElementById('completionRequestsCard');
@@ -6936,7 +6272,6 @@ function techUniqueByName(list) {
                     <div>💰 ገቢ: ${n(r.totalIncome != null ? r.totalIncome : r.income)} ብር | ወጪ: ${n(r.totalExpense)} ብር | ትርፍ: ${n(r.profit)} ብር</div>
                     <div>📊 ድርሻ: ${n(r.techSharePercent)}% (ባለሙያ ${n(r.techShareAmount)} | ድርጅት ${n(r.companyAmount)})</div>
                     <div>🏦 ወደ ድርጅት የገባ: ${n(r.deposited)} ብር</div>
-                    ${r.receiptCheckText ? `<div style="margin:4px 0; padding:6px 8px; border-radius:8px; font-weight:600; background:${r.receiptCheckStatus === 'warn' ? 'rgba(220,38,38,.08)' : 'rgba(22,163,74,.10)'}; color:${r.receiptCheckStatus === 'warn' ? '#dc2626' : '#15803d'};">${n(r.receiptCheckText)}</div>` : ''}
                     ${admReportExtraHtml(r)}
                     <div>📝 ${n(r.remarks || r.notes)}</div>
                     ${r.readyTomorrow ? `<div>🚶 ለነገ ስራ ይወጣል: ${r.readyTomorrow === 'yes' ? 'አዎ' : 'አይ'}</div>` : ''}
@@ -7284,9 +6619,6 @@ document.addEventListener('focusout', function (e) {
                 const note = tn
                     ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#EFF6FF; color:#1E40AF; font-size:0.78rem;">👷 <b>${escHtml(tn)}</b> — ቀኑ ሲደርስ ወደ ሰራተኛው ይገባል</div>`
                     : `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#F3F4F6; color:#374151; font-size:0.78rem;">⏳ ገና አልተመደበም — ቀኑ ሲደርስ ወደ «አዲስ ትዕዛዞች» ይገባል</div>`;
-                const _dups = heDupOpenOrders(o);
-                const dupTag = _dups.length ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#FEF2F2; color:#B91C1C; font-size:0.78rem; font-weight:700;">⚠️ ድርብ ሊሆን ይችላል — ተመሳሳይ ስልክ እና እቃ ያላቸው ሌሎች ${_dups.length} ክፍት ስራዎች አሉ${o.dupSuspect && o.dupOk !== true ? ' — ተይዟል፣ አድሚን እስኪወስን ወደ ሰራተኛው አይገባም' : ''}</div>` : '';
-                const dupTag2 = dupTag + (_dups.length ? heDupListHtml(o) : '');
                 const assign = (!tn && o.status === 'Pending') ? `
                     <select class="dashAssignSelect" data-id="${o.id}" style="padding:4px 8px; font-size:0.78rem; border:1px solid var(--border); border-radius:6px;"><option value="">ቴክኒሻን ምረጥ</option>${techOptions}</select>
                     <button class="btn btn-sm btn-success" onclick="assignOrder('${o.id}')"><i class="fas fa-check"></i> መድብ</button>` : '';
@@ -7295,11 +6627,10 @@ document.addEventListener('focusout', function (e) {
                         <div style="font-size:0.8rem; font-weight:700; color:#2563EB; margin-bottom:2px;">📅 ቀጠሮ: ${escHtml(formatEthDate(d, true))} (${when})${o.rescheduledTime ? ' · ' + escHtml(heEthClockHM(o.rescheduledTime)) : ''}</div>
                         <div style="font-weight:600;">${escHtml(o.fullName || '—')} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${escHtml(o.appliance || '—')}</span></div>
                         <div class="text-muted" style="font-size:0.78rem;">📱 ${escHtml(o.phone || '—')} · 📍 ${escHtml(o.address || '—')}</div>
-                        ${note}${dupTag2}
+                        ${note}
                         ${admPriceTag(o)}
                     </div>
                     ${assign}
-                    ${(_dups.length || o.dupSuspect) && o.status === 'Pending' && !o.technician && o.dupOk !== true ? `<button class="btn btn-sm btn-success" title="ድርብ አይደለም — ቀኑ ሲደርስ ወደ ሰራተኛው ይግባ" onclick="admDupAllow('${o.id}')">✅ ድርብ አይደለም</button><button class="btn btn-sm btn-danger" title="ድርብ ነው — ሰርዝ" onclick="deleteOrder('${o.id}')">🗑 ሰርዝ</button>` : ''}
                     <button class="btn btn-sm btn-primary" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
                 </div>`;
             }).join('');
@@ -7327,7 +6658,7 @@ document.addEventListener('focusout', function (e) {
 
             try { admRenderApptCard(); } catch (e) { console.warn('appt card failed', e); }
             // ቀጠሯቸው ገና ያልደረሰ ወደ «እስከሚደርስ ቀጠሮ» ካርድ ይሄዳሉ፤ ቀኑ ሲደርስ ያልተመደቡት እዚህ ይገባሉ
-            const pendingOrders = allOrders.filter(admIsNewOpen); // ↩️ የተመለሱ እና ⏰ ያደሩ በራሳቸው ካርድ ብቻ (ከ new-orders.html ጋር አንድ ቁጥር)
+            const pendingOrders = allOrders.filter(o => o.status === 'Pending' && !admIsFutureAppt(o) && !(o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job')); // ↩️ የተመለሱ በ«የተመለሱ ስራዎች» ካርድ ብቻ
             if (badge) badge.textContent = pendingOrders.length;
 
             if (pendingOrders.length === 0) {
@@ -7636,16 +6967,11 @@ document.addEventListener('focusout', function (e) {
                 showToast(`ይህ ቴክኒሻን (${techName}) የለም / Technician not found`, 'error');
                 return;
             }
-            { // 🚫 ስራ እንዳይመደብለት ታግዷል — አድሚንም መመደብ አይችልም (ቅንብሮች → የሰራተኛ አስተዳደር ውስጥ ይከፈታል)
-                const _bt = allTechnicians.find(t => t.name === techName && heBlockOn(t, 'assign'));
-                if (_bt) { showToast('🚫 ' + techName + ' ስራ እንዳይመደብለት ታግዷል' + (_bt.assignBlockReason ? ' (' + _bt.assignBlockReason + ')' : '') + ' — መጀመሪያ ከ «ቅንብሮች → የሰራተኛ አስተዳደር» ይክፈቱ', 'error'); return; }
-            }
 
             // 📅 ቀጠሮ ያልደረሰ ስራ → ለሰራተኛው አይላክም፤ ይያዛል፣ ቀኑ ሲደርስ Worker በራሱ ይልካል
             let _ord0 = (allOrders || []).find(x => x.id === orderId) || null;
             if (!_ord0) { try { const _s0 = await db.collection('orders').doc(orderId).get(); if (_s0.exists) { _ord0 = _s0.data(); _ord0.id = orderId; } } catch (e) { /* ችላ */ } } // ገና ወደ ዝርዝሩ ያልገባ አዲስ ትዕዛዝ እንኳ ቀጠሮው ይጠበቃል
             { const _lk0 = heAssignLockedTo(_ord0); if (_lk0 && _lk0 !== techName) { showToast(heAssignLockedMsg(_lk0), 'error'); try { renderOrders(); } catch (e) {} return; } }
-            if (_ord0 && !heDupAssignConfirm(_ord0)) return;
             const _hold = _ord0 && _ord0.status === 'Pending' ? schedHoldInfo(_ord0) : null;
             if (_hold) {
                 const _t0 = allTechnicians.find(t => t.name === techName);
@@ -8158,14 +7484,6 @@ ${locationLine}
         // ============================================================
         // DELETE ORDER
         // ============================================================
-        // ✅ አድሚን «ድርብ አይደለም» ብሎ ሲወስን — ምልክቱ ይነሳል፤ ቀኑ ሲደርስ Worker ለሰራተኛው ይልከዋል
-        async function admDupAllow(orderId) {
-            if (!confirm('ይህ ድርብ አይደለም? ቀኑ ሲደርስ ወደ ሰራተኛው ይገባል።')) return;
-            try {
-                await db.collection('orders').doc(orderId).update({ dupSuspect: false, dupOk: true });
-                showToast('✅ ድርብ አይደለም ተብሎ ተመዝግቧል', 'success');
-            } catch (error) { showToast('❌ ' + error.message, 'error'); }
-        }
         async function deleteOrder(orderId) {
             if (!confirm('ይህን ትዕዛዝ መሰረዝ እርግጠኛ ነዎት?')) return;
             try {
@@ -8213,10 +7531,6 @@ ${locationLine}
             }
             let html = '';
             const _rankMap = techRankMap();
-            // 👥 ተመሳሳይ ስልክ ያላቸው መዝገቦች (ድግግሞሽ) — በስልክ የመጨረሻ 9 ዲጂት
-            const _ph9 = t => String(t.phone || '').replace(/\D/g, '').slice(-9);
-            const _dupCount = {};
-            allTechnicians.forEach(t => { const k = _ph9(t); if (k.length >= 9) _dupCount[k] = (_dupCount[k] || 0) + 1; });
             allTechnicians.forEach(tech => {
                 const statusClass = tech.status === 'active' || tech.isOnline ? 'status-active' : 'status-off';
                 const statusText = tech.status === 'active' || tech.isOnline ? '✅ ንቁ' : '⚪ ከመስመር ውጭ';
@@ -8226,7 +7540,7 @@ ${locationLine}
                 const warn = techWarning(tech);
 
                 html += `<tr>
-                    <td><strong style="${warn ? 'color:#DC2626;' : ''}">${warn ? '🚩 ' : ''}${tech.name || '—'}</strong>${(_dupCount[_ph9(tech)] || 0) > 1 ? ` <span class="status-badge status-pending" title="ተመሳሳይ ስልክ ያላቸው ${_dupCount[_ph9(tech)]} መዝገቦች አሉ">⚠️ ድርብ መዝገብ ×${_dupCount[_ph9(tech)]} · 📑 ${(allDailyReports || []).filter(r => r.technicianId === tech.id).length} ሪፖርት · 📦 ${allOrders.filter(o => heTechOf(o) === tech.name).length} ስራ</span>` : ''}${tech.isPhoneOperator ? ' <span class="status-badge status-pending">📞 ኦፕሬተር</span>' : techRankBadge(tech, _rankMap)}${warn ? `<div style="font-size:0.68rem; color:#DC2626; font-weight:600; margin-top:2px;">${warn.reasons.join(' • ')}</div>` : ''}</td>
+                    <td><strong style="${warn ? 'color:#DC2626;' : ''}">${warn ? '🚩 ' : ''}${tech.name || '—'}</strong>${tech.isPhoneOperator ? ' <span class="status-badge status-pending">📞 ኦፕሬተር</span>' : techRankBadge(tech, _rankMap)}${warn ? `<div style="font-size:0.68rem; color:#DC2626; font-weight:600; margin-top:2px;">${warn.reasons.join(' • ')}</div>` : ''}</td>
                     <td><span style="background:var(--secondary); color:#fff; padding:2px 8px; border-radius:4px; font-family:monospace;">${tech.code || '—'}</span></td>
                     <td>${tech.phone || '—'}</td>
                     <td>${tech.specialty || '—'}</td>
@@ -9230,14 +8544,14 @@ ${locationLine}
             } catch (e) { console.warn('approve-permission check failed', e); }
             return true;
         }
-        async function approveReport(reportId, techId, fromCard, quiet) {
-            if (!heIsAdminSession()) { showToast('⛔ ሪፖርት ማጽደቅ የሚችለው አድሚን ብቻ ነው', 'error'); return false; }
-            if (!(await heApproveAllowed())) return false;
+        async function approveReport(reportId, techId, fromCard) {
+            if (!heIsAdminSession()) { showToast('⛔ ሪፖርት ማጽደቅ የሚችለው አድሚን ብቻ ነው', 'error'); return; }
+            if (!(await heApproveAllowed())) return;
             try {
                 const report = allDailyReports.find(r => r.id === reportId);
                 if (!techId && report) techId = report.technicianId;
                 // 📸 ፎቶዎች ገና እየተጫኑ ከሆነ (ቴክኒሻኑ ገጹን ገና ካልጨረሰ) ያስጠነቅቃል — ከጸደቀ በኋላ ፎቶ ወደ ቴሌግራም አይደርስም
-                if (!quiet && report && report.tgDeferred && !report.tgPhotosEarly && !report.tgSentAt && report.photosPending && !((phWr(report) || []).length || (phRc(report) || []).length) && !confirm('📸 የቴክኒሻኑ ፎቶዎች ገና እየተጫኑ ነው።\n\nጥቂት ቆይተው ቢያጸድቁ ፎቶዎቹ ከሪፖርቱ ጋር ወደ ቴሌግራም ይላካሉ።\n\nቢሆንም አሁን ይጽደቅ?')) return;
+                if (report && report.tgDeferred && !report.tgPhotosEarly && !report.tgSentAt && report.photosPending && !((phWr(report) || []).length || (phRc(report) || []).length) && !confirm('📸 የቴክኒሻኑ ፎቶዎች ገና እየተጫኑ ነው።\n\nጥቂት ቆይተው ቢያጸድቁ ፎቶዎቹ ከሪፖርቱ ጋር ወደ ቴሌግራም ይላካሉ።\n\nቢሆንም አሁን ይጽደቅ?')) return;
                 await db.collection('dailyReports').doc(reportId).update({
                     approved: true,
                     approvedVia: 'admin-click', approvedDevice: (function(){ try { return localStorage.getItem('he_device_id') || ''; } catch (e) { return ''; } })(), approvedUA: String(navigator.userAgent || '').slice(0, 120),
@@ -9259,16 +8573,13 @@ ${locationLine}
                     details: `የ ${report ? report.technicianName : ''} ሪፖርት ጸደቀ (${report ? report.dateKey : ''})`,
                     timestamp: new Date()
                 });
-                if (!quiet) showToast('✅ ሪፖርት ጸድቋል!', 'success');
+                showToast('✅ ሪፖርት ጸድቋል!', 'success');
                 // 📤 ወደ ቴሌግራም (ጽሁፍ + ፎቶዎች) — ሲጸድቅ ብቻ
                 try { reportTgToast(await reportTgOnApprove(reportId)); }
                 catch (tgErr) { console.warn('approve → telegram failed', tgErr); showToast('⚠️ ሪፖርቱ ጸድቋል፣ ወደ ቴሌግራም መላክ ግን አልተቻለም — በሪፖርቱ ዝርዝር «📤 ወደ ቴሌግራም ላክ» ይጫኑ', 'error'); }
-                if (quiet) return true;
                 if (fromCard) closeModal(); else viewTechReportHistory(techId);
-                return true;
             } catch (error) {
                 showToast('❌ ' + error.message, 'error');
-                return false;
             }
         }
 
@@ -9647,8 +8958,8 @@ ${locationLine}
         function rcCurrentMonthKey() { return rcMonthKey(new Date().toISOString().slice(0, 10)); }
         function rcUpdateBadge() {
             try {
-                const cm = rcCurrentMonthKey();
-                const n = rcAllFlagged().filter(r => rcMonthKey(r.dateKey) === cm).length;
+                const yk = rcYesterdayKey();
+                const n = rcAllFlagged().filter(r => String(r.dateKey).slice(0, 10) === yk).length;
                 const b = document.getElementById('rcBadge');
                 if (b) { b.textContent = n; b.classList.toggle('show', n > 0); }
                 const tab = document.getElementById('tab-receiptcheck');
@@ -9659,16 +8970,10 @@ ${locationLine}
             const body = document.getElementById('rcBody'), sel = document.getElementById('rcMonthSel');
             if (!body || !sel) return;
             const flagged = rcAllFlagged();
-            // 📅 የወር ምርጫ — ችግር ያለባቸው ሪፖርቶች የሚገኙባቸው ወራት + የአሁኑ ወር፤ ነባሪው የአሁኑ ወር (ሙሉ ወሩ ይታያል)
-            const cur = rcCurrentMonthKey();
-            const months = [...new Set([cur, ...flagged.map(r => rcMonthKey(r.dateKey)).filter(Boolean)])].sort().reverse();
-            const prevSel = sel.value;
-            sel.innerHTML = months.map(m => `<option value="${m}">${escHtml(rcMonthLabel(m))}${m === cur ? ' (የአሁኑ)' : ''}</option>`).join('');
-            sel.value = months.includes(prevSel) ? prevSel : cur;
-            sel.style.display = '';
-            const mk = sel.value;
-            const list = flagged.filter(r => rcMonthKey(r.dateKey) === mk).sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)) || String(a.technicianName || '').localeCompare(String(b.technicianName || '')));
-            if (!list.length) { body.innerHTML = '<div class="text-center text-muted" style="padding:18px;">✅ በ' + escHtml(rcMonthLabel(mk)) + ' ማረጋገጫ የሚፈልግ ሪፖርት የለም</div>'; return; }
+            const yk = rcYesterdayKey();
+            sel.style.display = 'none';   // የወር ምርጫ አያስፈልግም — የትላንት ብቻ ይታያል
+            const list = flagged.filter(r => String(r.dateKey).slice(0, 10) === yk).sort((a, b) => String(a.technicianName || '').localeCompare(String(b.technicianName || '')));
+            if (!list.length) { body.innerHTML = '<div class="text-center text-muted" style="padding:18px;">✅ የትላንት (' + escHtml(formatEthDate(yk + 'T12:00:00')) + ') ማረጋገጫ የሚፈልግ ሪፖርት የለም</div>'; return; }
             body.innerHTML = '<div class="table-wrap"><table><thead><tr><th>ቀን</th><th>ቴክኒሻን</th><th>ችግሩ</th><th>ገቢ / የገባ</th><th>ደረሰኝ</th><th></th></tr></thead><tbody>' + list.map(r => {
                 const links = (Array.isArray(r.receiptURLs) ? r.receiptURLs : []).filter(u => /^https:\/\//i.test(u)).map((u, i) => `<a href="${escHtml(u)}" target="_blank" rel="noopener">🧾${i + 1}</a>`).join(' ');
                 return `<tr><td>${escHtml(formatEthDate(String(r.dateKey).slice(0, 10) + 'T12:00:00'))}</td><td>${escHtml(r.technicianName || '')}</td><td>${escHtml(r.receiptNote)}</td><td>${escHtml(String(r.totalIncome ?? r.income ?? 0))} / ${escHtml(String(r.deposited ?? 0))}</td><td>${links || '—'}</td><td style="white-space:nowrap;"><button class="btn btn-sm btn-secondary" onclick="editDailyReport('${escHtml(r.id)}')">✏️ አስተካክል</button> <button class="btn btn-sm btn-success" onclick="rcKeep('${escHtml(r.id)}')">👌 ባለበት ይቀጥል</button></td></tr>`;
@@ -10649,7 +9954,7 @@ ${locationLine}
                     preferredDay: preferredDay,                            // ለማሳያ (ቀን + ሰዓት ጽሁፍ)
                     appointmentDate: apptKey,                              // 📅 YYYY-MM-DD (ኦፕሬተር ገጽ ጋር አንድ አይነት መስክ)
                     appointmentTime: apptTime,                             // 🕒 HH:MM (24 ሰዓት፤ ባዶ = ሰዓት አልተመረጠም)
-                    problem: problem,   // ባዶ ከሆነ ባዶ ይቀመጣል (ቀድሞ «በስልክ የተደወለ ስራ» በራስ-ሰር ይገባ ነበር)
+                    problem: problem || 'በስልክ የተደወለ ስራ',
                     status: 'Pending',
                     source: (document.getElementById('phoneOrderChannel') || {}).value || 'phone_admin', // ✅ NEW: ከድህረ ገጽ ሳይሆን አድሚን በእጅ የመዘገበው ስራ መሆኑን ለመለየት
                     createdBy: 'admin',
@@ -11486,39 +10791,31 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             } catch (e) { showToast('❌ ' + e.message, 'error'); }
         }
 
-        // 📅 የግቤቶች ታሪክ — በቀን መምረጥ፤ ከ5 በላይ ሲሆኑ በሳጥኑ ውስጥ በማንሸራተት ይታያሉ
-        window._txFilterKey = '';
-        function txSetFilter(k) { window._txFilterKey = String(k || ''); const i = document.getElementById('txFilterDate'); if (i && !k) i.value = ''; renderTransactions(); }
         function renderTransactions() {
             const container = document.getElementById('txList');
             if (allTransactions.length === 0) {
                 container.innerHTML = '<p class="text-muted text-center">ምንም ግቤት የለም</p>';
                 return;
             }
-            const fk = window._txFilterKey || '';
-            const txKey = (tx) => { try { return tx.date ? getDateKey(new Date(tx.date)) : ''; } catch (e) { return ''; } };
-            const list = (fk ? allTransactions.filter(tx => txKey(tx) === fk) : allTransactions).slice(0, 300);
-            let sumIn = 0, sumOut = 0;
             let html = '';
-            list.forEach(tx => {
+            const showAll = !!window._finShowAllTx;
+            (showAll ? allTransactions : allTransactions.slice(0, 30)).forEach(tx => {
                 const date = tx.date ? formatEthDate(new Date(tx.date)) : '—';
                 const sign = tx.type === 'income' ? '+' : '-';
                 const color = tx.type === 'income' ? 'var(--success)' : 'var(--emergency)';
-                const amt = parseFloat(tx.amount || 0) || 0;
-                if (tx.type === 'income') sumIn += amt; else sumOut += amt;
                 html += `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border-light);">
                     <div style="flex:1; min-width:0;"><span style="font-weight:500;">${tx.description || '—'}</span> <span class="text-muted" style="font-size:0.8rem;">${date}</span>${tx.orderId ? ' <span class="text-muted" style="font-size:0.7rem;">🔗 ከትዕዛዝ</span>' : ''}</div>
-                    <div style="font-weight:700; color:${color}; white-space:nowrap;">${sign} ${amt.toFixed(2)} ብር</div>
+                    <div style="font-weight:700; color:${color}; white-space:nowrap;">${sign} ${parseFloat(tx.amount || 0).toFixed(2)} ብር</div>
                     <div style="display:flex; gap:4px;">
                         <button class="btn btn-xs btn-outline" onclick="editTransaction('${tx.id}')" title="አርም"><i class="fas fa-edit"></i></button>
                         <button class="btn btn-xs btn-danger" onclick="deleteTransaction('${tx.id}')" title="ሰርዝ"><i class="fas fa-trash"></i></button>
                     </div>
                 </div>`;
             });
-            const info = document.getElementById('txFilterInfo');
-            if (info) info.textContent = fk ? ('📅 ' + (function () { try { return formatEthDate(new Date(fk + 'T12:00:00')); } catch (e) { return fk; } })() + ' · ' + list.length + ' ግቤት · ገቢ ' + sumIn.toFixed(2) + ' · ወጪ ' + sumOut.toFixed(2)) : ('ጠቅላላ ' + allTransactions.length + ' ግቤት');
-            if (!list.length) { container.innerHTML = '<p class="text-muted text-center">በዚህ ቀን ምንም ግቤት የለም</p>'; return; }
-            container.innerHTML = list.length > 5 ? `<div style="max-height:340px; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border-light); border-radius:8px; padding:0 8px;">${html}</div>` : html;
+            if (allTransactions.length > 30) {
+                html += `<div style="text-align:center; margin-top:10px;"><button class="btn btn-outline btn-sm" onclick="window._finShowAllTx = !window._finShowAllTx; renderTransactions();">${showAll ? 'የመጨረሻዎቹን 30 ብቻ አሳይ' : `ሁሉንም አሳይ (${allTransactions.length})`}</button></div>`;
+            }
+            container.innerHTML = html;
         }
 
         // ✅ NEW: የተሳሳተ የገቢ/ወጪ ግቤት ማረሚያ (Edit a wrong finance entry)
@@ -15531,7 +14828,6 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
     "📅 ተዘጋጅቷል": "📅 Scheduled",
     "📅 አዲስ ቀን *": "📅 New Date *",
     "📅 የትላንት ጠቅላላ ገቢ": "📅 Yesterday's Total Income",
-    "📅 የዛሬ ጠቅላላ ገቢ": "📅 Today's Total Income",
     "📅 የዋራንቲ ጊዜ": "📅 Warranty Period",
     "📅 የዛሬ ሪፖርት": "📅 Today's Report",
     "📆 ዕለት": "📆 Day",
