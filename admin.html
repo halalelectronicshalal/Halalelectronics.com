@@ -6460,6 +6460,7 @@ function techUniqueByName(list) {
                         <strong>👷 ${e(o.technician || '—')}</strong> — ${e(o.fullName || '—')} (${e(o.appliance || '—')})
                         <div style="font-size:0.8rem; color:var(--text-muted);">📵 ስልክ አይነሳም · ቢሮ ተደውሏል: ${o.calledOffice === 'yes' ? 'አዎ' : '—'} · ${keep ? '📌 ስራው እኔጋር ይቆይ' : '↩️ ወደ ኋላ (ወደ አድሚን) ይመለስ'}</div>
                     </div>
+                    <button class="btn btn-outline btn-sm" title="ስራውን እይ" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
                     <button class="btn btn-success btn-sm" onclick="admDecideHold('${o.id}', true)"><i class="fas fa-check"></i> አጽድቅ</button>
                     <button class="btn btn-danger btn-sm" onclick="admDecideHold('${o.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
                 </div>`;
@@ -6507,6 +6508,7 @@ function techUniqueByName(list) {
                         <div style="font-size:0.8rem; color:var(--text-muted);">↩️ ስራ መመለስ ጠይቋል · 🆔 #${e(String(o.id).substring(0, 8))}</div>
                         <div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ምክንያት፦ ${e(o.returnRequest.reason || '—')}</div>
                     </div>
+                    <button class="btn btn-outline btn-sm" title="ስራውን እይ" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
                     <button class="btn btn-success btn-sm" onclick="admDecideReturn('${o.id}', true)"><i class="fas fa-check"></i> አጽድቅ (ስራው ይመለስ)</button>
                     <button class="btn btn-danger btn-sm" onclick="admDecideReturn('${o.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
                 </div>`).join('');
@@ -6617,16 +6619,21 @@ function techUniqueByName(list) {
         // የተያዘውን እቅድ መፈጸም — ('@now' → አሁን)፤ ስራው + (ካለ) አዲሱ ቀጠሮ በአንድ batch
         async function admRunCompletionPlan(o, plan, c, who, now, entry) {
             const rev = (v) => v === '@now' ? new Date() : Array.isArray(v) ? v.map(rev) : (v && typeof v === 'object') ? Object.keys(v).reduce((m, k) => { m[k] = rev(v[k]); return m; }, {}) : v;
-            const batch = db.batch();
-            if (plan.newOrder) {
-                const nr = db.collection('orders').doc();
-                batch.set(nr, Object.assign({}, rev(plan.newOrder), { history: [{ t: Date.now(), by: who, text: `📦 ትዕዛዝ ተፈጠረ (ለሌላ ቀን የተላለፈ) — በ ${who} ከጸደቀ «${c.label || ''}» የመጣ`, st: 'created' }] }));
-            }
-            batch.update(db.collection('orders').doc(o.id), Object.assign({}, rev(plan.orderUpdate || {}), {
-                'completionRequest.status': 'approved', 'completionRequest.decidedAt': now, 'completionRequest.decidedBy': who,
-                history: firebase.firestore.FieldValue.arrayUnion(entry)
-            }));
-            await batch.commit();
+            const oref = db.collection('orders').doc(o.id);
+            const nref = plan.newOrder ? db.collection('orders').doc() : null;
+            // 🔒 አንድ ጥያቄ አንድ ጊዜ ብቻ ይፈጸማል — ሰርቨር ላይ «አሁንም pending ነው?» ይፈተሻል (ሁለት አድሚን/መሳሪያ ወይም የድሮ cache ድርብ ስራ እንዳይፈጥር)
+            await db.runTransaction(async (tx) => {
+                const cur = await tx.get(oref);
+                const cr = cur.exists ? (cur.data() || {}).completionRequest : null;
+                if (!cr || cr.status !== 'pending') { const err = new Error('ALREADY_DECIDED'); err.code = 'already-decided'; throw err; }
+                if (nref) {
+                    tx.set(nref, Object.assign({}, rev(plan.newOrder), { history: [{ t: Date.now(), by: who, text: `📦 ትዕዛዝ ተፈጠረ (ለሌላ ቀን የተላለፈ) — በ ${who} ከጸደቀ «${c.label || ''}» የመጣ`, st: 'created' }] }));
+                }
+                tx.update(oref, Object.assign({}, rev(plan.orderUpdate || {}), {
+                    'completionRequest.status': 'approved', 'completionRequest.decidedAt': now, 'completionRequest.decidedBy': who,
+                    history: firebase.firestore.FieldValue.arrayUnion(entry)
+                }));
+            });
         }
         async function admDecideCompletion(orderId, approve, rejMsg) {
             const o = (allOrders || []).find(x => x.id === orderId);
@@ -6643,7 +6650,7 @@ function techUniqueByName(list) {
                 if (!confirm(`✅ «${c.label || ''}» ይጽደቅ?\n\n${c.summary || ''}`)) return;
                 const entry = { t: Date.now(), by: who, text: `✅ ${who} «${c.label || ''}» ጥያቄን አጸደቀ${c.summary ? ' — ' + c.summary : ''}`, st: 'approval-approved' };
                 try { await admRunCompletionPlan(o, plan, c, who, now, entry); showToast('✅ ጸድቋል — ውጤቱ ተፈጽሟል', 'success'); }
-                catch (err) { showToast('❌ ' + err.message, 'error'); return; }
+                catch (err) { if (err && err.code === 'already-decided') { showToast('ℹ️ ይህ ጥያቄ ቀድሞ ተወስኗል (በሌላ መሳሪያ/አድሚን) — ምንም አልተደገመም', 'info'); return; } showToast('❌ ' + err.message, 'error'); return; }
                 try { db.collection('activity').add({ user: who, action: 'completion_approved', details: `ስራ #${short} — ${c.by || ''}: «${c.label || ''}» ጸድቋል`, timestamp: now }).catch(() => {}); } catch (e) {}
                 if (plan.sms && plan.sms.phone && plan.sms.message) {
                     try { const r = await callWorker('sendSms', { phone: plan.sms.phone, message: plan.sms.message }); showToast((r && (r.success || r.acknowledge === 'success')) ? '📱 ለደንበኛ SMS ተልኳል' : '⚠️ ለደንበኛ SMS አልተላከም', (r && (r.success || r.acknowledge === 'success')) ? 'success' : 'error'); } catch (e) { showToast('⚠️ ለደንበኛ SMS አልተላከም', 'error'); }
