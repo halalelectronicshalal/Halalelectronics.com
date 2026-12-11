@@ -2627,9 +2627,8 @@ document.addEventListener('click', function (e) {
                                 </div>
                             </div>
                             <div id="pagStepDest" style="display:none;">
-                                <label style="font-weight:600; display:block; margin:6px 0; font-size:0.85rem;">ከዚያ በኋላ ስራው ወዴት ይሂድ? (አንዱን ይንኩ)</label>
-                                <button id="pagToOffice" type="button" class="btn btn-secondary btn-block" style="margin-bottom:6px;"><i class="fas fa-building"></i> 🏢 ስራው ወደ ቢሮ ይመለስ</button>
-                                <button id="pagToMe" type="button" class="btn btn-success btn-block"><i class="fas fa-user-check"></i> 👷 ቀኑና ሰዓቱ ሲደርስ ለኔ ይመደብ</button>
+                                <small style="display:block; color:var(--text-muted); font-size:0.78rem; margin:6px 0;">📌 ቀጠሮው እስኪደርስ ስራው በቀጠሮ ይቆያል፤ ቀኑና ሰዓቱ ሲደርስ በራሱ ወደ እርስዎ ይመለሳል።</small>
+                                <button id="pagToMe" type="button" class="btn btn-success btn-block"><i class="fas fa-check"></i> አስገባ</button>
                             </div>
                         </div>
 
@@ -11720,7 +11719,6 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             ['pagPrice', 'pagTime', 'pagReason'].forEach(id => { const el = document.getElementById(id); if (el) { el.addEventListener('input', pagUpdateSteps); el.addEventListener('change', pagUpdateSteps); } });
             const _pagP = document.getElementById('pagPrice');
             if (_pagP) _pagP.addEventListener('input', function () { const v = this.value.replace(/[^0-9]/g, ''); if (v !== this.value) this.value = v; });
-            document.getElementById('pagToOffice').addEventListener('click', () => submitPriceAgreed('office'));
             document.getElementById('pagToMe').addEventListener('click', () => submitPriceAgreed('me'));
             document.getElementById('submitOther').addEventListener('click', submitOther);
             document.getElementById('submitReturnJob').addEventListener('click', submitReturnJob);
@@ -12303,15 +12301,15 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             if (!newDate || !newTime) { showToast('እባክዎ ቀን እና ሰዓት ይምረጡ', 'error'); return; }
             if (newDate < getBizDateKey()) { showToast('ያለፈ ቀን መምረጥ አይቻልም', 'error'); return; }
             if (reason.length < 3) { showToast('እባክዎ ለምን ዛሬ እንዳልተሰራ ምክንያቱን ይጻፉ', 'error'); return; }
-            if (dest !== 'me' && dest !== 'office') return;
+            dest = 'me'; // ሁልጊዜ ቀጠሮው ሲደርስ ወደ ቴክኒሻኑ ይመለሳል (የ«ወዴት ይሂድ» ጥያቄ ተወግዷል)
             const orderId = await validateCompleteOrderId(document.getElementById('completeOrderId').value);
             if (!orderId) return;
             if (techCompPendingGuard(orderId)) return;
             const dd = pagKeyToLocalDate(newDate);
             const dateLabel = dd ? formatEthDate(dd, true) : newDate;
-            if (!confirm(`💰 ${price} ብር\n📅 ${dateLabel} · ⏰ ${heEthClockHM(newTime)}\n\n` + (dest === 'me' ? '👷 ቀኑና ሰዓቱ ሲደርስ ለእርስዎ ይመደባል።' : '🏢 ስራው ወደ ቢሮ ይመለሳል፤ ቀኑ ሲደርስ በአድሚን ዳሽቦርድ ይገባል።') + '\n\nይቀጥል?')) return;
+            if (!confirm(`💰 ${price} ብር\n📅 ${dateLabel} · ⏰ ${heEthClockHM(newTime)}\n\n` + '👷 ቀጠሮው ሲደርስ ስራው በራሱ ወደ እርስዎ ይመለሳል።' + '\n\nይቀጥል?')) return;
             priceAgreedBusy = true;
-            const btns = [document.getElementById('pagToOffice'), document.getElementById('pagToMe')];
+            const btns = [document.getElementById('pagToMe')];
             btns.forEach(b => { if (b) b.disabled = true; });
             try {
                 const orderRef = db.collection('orders').doc(orderId);
@@ -12327,7 +12325,13 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 const batch = { set: (ref, d) => { _plan.newOrder = d; }, update: (ref, d) => { _plan.orderUpdate = d; } };
                 batch.set(newRef, Object.assign({
                     status: 'Pending',
-                    technician: dest === 'me' ? technicianName : '',
+                    technician: '', // ቀጠሮው እስኪደርስ በቀጠሮ ይቆያል፤ Worker ሰዓቱ ሲደርስ ለቴክኒሻኑ ይመድባል
+                    scheduledTechnician: technicianName,
+                    scheduledTechnicianId: technicianId || null,
+                    scheduledReleaseDate: newDate,
+                    scheduledReleaseTime: newTime,
+                    scheduledBy: 'price-agreed',
+                    scheduledAt: new Date(),
                     isAppointment: true,
                     rescheduledFrom: orderId,
                     rescheduledDate: newDate,
@@ -12354,7 +12358,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     completedAt: new Date(),
                     technician: technicianName
                 });
-                await techRequestCompletion(orderId, 'price-agreed', `💰 ${price} ብር · 📆 ${dateLabel} ⏰ ${heEthClockHM(newTime)} · ${dest === 'me' ? '👷 ለኔ ይመደብ' : '🏢 ወደ ቢሮ'} · 📝 ${reason}`, {
+                await techRequestCompletion(orderId, 'price-agreed', `💰 ${price} ብር · 📆 ${dateLabel} ⏰ ${heEthClockHM(newTime)} · 👷 ወደ ቴክኒሻኑ ይመለስ · 📝 ${reason}`, {
                     newOrder: _plan.newOrder, orderUpdate: _plan.orderUpdate,
                     sms: await techPrepCustomerSms('price-agreed', orderData, { date: dateLabel, time: custSmsTime(newTime), price: price })
                 });
@@ -12372,7 +12376,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 ⏰ *ሰዓት:* ${heEthClockHM(newTime)}
                 📝 *ዛሬ ያልተሰራበት ምክንያት:* ${reason}
                 👨‍🔧 *ቴክኒሻን:* ${technicianName}
-                ➡️ *ከዚያ በኋላ:* ${dest === 'me' ? 'ቀኑ ሲደርስ ለቴክኒሻኑ ይመደባል' : 'ወደ ቢሮ ይመለሳል — ቀኑ ሲደርስ ወደ ዳሽቦርድ ይገባል'}
+                ➡️ *ከዚያ በኋላ:* ቀጠሮው ሲደርስ ወደ ቴክኒሻኑ ይመለሳል
                 📅 ${formatEthDateTime(new Date())}
                 `);
                 } catch (tgErr) { console.warn('telegram notify failed', tgErr); }
