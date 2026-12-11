@@ -5164,6 +5164,7 @@ document.addEventListener('click', function (e) {
                         <div style="font-size:0.8rem; color:var(--text-muted);">↩️ ስራ መመለስ ጠይቋል · 🆔 #${e(String(o.id).substring(0, 8))}</div>
                         <div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ምክንያት፦ ${e(o.returnRequest.reason || '—')}</div>
                     </div>
+                    <button class="btn btn-outline btn-sm" title="ስራውን እይ" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
                     <button class="btn btn-success btn-sm" onclick="admDecideReturn('${o.id}', true)"><i class="fas fa-check"></i> አጽድቅ (ስራው ይመለስ)</button>
                     <button class="btn btn-danger btn-sm" onclick="admDecideReturn('${o.id}', false)"><i class="fas fa-times"></i> ውድቅ</button>
                 </div>`).join('');
