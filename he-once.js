@@ -4,6 +4,11 @@
  *   አሁን:         const r = await heCreateOrderOnce(db, order);   // r.ref, r.id, r.existed
  *                 if (r.existed) { ...«ቀድሞ ተመዝግቧል» ብለህ ተመለስ... }
  *
+ * 🤖 አውቶ፦ ይህ ፋይል ከ Firebase ስክሪፕቶች በኋላ ሲጫን በገጹ ውስጥ ያለ `db.collection('orders').add({phone, appliance, ...})`
+ *    በራሱ አንድ-ጊዜ-ብቻ ይሆናል — operator.html / customer.html ኮዳቸውን መቀየር አያስፈልግም፤ ይህንን አንድ መስመር ብቻ ይጨምሩ፦
+ *      <script src="he-once.js"></script>   (</body> ከመዝጋቱ በፊት፣ Firebase ስክሪፕቶች በኋላ)
+ *    (የቀድሞው he-once-auto.js ከዚህ ጋር ተዋህዷል — ፋይሉን ይሰርዙት።)
+ *
  * እንዴት ይሰራል: (ስልክ + እቃ + የምዝገባ አይነት + የመዘገበው ሰው) አሻራ ለ10 ደቂቃ በዚሁ መሳሪያ ይታወሳል፤ ተመሳሳይ ሙከራ
  * ተመሳሳይ ትዕዛዝ መለያ (document id) ይጠቀማል። ትዕዛዙ ቀድሞ ካለ transaction ምንም አይጽፍም (ያለውን አይተካም)።
  */
@@ -29,4 +34,23 @@
     });
     return { id: id, ref: ref, existed: existed };
   };
+})();
+
+// 🤖 አውቶ መጠቅለያ — ገጹ በቀጥታ orders.add() ሲጠራ እንኳ ድርብ እንዳይፈጠር
+(function () {
+  try {
+    if (!window.firebase || !firebase.firestore || !firebase.firestore.CollectionReference || typeof window.heCreateOrderOnce !== 'function') return;
+    var proto = firebase.firestore.CollectionReference.prototype;
+    if (proto.__heOnceWrapped) return;
+    var orig = proto.add;
+    proto.add = function (data) {
+      try {
+        if (this.path === 'orders' && data && data.phone && data.appliance) {
+          return window.heCreateOrderOnce(this.firestore, data).then(function (r) { return r.ref; });
+        }
+      } catch (e) { /* ወደ መደበኛው add ይመለሳል */ }
+      return orig.apply(this, arguments);
+    };
+    proto.__heOnceWrapped = true;
+  } catch (e) { /* ጥበቃው ባይጫን ገጹ እንደነበረው ይሰራል */ }
 })();
