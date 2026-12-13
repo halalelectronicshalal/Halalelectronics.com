@@ -6279,7 +6279,7 @@ function techUniqueByName(list) {
             const q = [o.fullName, phone, o.address, o.appliance, o.technician].join(' ').toLowerCase();
             const _sel = (opts.assignable === 'overdue' || opts.assignable === 'returned');   // ☑️ ለጋራ ወደ ሪሳይክል ቢን መምረጫ
             return `<div class="stat-row" data-q="${escHtml(q)}" style="position:relative; border:1px solid var(--border); border-right:4px solid ${border}; border-radius:10px; padding:10px; margin-bottom:8px; background:#fff;">
-                ${_sel ? `<input type="checkbox" class="admBinChk" data-id="${o.id}" onchange="admBinSelUpdate()" title="ምረጥ" style="position:absolute; top:8px; right:10px; width:22px; height:22px; margin:0; accent-color:#DC2626; cursor:pointer;">` : ''}
+                ${_sel ? `<input type="checkbox" class="admBinChk" data-id="${o.id}" onchange="admBinSelUpdate()" title="ምረጥ" style="position:absolute; top:8px; right:10px; width:22px; height:22px; margin:0; cursor:pointer; -webkit-appearance:none; appearance:none; border:2px solid #DC2626; border-radius:50%; background:#fff;">` : ''}
                 <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;${_sel ? ' padding-right:32px;' : ''}">
                     <strong>👤 ${escHtml(o.fullName || '—')}</strong>
                     <span>${orderCompletionBadge(o)} <span class="status-badge ${getStatusClass(o.status)}">${escHtml(ADM_STATUS_AM[o.status] || o.status || 'Pending')}</span></span>
