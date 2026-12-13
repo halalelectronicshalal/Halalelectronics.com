@@ -6128,6 +6128,55 @@ function techUniqueByName(list) {
                 showToast('❌ ' + (e && e.message ? e.message : 'መሰረዝ አልተቻለም') + ' — (ለ deletedOrders ስብስብ Firestore ሩልስ ያስፈልጋል)', 'error');
             }
         }
+        // ☑️ ብዙ ስራ መርጦ በአንድ ጊዜ ወደ ሪሳይክል ቢን (ያደሩ / የተመለሱ ካርድ)
+        function admBinChecked() {
+            return Array.from(document.querySelectorAll('#statDetailList .stat-row')).filter(r => r.style.display !== 'none')
+                .map(r => r.querySelector('.admBinChk')).filter(c => c && c.checked).map(c => c.dataset.id);
+        }
+        function admBinSelUpdate() {
+            const n = admBinChecked().length;
+            const c = document.getElementById('admBinCount'); if (c) c.textContent = n + ' ተመርጧል';
+            const g = document.getElementById('admBinGo'); if (g) g.disabled = !n;
+            const vis = Array.from(document.querySelectorAll('#statDetailList .stat-row')).filter(r => r.style.display !== 'none').map(r => r.querySelector('.admBinChk')).filter(Boolean);
+            const a = document.getElementById('admBinAll'); if (a) a.checked = vis.length > 0 && vis.every(x => x.checked);
+        }
+        function admBinSelAll(on) {
+            document.querySelectorAll('#statDetailList .stat-row').forEach(r => { if (r.style.display === 'none') return; const c = r.querySelector('.admBinChk'); if (c) c.checked = !!on; });
+            admBinSelUpdate();
+        }
+        async function admBinSelected(kind) {
+            const ids = admBinChecked();
+            if (!ids.length) { showToast('ምንም አልተመረጠም', 'info'); return; }
+            const asg = ids.map(id => (allOrders || []).find(x => x.id === id)).filter(o => o && o.status === 'Assigned' && o.technician).length;
+            if (!confirm(`🗑️ ${ids.length} ስራ ወደ ሪሳይክል ቢን ይሂዱ?` + (asg ? `\n\n⚠️ ከነዚህ ${asg} ስራ ለቴክኒሻን ተመድቧል — ከቴክኒሻኑ ዝርዝርም ይጠፋል።` : '') + `\n\n(በኋላ ከ ቅንብሮች ▸ ሪሳይክል ቢን መመለስ ይቻላል)`)) return;
+            const go = document.getElementById('admBinGo'); if (go) { go.disabled = true; go.textContent = '⏳ በመሰረዝ ላይ…'; }
+            let ok = 0, gone = 0, fail = 0;
+            try {
+                const actor = heActorName(), now = new Date();
+                const from = kind === 'overdue' ? 'overnight' : 'returned';
+                for (let i = 0; i < ids.length; i += 150) {
+                    const chunk = ids.slice(i, i + 150);
+                    const snaps = await Promise.all(chunk.map(id => db.collection('orders').doc(id).get().catch(() => null)));
+                    const b = db.batch(); let n = 0;
+                    snaps.forEach((sn, k) => {
+                        if (!sn) { fail++; return; }
+                        if (!sn.exists) { gone++; return; }
+                        const d = sn.data();
+                        b.set(db.collection('deletedOrders').doc(chunk[k]), Object.assign({}, d, {
+                            binDeletedAt: now, binDeletedBy: actor, binDeletedFrom: from,
+                            history: (Array.isArray(d.history) ? d.history : []).concat([{ t: Date.now(), by: actor, text: '🗑️ ወደ ሪሳይክል ቢን ተሰርዟል (በጋራ)', st: 'bin' }])
+                        }));
+                        b.delete(db.collection('orders').doc(chunk[k])); n++;
+                    });
+                    if (n) { await b.commit(); ok += n; }
+                }
+                try { await db.collection('activity').add({ user: actor, action: 'bin_order', details: `${ok} ትዕዛዝ በጋራ ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደሩ' : 'የተመለሱ'})`, timestamp: new Date() }); } catch (e) {}
+                showToast(`🗑️ ${ok} ስራ ወደ ሪሳይክል ቢን ተሰርዟል` + (gone ? ` • ${gone} ቀድሞ ተሰርዞ ነበር` : '') + (fail ? ` • ${fail} አልተሳካም` : ''), fail ? 'warning' : 'success');
+            } catch (e) {
+                showToast('❌ ' + (e && e.message ? e.message : 'መሰረዝ አልተቻለም') + (ok ? ` (${ok} ተሰርዟል)` : ''), 'error');
+            }
+            setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 600);
+        }
         let admBinItems = [];
         const admBinFrom = (d) => d.binDeletedFrom === 'overnight' ? '⏰ ያደረ' : (d.binDeletedFrom === 'duplicate' ? '🛡️ ድርብ ምዝገባ' : '↩️ የተመለሰ');
         async function admBinLoad() {
@@ -6221,7 +6270,9 @@ function techUniqueByName(list) {
             const done = o.status === 'Completed';
             const border = opts.overdue ? '#DC2626' : (done ? '#16A34A' : '#F59E0B');
             const q = [o.fullName, phone, o.address, o.appliance, o.technician].join(' ').toLowerCase();
-            return `<div class="stat-row" data-q="${escHtml(q)}" style="border:1px solid var(--border); border-right:4px solid ${border}; border-radius:10px; padding:10px; margin-bottom:8px; background:#fff;">
+            const _sel = (opts.assignable === 'overdue' || opts.assignable === 'returned');   // ☑️ ለጋራ ወደ ሪሳይክል ቢን መምረጫ
+            return `<div class="stat-row" data-q="${escHtml(q)}" style="position:relative; border:1px solid var(--border); border-right:4px solid ${border}; border-radius:10px; padding:10px; ${_sel ? 'padding-left:38px; ' : ''}margin-bottom:8px; background:#fff;">
+                ${_sel ? `<input type="checkbox" class="admBinChk" data-id="${o.id}" onchange="admBinSelUpdate()" title="ምረጥ" style="position:absolute; top:10px; left:10px; width:20px; height:20px; accent-color:#DC2626; cursor:pointer;">` : ''}
                 <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
                     <strong>👤 ${escHtml(o.fullName || '—')}</strong>
                     <span>${orderCompletionBadge(o)} <span class="status-badge ${getStatusClass(o.status)}">${escHtml(ADM_STATUS_AM[o.status] || o.status || 'Pending')}</span></span>
@@ -6251,6 +6302,7 @@ function techUniqueByName(list) {
         function filterStatList(v) {
             const q = String(v || '').toLowerCase().trim();
             document.querySelectorAll('#statDetailList .stat-row').forEach(el => { el.style.display = !q || el.dataset.q.includes(q) ? '' : 'none'; });
+            try { admBinSelUpdate(); } catch (e) {}
         }
         function txDetailRowHTML(t) {
             const d = t.date ? new Date(t.date) : (t.createdAt?.toDate?.() || null);
@@ -6337,7 +6389,12 @@ function techUniqueByName(list) {
                 summary = `${list.length} ቴክኒሻን • 🔴 በስራ ላይ ${busy} • 🟢 ነጻ ${list.filter(t => techWorkState(t) === 'free').length}`;
                 rows = list.map(techDetailRowHTML);
             } else { return; }
-            const body = `<div class="text-muted" style="font-size:0.82rem; margin-bottom:8px;">${summary}</div>
+            const _bulk = (kind === 'overdue' || kind === 'returned') && rows.length ? `<div id="admBinBar" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; padding:8px 10px; border:1px dashed #DC2626; border-radius:10px; background:#FEF2F2;">
+                    <label style="display:flex; gap:6px; align-items:center; font-size:.85rem; font-weight:700; cursor:pointer;"><input type="checkbox" id="admBinAll" onchange="admBinSelAll(this.checked)" style="width:18px; height:18px; accent-color:#DC2626;"> ሁሉንም ምረጥ (የሚታዩትን)</label>
+                    <span id="admBinCount" style="font-size:.8rem; color:#7F1D1D;">0 ተመርጧል</span>
+                    <button id="admBinGo" class="btn btn-xs btn-danger" disabled onclick="admBinSelected('${kind}')" style="margin-inline-start:auto;"><i class="fas fa-trash"></i> የተመረጡትን ወደ ሪሳይክል ቢን</button>
+                </div>` : '';
+            const body = _bulk + `<div class="text-muted" style="font-size:0.82rem; margin-bottom:8px;">${summary}</div>
                 <input type="text" placeholder="🔍 ፈልግ (ስም፣ ስልክ፣ አድራሻ)" oninput="filterStatList(this.value)" style="width:100%; margin-bottom:10px;" />
                 <div id="statDetailList" style="max-height:60vh; overflow-y:auto;">${rows.length ? rows.join('') : '<p class="text-muted text-center">ምንም የለም</p>'}</div>`;
             openModal(title, body);
