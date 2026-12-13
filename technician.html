@@ -10448,6 +10448,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     window._techOffReq = dd.offRequest || null;
                     try { techRenderOffRequestBanner(); } catch (e) {}
                     // ✅ አድሚን ካጸደቀ ገጹ ወዲያው «ዛሬ አልወጣሁም» ይሆናል
+                    if (dd.status === 'off-duty') { try { techFreeLockClear(); } catch (e) {} }   // 🔓 የድሮ «ነጻ ልኳል» ምልክት
                     if (dd.status === 'off-duty' && currentStatus !== 'off-duty') {
                         currentStatus = 'off-duty';
                         try { techApplyStatusUI('off-duty'); } catch (e) {}
@@ -10655,6 +10656,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                             try { document.querySelector('[data-tab="report"]').click(); } catch (e) {}
                             return;
                         }
+                        // 🔓 ቀድሞ «ነጻ» የተላከው ምልክት የሚያግደው አሁን ሁኔታው በእርግጥ «ነጻ» ከሆነ ብቻ ነው — «ዛሬ አልወጣሁም» (ከመስመር ውጭ) ላይ ከሆነ የድሮ ምልክት ነው፣ ይነሳል
+                        if (currentStatus !== 'free') { try { techFreeLockClear(); } catch (e) {} }
                         if (techFreeLockGet()) {
                             techFreeBlocked('✅ «ነጻ ነኝ» ብለው ቀድሞ ልከዋል። ድጋሜ መላክ የሚችሉት ስራ ከጨረሱ በኋላ ነው', 'info');
                             return;
