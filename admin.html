@@ -3894,32 +3894,13 @@ function techOvnCount(t) {
             off:  { dot: '⚪', color: '#64748B', text: 'ዛሬ አልወጣም' }
         };
 // 👯 ተመሳሳይ ስልክ + ተመሳሳይ እቃ ያላቸው ሌሎች ክፍት ስራዎች (ድርብ ሊሆኑ የሚችሉ)
-// ⚡ አንድ ጊዜ ብቻ የተሰራ ኢንዴክስ (ስልክ|እቃ → ክፍት ስራዎች) — ከዚህ በፊት ለእያንዳንዱ ካርድ ሁሉንም ትዕዛዞች ደግሞ ደጋግሞ ይቃኝ ነበር (333 ካርድ × ሺዎች ትዕዛዝ) → ካርዶች ሲከፈቱ ይዘገዩ ነበር
-let _heDupIdx = null, _heDupIdxRef = null, _heDupIdxLen = -1, _heDupIdxT = 0;
-function heDupIndex() {
-    const a = (typeof allOrders !== 'undefined' && allOrders) ? allOrders : [];
-    const now = Date.now();
-    if (_heDupIdx && _heDupIdxRef === a && _heDupIdxLen === a.length && now - _heDupIdxT < 4000) return _heDupIdx;
-    const l9 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
-    const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
-    const m = new Map();
-    for (let i = 0; i < a.length; i++) {
-        const x = a[i];
-        if (!x || x.workTag || !OPEN.includes(x.status)) continue;
-        const ph = l9(x.phone); if (!ph) continue;
-        const k = ph + '|' + String(x.appliance || '').toLowerCase().trim();
-        const l = m.get(k); if (l) l.push(x); else m.set(k, [x]);
-    }
-    _heDupIdx = m; _heDupIdxRef = a; _heDupIdxLen = a.length; _heDupIdxT = now;
-    return m;
-}
 function heDupOpenOrders(o) {
     try {
         const l9 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
         const ph = l9(o && o.phone); if (!ph) return [];
-        const k = ph + '|' + String(o.appliance || '').toLowerCase().trim();
-        const l = heDupIndex().get(k);
-        return l ? l.filter(x => x.id !== o.id) : [];
+        const ap = String(o.appliance || '').toLowerCase().trim();
+        const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
+        return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
     } catch (e) { return []; }
 }
 // 👯 ትንሽ «ድርብ» ምልክት — ተመሳሳይ ስልክ + እቃ ያለው ሌላ ክፍት ስራ ሲኖር በካርዱ ላይ ይታያል (የተዘጋ ስራ አይመለከትም)
@@ -6110,19 +6091,9 @@ function techUniqueByName(list) {
             return Math.max(0, Math.round((b - a) / 86400000));
         }
         // ✅ ያደሩ ስራዎች ዝርዝር ውስጥ ሆኖ በቀጥታ መመደብ / ለሌላ ቴክኒሻን መመደብ
-        // ⚡ የቴክኒሻን ምርጫ ዝርዝር አንድ ጊዜ ብቻ ይሰላል (ለ3 ሰከንድ ይታወሳል) — ከዚህ በፊት ለእያንዳንዱ ካርድ ለሁሉም ቴክኒሻን ከባድ ስሌት ይደገም ነበር
-        let _admOptCache = null, _admOptT = 0;
         function admAssignOptionsHtml(currentName) {
-            const now = Date.now();
-            if (!_admOptCache || now - _admOptT > 3000) {
-                _admOptCache = fieldTechs().filter(t => t.status !== 'inactive' && t.status !== 'rejected' && t.status !== 'pending').map(t => {
-                    const ws = techWorkState(t);
-                    const free = (t.status === 'free' && ws === 'free' && !techWarning(t));
-                    return { name: t.name, a: `<option value="${escHtml(t.name)}" `, b: `${free ? ' style="background:#BBF7D0;color:#14532D;font-weight:700;"' : ''}>${free ? '🟢✨ ' : ''}${escHtml(t.name)}${ws === 'busy' ? ' 🔴' : ''}</option>` };
-                });
-                _admOptT = now;
-            }
-            return _admOptCache.map(x => x.a + (x.name === currentName ? 'selected' : '') + x.b).join('');
+            return fieldTechs().filter(t => t.status !== 'inactive' && t.status !== 'rejected' && t.status !== 'pending')
+                .map(t => `<option value="${escHtml(t.name)}" ${t.name === currentName ? 'selected' : ''}${(t.status === 'free' && techWorkState(t) === 'free' && !techWarning(t)) ? ' style="background:#BBF7D0;color:#14532D;font-weight:700;"' : ''}>${(t.status === 'free' && techWorkState(t) === 'free' && !techWarning(t)) ? '🟢✨ ' : ''}${escHtml(t.name)}${techWorkState(t) === 'busy' ? ' 🔴' : ''}</option>`).join('');
         }
         async function admAssignFromList(orderId, kind) {
             const sel = pickAssignSelect(orderId);
@@ -6156,62 +6127,6 @@ function techUniqueByName(list) {
             } catch (e) {
                 showToast('❌ ' + (e && e.message ? e.message : 'መሰረዝ አልተቻለም') + ' — (ለ deletedOrders ስብስብ Firestore ሩልስ ያስፈልጋል)', 'error');
             }
-        }
-        // ☑️ ብዙ ስራ መርጦ በአንድ ጊዜ ወደ ሪሳይክል ቢን (ያደሩ / የተመለሱ ካርድ)
-        function admBinSetOn(el, on) {
-            el.dataset.on = on ? '1' : '0';
-            el.setAttribute('aria-checked', on ? 'true' : 'false');
-            el.style.background = on ? '#DC2626' : '#fff';
-            el.textContent = on ? '✓' : '';
-        }
-        function admBinToggle(el) { admBinSetOn(el, el.dataset.on !== '1'); admBinSelUpdate(); }
-        function admBinVisibleChks() {
-            return Array.from(document.querySelectorAll('#statDetailList .stat-row')).filter(r => r.style.display !== 'none').map(r => r.querySelector('.admBinChk')).filter(Boolean);
-        }
-        function admBinChecked() { return admBinVisibleChks().filter(c => c.dataset.on === '1').map(c => c.dataset.id); }
-        function admBinSelUpdate() {
-            const n = admBinChecked().length;
-            const c = document.getElementById('admBinCount'); if (c) c.textContent = n + ' ተመርጧል';
-            const g = document.getElementById('admBinGo'); if (g) g.disabled = !n;
-            const vis = admBinVisibleChks();
-            const a = document.getElementById('admBinAll'); if (a) a.checked = vis.length > 0 && vis.every(x => x.dataset.on === '1');
-        }
-        function admBinSelAll(on) {
-            admBinVisibleChks().forEach(c => admBinSetOn(c, !!on));
-            admBinSelUpdate();
-        }
-        async function admBinSelected(kind) {
-            const ids = admBinChecked();
-            if (!ids.length) { showToast('ምንም አልተመረጠም', 'info'); return; }
-            const asg = ids.map(id => (allOrders || []).find(x => x.id === id)).filter(o => o && o.status === 'Assigned' && o.technician).length;
-            if (!confirm(`🗑️ ${ids.length} ስራ ወደ ሪሳይክል ቢን ይሂዱ?` + (asg ? `\n\n⚠️ ከነዚህ ${asg} ስራ ለቴክኒሻን ተመድቧል — ከቴክኒሻኑ ዝርዝርም ይጠፋል።` : '') + `\n\n(በኋላ ከ ቅንብሮች ▸ ሪሳይክል ቢን መመለስ ይቻላል)`)) return;
-            const go = document.getElementById('admBinGo'); if (go) { go.disabled = true; go.textContent = '⏳ በመሰረዝ ላይ…'; }
-            let ok = 0, gone = 0, fail = 0;
-            try {
-                const actor = heActorName(), now = new Date();
-                const from = kind === 'overdue' ? 'overnight' : 'returned';
-                for (let i = 0; i < ids.length; i += 150) {
-                    const chunk = ids.slice(i, i + 150);
-                    const snaps = await Promise.all(chunk.map(id => db.collection('orders').doc(id).get().catch(() => null)));
-                    const b = db.batch(); let n = 0;
-                    snaps.forEach((sn, k) => {
-                        if (!sn) { fail++; return; }
-                        if (!sn.exists) { gone++; return; }
-                        const d = sn.data();
-                        b.set(db.collection('deletedOrders').doc(chunk[k]), Object.assign({}, d, {
-                            binDeletedAt: now, binDeletedBy: actor, binDeletedFrom: from,
-                            history: (Array.isArray(d.history) ? d.history : []).concat([{ t: Date.now(), by: actor, text: '🗑️ ወደ ሪሳይክል ቢን ተሰርዟል (በጋራ)', st: 'bin' }])
-                        }));
-                        b.delete(db.collection('orders').doc(chunk[k])); n++;
-                    });
-                    if (n) { await b.commit(); ok += n; }
-                }
-                try { await db.collection('activity').add({ user: actor, action: 'bin_order', details: `${ok} ትዕዛዝ በጋራ ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደሩ' : 'የተመለሱ'})`, timestamp: new Date() }); } catch (e) {}
-                showToast(`🗑️ ${ok} ስራ ወደ ሪሳይክል ቢን ተሰርዟል` + (gone ? ` • ${gone} ቀድሞ ተሰርዞ ነበር` : '') + (fail ? ` • ${fail} አልተሳካም` : ''), fail ? 'warning' : 'success');
-            } catch (e) {
-                showToast('❌ ' + (e && e.message ? e.message : 'መሰረዝ አልተቻለም') + (ok ? ` (${ok} ተሰርዟል)` : ''), 'error');
-            }
-            setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 600);
         }
         let admBinItems = [];
         const admBinFrom = (d) => d.binDeletedFrom === 'overnight' ? '⏰ ያደረ' : (d.binDeletedFrom === 'duplicate' ? '🛡️ ድርብ ምዝገባ' : '↩️ የተመለሰ');
@@ -6306,10 +6221,8 @@ function techUniqueByName(list) {
             const done = o.status === 'Completed';
             const border = opts.overdue ? '#DC2626' : (done ? '#16A34A' : '#F59E0B');
             const q = [o.fullName, phone, o.address, o.appliance, o.technician].join(' ').toLowerCase();
-            const _sel = (opts.assignable === 'overdue' || opts.assignable === 'returned');   // ☑️ ለጋራ ወደ ሪሳይክል ቢን መምረጫ
-            return `<div class="stat-row" data-q="${escHtml(q)}" style="position:relative; border:1px solid var(--border); border-right:4px solid ${border}; border-radius:10px; padding:10px; margin-bottom:8px; background:#fff;">
-                ${_sel ? `<span class="admBinChk" role="checkbox" aria-checked="false" data-on="0" data-id="${o.id}" onclick="admBinToggle(this)" title="ምረጥ" style="position:absolute; top:8px; right:10px; width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:2px solid #DC2626; background:#fff; color:#fff; font:700 15px/20px system-ui,sans-serif; text-align:center; cursor:pointer; user-select:none; -webkit-user-select:none;"></span>` : ''}
-                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;${_sel ? ' padding-right:32px;' : ''}">
+            return `<div class="stat-row" data-q="${escHtml(q)}" style="border:1px solid var(--border); border-right:4px solid ${border}; border-radius:10px; padding:10px; margin-bottom:8px; background:#fff;">
+                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
                     <strong>👤 ${escHtml(o.fullName || '—')}</strong>
                     <span>${orderCompletionBadge(o)} <span class="status-badge ${getStatusClass(o.status)}">${escHtml(ADM_STATUS_AM[o.status] || o.status || 'Pending')}</span></span>
                 </div>
@@ -6338,7 +6251,6 @@ function techUniqueByName(list) {
         function filterStatList(v) {
             const q = String(v || '').toLowerCase().trim();
             document.querySelectorAll('#statDetailList .stat-row').forEach(el => { el.style.display = !q || el.dataset.q.includes(q) ? '' : 'none'; });
-            try { admBinSelUpdate(); } catch (e) {}
         }
         function txDetailRowHTML(t) {
             const d = t.date ? new Date(t.date) : (t.createdAt?.toDate?.() || null);
@@ -6425,12 +6337,7 @@ function techUniqueByName(list) {
                 summary = `${list.length} ቴክኒሻን • 🔴 በስራ ላይ ${busy} • 🟢 ነጻ ${list.filter(t => techWorkState(t) === 'free').length}`;
                 rows = list.map(techDetailRowHTML);
             } else { return; }
-            const _bulk = (kind === 'overdue' || kind === 'returned') && rows.length ? `<div id="admBinBar" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; padding:8px 10px; border:1px dashed #DC2626; border-radius:10px; background:#FEF2F2;">
-                    <label style="display:flex; gap:6px; align-items:center; font-size:.85rem; font-weight:700; cursor:pointer;"><input type="checkbox" id="admBinAll" onchange="admBinSelAll(this.checked)" style="width:18px; height:18px; accent-color:#DC2626;"> ሁሉንም ምረጥ (የሚታዩትን)</label>
-                    <span id="admBinCount" style="font-size:.8rem; color:#7F1D1D;">0 ተመርጧል</span>
-                    <button id="admBinGo" class="btn btn-xs btn-danger" disabled onclick="admBinSelected('${kind}')" style="margin-inline-start:auto;"><i class="fas fa-trash"></i> የተመረጡትን ወደ ሪሳይክል ቢን</button>
-                </div>` : '';
-            const body = _bulk + `<div class="text-muted" style="font-size:0.82rem; margin-bottom:8px;">${summary}</div>
+            const body = `<div class="text-muted" style="font-size:0.82rem; margin-bottom:8px;">${summary}</div>
                 <input type="text" placeholder="🔍 ፈልግ (ስም፣ ስልክ፣ አድራሻ)" oninput="filterStatList(this.value)" style="width:100%; margin-bottom:10px;" />
                 <div id="statDetailList" style="max-height:60vh; overflow-y:auto;">${rows.length ? rows.join('') : '<p class="text-muted text-center">ምንም የለም</p>'}</div>`;
             openModal(title, body);
