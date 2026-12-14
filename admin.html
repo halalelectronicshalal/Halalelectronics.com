@@ -3866,8 +3866,10 @@ function techOvnCount(t) {
         // 🔄 ራንክ እንዳዲስ ማስጀመሪያ (ቅንብሮች ውስጥ) - ከዚህ ጊዜ በፊት የገቡ ሪፖርቶች ለራንክ አይቆጠሩም (ሪፖርቶቹ አይጠፉም)
         let techRankResetAt = null;
         function techRankMap() {
-            const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - TECH_RANK_DAYS);
-            const ck = cutoff.getFullYear() + '-' + String(cutoff.getMonth() + 1).padStart(2, '0') + '-' + String(cutoff.getDate()).padStart(2, '0');
+            // 📆 ደረጃ በየወሩ እንዳዲስ ይጀምራል፦ ከኢትዮጵያ ወር 1ኛ ቀን (የስራ ቀን ድንበር 2:30 ጠዋት) እስከ ዛሬ ይሰላል። (ከ Sheet «ዕለታዊ ሪፖርት» ደረጃ ጋር ተመሳሳይ ነው)
+            const _e = gregorianToEthiopian(bizNow());
+            const _ms = ethiopianToGregorian(_e.year, _e.month, 1);   // UTC ቀን
+            const ck = _ms.getUTCFullYear() + '-' + String(_ms.getUTCMonth() + 1).padStart(2, '0') + '-' + String(_ms.getUTCDate()).padStart(2, '0');
             const acc = new Map();
             (allDailyReports || []).forEach(r => {
                 if (!r.dateKey || r.dateKey < ck) return;
@@ -5076,7 +5078,8 @@ function techUniqueByName(list) {
                     return `<h4 style="margin:18px 0 6px;">⚪ «ዛሬ አልወጣሁም» ን መፍታት</h4>
                     <div style="padding:10px;border:1px solid var(--border);border-radius:10px;font-size:.86rem;line-height:1.7;">
                         ምክንያት፦ <b>${escHtml(t.offDutyReason || '—')}</b>${when ? ' <span class="text-muted">(' + escHtml(when) + ')</span>' : ''}<br>
-                        ${blockers.length ? `<span style="color:#B91C1C;">🔒 ነፃ ማድረግ አይቻልም — ${blockers.join(' · ')}። መጀመሪያ እነዚህን ያጽዱ (ከላይ/ከታች ያሉት መሳሪያዎች)።</span>`
+                        ${blockers.length
+                        ? `<span style="color:#B45309;font-size:.84rem;">ℹ️ ${blockers.join(' · ')} አለው — «ዛሬ አልወጣሁም» ይነሳና ሁኔታው <b>«በስራ ላይ»</b> ይሆናል (ስራውን/ሪፖርቱን ሲጨርስ ነፃ ይሆናል)።</span><br><button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsClearOff()">✅ «ዛሬ አልወጣሁም» አንሳ → በስራ ላይ</button>`
                         : `${offMiss ? `<span style="color:#B45309;font-size:.82rem;">📅 ሪፖርት ያላደረገባቸው ${offMiss} ቀን (በ«አልወጣሁም» ላይ ስለነበር) ነፃ ሲደረግ በራሱ ይቅር ይባላሉ።</span><br>` : ''}<button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsClearOff()">🟢 ነፃ አድርግ${offMiss ? ' (ያልተላኩ ቀናት ይቅር ተብለው)' : ' — ሃሳቡን ቀይሯል'}</button><br><span class="text-muted" style="font-size:.76rem;">ምንም ክፍት ስራ ወይም ያልተላከ ሪፖርት የለበትም።</span>`}
                     </div>`;
                 })() : ''}
@@ -5197,29 +5200,35 @@ function techUniqueByName(list) {
             return ok > 0;
         }
 
-        // ⚪ «ዛሬ አልወጣሁም» ን ማንሳት — ክፍት ስራ/ያልተላከ ሪፖርት ከሌለ ብቻ
+        // ⚪ «ዛሬ አልወጣሁም» ን ማንሳት — ሁልጊዜ ይነሳል፦ ክፍት ስራ ወይም ያልተላከ (ያደረ) ሪፖርት ካለው → «በስራ ላይ» (working)፤ ከሌለው → «ነፃ» (free)
         async function opsClearOff() {
             if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
             const t = opsTech(); if (!t) return;
             let md = [], oj = [];
             try { md = missingReportDays(t); oj = techUnreportedOvernightJobs(t); } catch (e) {}
-            if (opsJobsOf(t).length || oj.length) { showToast('🔒 ክፍት ስራ ወይም ያደረ ያልተላከ ስራ አለ — መጀመሪያ ያጽዱ', 'error'); return; }
-            if (!confirm('🟢 «' + t.name + '» «ዛሬ አልወጣሁም» ተነስቶ «ነፃ» ይሆናል።' + (md.length ? '\n\n📅 ሪፖርት ያላደረገባቸው ' + md.length + ' ቀን (በ«አልወጣሁም» ጊዜ) እስከ ትላንት ድረስ ይቅር ይባላሉ — ሪፖርት አይፈጠርም፣ ሂሳብም አይነካም።' : '') + '\n\nይቀጥሉ?')) return;
-            const waiveKey = md.length ? getBizDateKey(new Date(Date.now() - 86400000)) : '';
+            const busy = (opsJobsOf(t).length > 0) || oj.length > 0;
+            const newStatus = busy ? 'working' : 'free';
+            const msg = busy
+                ? '✅ «' + t.name + '» «ዛሬ አልወጣሁም» ተነስቶ «በስራ ላይ» ይሆናል (ክፍት ስራ ወይም ያልተላከ ሪፖርት አለው)።\n\nይቀጥሉ?'
+                : '🟢 «' + t.name + '» «ዛሬ አልወጣሁም» ተነስቶ «ነፃ» ይሆናል።' + (md.length ? '\n\n📅 ሪፖርት ያላደረገባቸው ' + md.length + ' ቀን (በ«አልወጣሁም» ጊዜ) እስከ ትላንት ድረስ ይቅር ይባላሉ — ሪፖርት አይፈጠርም፣ ሂሳብም አይነካም።' : '') + '\n\nይቀጥሉ?';
+            if (!confirm(msg)) return;
+            // ይቅርታ (waive) የሚሰጠው ነፃ ሲሆን ብቻ — በስራ ላይ ከሆነ ሪፖርቶቹ መላክ አለባቸው
+            const waiveKey = (!busy && md.length) ? getBizDateKey(new Date(Date.now() - 86400000)) : '';
             let ok = 0;
             for (const id of opsIdsByName(t.name)) {
                 const rec = (allTechnicians || []).find(x => x.id === id) || {};
                 if (rec.status !== 'off-duty') continue;
                 try {
-                    const upd = { status: 'free', offDutyReason: '', offDutyDate: '', offDutyClearedBy: heActorName(), offDutyClearedAt: new Date() };
+                    const upd = { status: newStatus, offDutyReason: '', offDutyDate: '', offDutyClearedBy: heActorName(), offDutyClearedAt: new Date() };
                     if (waiveKey) { upd.reportWaiveUntil = waiveKey; upd.reportWaivedAt = new Date(); upd.reportWaivedBy = heActorName(); }
                     await db.collection('staff').doc(id).update(upd); ok++;
                 } catch (e) { console.warn('clear off failed', id, e); }
             }
             if (ok) {
-                await opsLog('admin_clear_offduty', '🟢 «ዛሬ አልወጣሁም» ተነስቷል (ነፃ ሆኗል): ' + t.name);
-                await opsPush(opsIdsByName(t.name).slice(0, 1), '🟢 ነፃ ሆነዋል', 'አድሚን «ዛሬ አልወጣሁም» ን አንስቷል — አሁን ነፃ ነዎት።');
-                showToast('✅ ነፃ ሆኗል', 'success');
+                await opsLog('admin_clear_offduty', (busy ? '✅ «ዛሬ አልወጣሁም» ተነስቷል (በስራ ላይ ሆኗል): ' : '🟢 «ዛሬ አልወጣሁም» ተነስቷል (ነፃ ሆኗል): ') + t.name);
+                await opsPush(opsIdsByName(t.name).slice(0, 1), busy ? '✅ «ዛሬ አልወጣሁም» ተነስቷል' : '🟢 ነፃ ሆነዋል',
+                    busy ? 'አድሚን «ዛሬ አልወጣሁም» ን አንስቷል — ክፍት ስራ/ያልተላከ ሪፖርት ስላለዎት ሁኔታዎ «በስራ ላይ» ነው። ሲጨርሱ «ነጻ ነኝ» ይበሉ።' : 'አድሚን «ዛሬ አልወጣሁም» ን አንስቷል — አሁን ነፃ ነዎት።');
+                showToast(busy ? '✅ ተነስቷል — «በስራ ላይ» ሆኗል' : '✅ ነፃ ሆኗል', 'success');
             } else showToast('❌ አልተሳካም', 'error');
             opsRender();
         }
