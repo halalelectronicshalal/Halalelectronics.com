@@ -35,11 +35,30 @@
     <script src="ethiopia-map.js"></script>
     
     <!-- Firebase SDKs -->
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js">
+    <script>
+/* 🛟 Firestore ውስጣዊ ስህተት (INTERNAL ASSERTION FAILED / Unexpected state) ሲከሰት የዳታ ግንኙነቱ ይሞታል — ገጹ ራሱ እንደገና ይጫናል (በ2 ደቂቃ አንዴ ብቻ፣ ማለቂያ የሌለው ዑደት እንዳይሆን) */
+(function () {
+    function rec(m) {
+        try {
+            if (!/INTERNAL ASSERTION FAILED|Unexpected state/i.test(String(m || ''))) return;
+            var k = 'he_assert_reload', last = +sessionStorage.getItem(k) || 0;
+            if (Date.now() - last < 120000) return;
+            sessionStorage.setItem(k, String(Date.now()));
+            console.warn('Firestore assertion — reloading page');
+            setTimeout(function () { location.reload(); }, 1500);
+        } catch (e) {}
+    }
+    window.addEventListener('error', function (e) { rec((e && e.message) || (e && e.error && e.error.message)); });
+    window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; rec(r && (r.message || r)); });
+    var ce = console.error;
+    console.error = function () { try { rec(Array.prototype.slice.call(arguments).join(' ')); } catch (e) {} return ce.apply(console, arguments); };
+})();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js">
     </script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js">
     </script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js">
     </script>
 <script>
 /* 📅 ቀን በኢትዮጵያ ካላንደር ብቻ — «YYYY-MM-DD» ቁልፍን ወደ ኢትዮጵያ ቀን ይቀይራል (ማሳያ ላይ ብቻ፤ የተቀመጠው ዳታ አይነካም) */
@@ -138,9 +157,9 @@ window.heEthDay = function (k) {
     };
 })();
 </script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js">
     </script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js">
     </script>
 
     <style>
