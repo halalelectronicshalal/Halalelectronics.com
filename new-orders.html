@@ -25,9 +25,28 @@
 @media (max-width:640px){.search-row{grid-template-columns:1fr}.order-actions{width:100%}.order-actions select{max-width:100%;width:100%;flex:1 1 100%}}
 html,body{overflow-x:hidden;max-width:100%}.he-wrap,.card,.modal{min-width:0;max-width:100%}.modal-overlay{overflow-x:hidden}
 </style>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script>
+/* 🛟 Firestore ውስጣዊ ስህተት (INTERNAL ASSERTION FAILED / Unexpected state) ሲከሰት የዳታ ግንኙነቱ ይሞታል — ገጹ ራሱ እንደገና ይጫናል (በ2 ደቂቃ አንዴ ብቻ፣ ማለቂያ የሌለው ዑደት እንዳይሆን) */
+(function () {
+    function rec(m) {
+        try {
+            if (!/INTERNAL ASSERTION FAILED|Unexpected state/i.test(String(m || ''))) return;
+            var k = 'he_assert_reload', last = +sessionStorage.getItem(k) || 0;
+            if (Date.now() - last < 120000) return;
+            sessionStorage.setItem(k, String(Date.now()));
+            console.warn('Firestore assertion — reloading page');
+            setTimeout(function () { location.reload(); }, 1500);
+        } catch (e) {}
+    }
+    window.addEventListener('error', function (e) { rec((e && e.message) || (e && e.error && e.error.message)); });
+    window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; rec(r && (r.message || r)); });
+    var ce = console.error;
+    console.error = function () { try { rec(Array.prototype.slice.call(arguments).join(' ')); } catch (e) {} return ce.apply(console, arguments); };
+})();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 /* 📅 ቀን በኢትዮጵያ ካላንደር ብቻ — «YYYY-MM-DD» ቁልፍን ወደ ኢትዮጵያ ቀን ይቀይራል (ማሳያ ላይ ብቻ፤ የተቀመጠው ዳታ አይነካም) */
 window.heEthDay = function (k) {
@@ -422,6 +441,16 @@ function heDupOpenOrders(o) {
         const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
         return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
     } catch (e) { return []; }
+}
+// 👯 ትንሽ «ድርብ» ምልክት — ተመሳሳይ ስልክ + እቃ ያለው ሌላ ክፍት ስራ ሲኖር በካርዱ ላይ ይታያል (የተዘጋ ስራ አይመለከትም)
+function heDupBadge(o) {
+    try {
+        if (!o || !['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'].includes(o.status || 'Pending')) return '';
+        const d = heDupOpenOrders(o);
+        if (!d.length) return '';
+        const ids = d.map(x => '#' + String(x.id).slice(0, 6)).join('، ');
+        return '<span title="ተመሳሳይ ስልክ + እቃ ያላቸው ሌሎች ክፍት ስራዎች: ' + ids + '" style="display:inline-block; margin:2px 4px 0 0; padding:1px 7px; border-radius:10px; background:#FEE2E2; color:#B91C1C; font-size:0.7rem; font-weight:800; border:1px solid #FCA5A5;">👯 ድርብ ×' + (d.length + 1) + '</span>';
+    } catch (e) { return ''; }
 }
 function heDupAssignConfirm(o) {
     const d = heDupOpenOrders(o);
@@ -1146,6 +1175,7 @@ function orderRowHtml(order, techOptions, binKind) {
                     &nbsp; <i class="fas fa-map-marker-alt"></i> ${escHtml(order.address || '—')}</div>
                 <div style="margin-top:3px;"><span class="tag">${srcLabel(order)}</span>
                     ${apptTagHtml(order)}
+                    ${heDupBadge(order)}
                     ${order.suggestedWorkerName ? `<span class="tag" style="color:#B45309;">⭐ ${escHtml(order.suggestedWorkerName)}</span>` : ''}</div>
                 ${orderIsOvernight(order) ? `<div style="margin-top:3px; font-size:0.78rem;"><strong style="color:#DC2626;">⏰ ${overnightDays(order)} ቀን አድሯል</strong>${order.status === 'Assigned' && order.technician ? ` &nbsp; 👨‍🔧 አሁን ለ <b>${escHtml(order.technician)}</b> ተመድቧል` : ' &nbsp; (ገና ያልተመደበ)'}</div>` : ''}
                 ${order.returnReason ? `<div style="margin-top:4px; padding:4px 8px; border-radius:6px; background:#FEF3C7; color:#92400E; font-size:0.78rem;">↩️ <strong>ተመለሰ${order.returnedFrom ? ' ከ ' + escHtml(order.returnedFrom) : ''}</strong> — ምክንያት: ${escHtml(order.returnReason)}</div>` : ''}
