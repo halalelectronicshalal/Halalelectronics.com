@@ -5284,8 +5284,31 @@ function techUniqueByName(list) {
             try { opsRenderBulk(); } catch (e) {}
         }
 
+        // 🚨 Firestore ዳታ መቀበል ሲያቆም (ኮታ ማለቅ፣ ፈቃድ፣ ኔትወርክ) ከላይ ቀይ ማስጠንቀቂያ ያሳያል — ከዚህ በፊት በዝምታ ዳታው ይቆም ነበር (ካርዶች 0 ያሳዩ ወይም ይዘገዩ ነበር)
+        const _admSnapErrs = {};
+        function admSnapErr(name) {
+            return function (e) {
+                try {
+                    const code = (e && e.code) ? String(e.code) : 'error';
+                    console.error('Firestore listener failed:', name, e);
+                    _admSnapErrs[name] = code;
+                    let bar = document.getElementById('admSnapErrBar');
+                    if (!bar) {
+                        bar = document.createElement('div'); bar.id = 'admSnapErrBar';
+                        bar.setAttribute('style', 'position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#B91C1C;color:#fff;padding:8px 12px;font:600 13px/1.4 system-ui,sans-serif;text-align:center;');
+                        document.body.appendChild(bar);
+                    }
+                    const quota = Object.values(_admSnapErrs).some(c => /resource-exhausted/.test(c));
+                    bar.innerHTML = '⚠️ ከ Firestore አዲስ ዳታ መቀበል አልተቻለም — ' + Object.keys(_admSnapErrs).map(k => escHtml(k) + ' (' + escHtml(_admSnapErrs[k]) + ')').join('፣ ')
+                        + (quota ? '<br>የዕለቱ ነጻ ኮታ አልቋል ወይም ክፍያ ተገድቧል — Firebase Console ▸ Usage እና Billing ይመልከቱ' : '<br>ኔትወርክ/ፈቃድ ሊሆን ይችላል — ገጹን ያድሱ')
+                        + ' <button onclick="location.reload()" style="margin-inline-start:8px;background:#fff;color:#B91C1C;border:0;border-radius:6px;padding:2px 10px;font-weight:700;">🔄</button>';
+                } catch (_) {}
+            };
+        }
+        function admSnapOk(name) { try { if (_admSnapErrs[name]) { delete _admSnapErrs[name]; if (!Object.keys(_admSnapErrs).length) { const b = document.getElementById('admSnapErrBar'); if (b) b.remove(); } } } catch (_) {} }
         function loadOrders() {
             db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
+                admSnapOk('ትዕዛዞች');
                 allOrders = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
@@ -5322,7 +5345,7 @@ function techUniqueByName(list) {
                 updateChart();
                 generateReport('daily');
                 tryOpenPendingAssignOrder(); // ✅ NEW: ከቴሌግራም "መድብ" ቁልፍ ከመጣ ትዕዛዙን በራስ-ሰር ክፈት
-            });
+            }, admSnapErr('ትዕዛዞች'));
         }
 
         // ============================================================
@@ -5330,6 +5353,7 @@ function techUniqueByName(list) {
         // ============================================================
         function loadTechnicians() {
             db.collection('staff').onSnapshot((snapshot) => {
+                admSnapOk('ሰራተኞች');
                 allStaff = [];
                 allTechnicians = [];
                 allSectorStaff = [];
@@ -5357,7 +5381,7 @@ function techUniqueByName(list) {
                 // ሲዘምን/ሲጫን እዚህም ጋር እንደገና እናድሰዋለን።
                 if (typeof renderOrders === 'function' && document.getElementById('ordersBody')) renderOrders();
                 updateStats();
-            });
+            }, admSnapErr('ሰራተኞች'));
         }
 
         // ============================================================
@@ -5851,6 +5875,7 @@ function techUniqueByName(list) {
             listenRankReset();
             listenCustomerSms();
             db.collection('dailyReports').onSnapshot((snapshot) => {
+                admSnapOk('ሪፖርቶች');
                 allDailyReports = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
@@ -5869,7 +5894,7 @@ function techUniqueByName(list) {
                     const ae = document.activeElement;
                     if (isFinanceUnlocked && !(ae && ae.closest && ae.closest('#techIncomeSummaryBody'))) showTechIncomeSummary();
                 } catch (e) { console.warn('techIncomeSummary refresh failed', e); }
-            });
+            }, admSnapErr('ሪፖርቶች'));
         }
 
         // ✅ NEW: ከ/ወደ ቴክኒሻን የተላኩ ሁሉንም መልዕክቶች መጫን (ምንም where clause ስለሌለው
@@ -5985,6 +6010,7 @@ function techUniqueByName(list) {
 
         function loadTransactions() {
             db.collection('transactions').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
+                admSnapOk('ግብይቶች');
                 allTransactions = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
@@ -5996,7 +6022,7 @@ function techUniqueByName(list) {
                 renderTransactions();
                 updateStats();
                 try { updateShopCards(); } catch (e) { console.warn('shop cards failed', e); }
-            });
+            }, admSnapErr('ግብይቶች'));
         }
 
         // ============================================================
