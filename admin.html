@@ -3894,13 +3894,32 @@ function techOvnCount(t) {
             off:  { dot: '⚪', color: '#64748B', text: 'ዛሬ አልወጣም' }
         };
 // 👯 ተመሳሳይ ስልክ + ተመሳሳይ እቃ ያላቸው ሌሎች ክፍት ስራዎች (ድርብ ሊሆኑ የሚችሉ)
+// ⚡ አንድ ጊዜ ብቻ የተሰራ ኢንዴክስ (ስልክ|እቃ → ክፍት ስራዎች) — ከዚህ በፊት ለእያንዳንዱ ካርድ ሁሉንም ትዕዛዞች ደግሞ ደጋግሞ ይቃኝ ነበር (333 ካርድ × ሺዎች ትዕዛዝ) → ካርዶች ሲከፈቱ ይዘገዩ ነበር
+let _heDupIdx = null, _heDupIdxRef = null, _heDupIdxLen = -1, _heDupIdxT = 0;
+function heDupIndex() {
+    const a = (typeof allOrders !== 'undefined' && allOrders) ? allOrders : [];
+    const now = Date.now();
+    if (_heDupIdx && _heDupIdxRef === a && _heDupIdxLen === a.length && now - _heDupIdxT < 4000) return _heDupIdx;
+    const l9 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
+    const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
+    const m = new Map();
+    for (let i = 0; i < a.length; i++) {
+        const x = a[i];
+        if (!x || x.workTag || !OPEN.includes(x.status)) continue;
+        const ph = l9(x.phone); if (!ph) continue;
+        const k = ph + '|' + String(x.appliance || '').toLowerCase().trim();
+        const l = m.get(k); if (l) l.push(x); else m.set(k, [x]);
+    }
+    _heDupIdx = m; _heDupIdxRef = a; _heDupIdxLen = a.length; _heDupIdxT = now;
+    return m;
+}
 function heDupOpenOrders(o) {
     try {
         const l9 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
         const ph = l9(o && o.phone); if (!ph) return [];
-        const ap = String(o.appliance || '').toLowerCase().trim();
-        const OPEN = ['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
-        return (allOrders || []).filter(x => x && x.id !== o.id && !x.workTag && l9(x.phone) === ph && String(x.appliance || '').toLowerCase().trim() === ap && OPEN.includes(x.status));
+        const k = ph + '|' + String(o.appliance || '').toLowerCase().trim();
+        const l = heDupIndex().get(k);
+        return l ? l.filter(x => x.id !== o.id) : [];
     } catch (e) { return []; }
 }
 // 👯 ትንሽ «ድርብ» ምልክት — ተመሳሳይ ስልክ + እቃ ያለው ሌላ ክፍት ስራ ሲኖር በካርዱ ላይ ይታያል (የተዘጋ ስራ አይመለከትም)
@@ -6091,9 +6110,19 @@ function techUniqueByName(list) {
             return Math.max(0, Math.round((b - a) / 86400000));
         }
         // ✅ ያደሩ ስራዎች ዝርዝር ውስጥ ሆኖ በቀጥታ መመደብ / ለሌላ ቴክኒሻን መመደብ
+        // ⚡ የቴክኒሻን ምርጫ ዝርዝር አንድ ጊዜ ብቻ ይሰላል (ለ3 ሰከንድ ይታወሳል) — ከዚህ በፊት ለእያንዳንዱ ካርድ ለሁሉም ቴክኒሻን ከባድ ስሌት ይደገም ነበር
+        let _admOptCache = null, _admOptT = 0;
         function admAssignOptionsHtml(currentName) {
-            return fieldTechs().filter(t => t.status !== 'inactive' && t.status !== 'rejected' && t.status !== 'pending')
-                .map(t => `<option value="${escHtml(t.name)}" ${t.name === currentName ? 'selected' : ''}${(t.status === 'free' && techWorkState(t) === 'free' && !techWarning(t)) ? ' style="background:#BBF7D0;color:#14532D;font-weight:700;"' : ''}>${(t.status === 'free' && techWorkState(t) === 'free' && !techWarning(t)) ? '🟢✨ ' : ''}${escHtml(t.name)}${techWorkState(t) === 'busy' ? ' 🔴' : ''}</option>`).join('');
+            const now = Date.now();
+            if (!_admOptCache || now - _admOptT > 3000) {
+                _admOptCache = fieldTechs().filter(t => t.status !== 'inactive' && t.status !== 'rejected' && t.status !== 'pending').map(t => {
+                    const ws = techWorkState(t);
+                    const free = (t.status === 'free' && ws === 'free' && !techWarning(t));
+                    return { name: t.name, a: `<option value="${escHtml(t.name)}" `, b: `${free ? ' style="background:#BBF7D0;color:#14532D;font-weight:700;"' : ''}>${free ? '🟢✨ ' : ''}${escHtml(t.name)}${ws === 'busy' ? ' 🔴' : ''}</option>` };
+                });
+                _admOptT = now;
+            }
+            return _admOptCache.map(x => x.a + (x.name === currentName ? 'selected' : '') + x.b).join('');
         }
         async function admAssignFromList(orderId, kind) {
             const sel = pickAssignSelect(orderId);
