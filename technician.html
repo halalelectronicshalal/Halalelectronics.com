@@ -10690,9 +10690,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     // 📍 ግዴታ፦ "ነጻ" ለማለት ቦታ (Location) መላክ አለበት። ቦታ ካልተገኘ ሁኔታው አይቀየርም።
                     if (status === 'free') {
                         if (freeLocationBusy) return; // ድርብ ንክኪ መከላከያ
+                        freeLocationBusy = true;       // 🔒 አድራሻ መጠየቂያው ሲከፈት ጀምሮ — ሁለተኛ ንክኪ ሌላ ሂደት እንዳይጀምር
                         freeAddr = await techAskFreeAddress();
-                        if (freeAddr === null) return; // ተው — ሁኔታ አይቀየርም
-                        freeLocationBusy = true;
+                        if (freeAddr === null) { freeLocationBusy = false; return; } // ተው — ሁኔታ አይቀየርም
                         const allBtns = document.querySelectorAll('.status-btn');
                         allBtns.forEach(b => b.disabled = true);
                         showToast('📍 ቦታዎ በመፈለግ ላይ... (ፍቃድ ከተጠየቀ «Allow» ይጫኑ)', 'info');
@@ -10751,6 +10751,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         techFreeLockSet();
                         autoSendLocationOnFree(freePosition, freeAddr);
                     }
+                    freeLocationBusy = false;
 
                     // ✅ NEW: Online/On Duty toggle - status "off-duty" ካልሆነ live tracking ይጀምር፣ ከሆነ ይቆም
                     toggleLiveTracking(status !== 'off-duty');
@@ -10927,6 +10928,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         }
 
         async function autoSendLocationOnFree(readyPosition, addrText) {
+            // 🔒 ድርብ ቴሌግራም መከላከያ፦ በ2 ደቂቃ ውስጥ ሁለተኛ «ነፃ ሆኗል - ቦታ ተላከ» አይላክም
+            if (Date.now() - lastFreeLocationSentAt < 120000) { console.warn('free location message suppressed (duplicate)'); return; }
+            lastFreeLocationSentAt = Date.now();
             addrText = String(addrText || '').trim();
             const addrTg = addrText ? (typeof tgEsc === 'function' ? tgEsc(addrText) : addrText) : '';
             const statusEl = document.getElementById('locationStatus');
