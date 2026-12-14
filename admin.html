@@ -6158,19 +6158,26 @@ function techUniqueByName(list) {
             }
         }
         // ☑️ ብዙ ስራ መርጦ በአንድ ጊዜ ወደ ሪሳይክል ቢን (ያደሩ / የተመለሱ ካርድ)
-        function admBinChecked() {
-            return Array.from(document.querySelectorAll('#statDetailList .stat-row')).filter(r => r.style.display !== 'none')
-                .map(r => r.querySelector('.admBinChk')).filter(c => c && c.checked).map(c => c.dataset.id);
+        function admBinSetOn(el, on) {
+            el.dataset.on = on ? '1' : '0';
+            el.setAttribute('aria-checked', on ? 'true' : 'false');
+            el.style.background = on ? '#DC2626' : '#fff';
+            el.textContent = on ? '✓' : '';
         }
+        function admBinToggle(el) { admBinSetOn(el, el.dataset.on !== '1'); admBinSelUpdate(); }
+        function admBinVisibleChks() {
+            return Array.from(document.querySelectorAll('#statDetailList .stat-row')).filter(r => r.style.display !== 'none').map(r => r.querySelector('.admBinChk')).filter(Boolean);
+        }
+        function admBinChecked() { return admBinVisibleChks().filter(c => c.dataset.on === '1').map(c => c.dataset.id); }
         function admBinSelUpdate() {
             const n = admBinChecked().length;
             const c = document.getElementById('admBinCount'); if (c) c.textContent = n + ' ተመርጧል';
             const g = document.getElementById('admBinGo'); if (g) g.disabled = !n;
-            const vis = Array.from(document.querySelectorAll('#statDetailList .stat-row')).filter(r => r.style.display !== 'none').map(r => r.querySelector('.admBinChk')).filter(Boolean);
-            const a = document.getElementById('admBinAll'); if (a) a.checked = vis.length > 0 && vis.every(x => x.checked);
+            const vis = admBinVisibleChks();
+            const a = document.getElementById('admBinAll'); if (a) a.checked = vis.length > 0 && vis.every(x => x.dataset.on === '1');
         }
         function admBinSelAll(on) {
-            document.querySelectorAll('#statDetailList .stat-row').forEach(r => { if (r.style.display === 'none') return; const c = r.querySelector('.admBinChk'); if (c) c.checked = !!on; });
+            admBinVisibleChks().forEach(c => admBinSetOn(c, !!on));
             admBinSelUpdate();
         }
         async function admBinSelected(kind) {
@@ -6206,14 +6213,6 @@ function techUniqueByName(list) {
             }
             setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 600);
         }
-        (function () {
-            if (document.getElementById('admBinChkCss')) return;
-            const st = document.createElement('style'); st.id = 'admBinChkCss';
-            st.textContent = '.admBinChk{-webkit-appearance:none;appearance:none;border:2px solid #DC2626;border-radius:50%;background:#fff;position:absolute;display:inline-block}'
-                + '.admBinChk:not(:checked){background:#fff}'
-                + '.admBinChk:checked{background:#DC2626 !important;box-shadow:inset 0 0 0 4px #fff !important}';
-            document.head.appendChild(st);
-        })();
         let admBinItems = [];
         const admBinFrom = (d) => d.binDeletedFrom === 'overnight' ? '⏰ ያደረ' : (d.binDeletedFrom === 'duplicate' ? '🛡️ ድርብ ምዝገባ' : '↩️ የተመለሰ');
         async function admBinLoad() {
@@ -6309,7 +6308,7 @@ function techUniqueByName(list) {
             const q = [o.fullName, phone, o.address, o.appliance, o.technician].join(' ').toLowerCase();
             const _sel = (opts.assignable === 'overdue' || opts.assignable === 'returned');   // ☑️ ለጋራ ወደ ሪሳይክል ቢን መምረጫ
             return `<div class="stat-row" data-q="${escHtml(q)}" style="position:relative; border:1px solid var(--border); border-right:4px solid ${border}; border-radius:10px; padding:10px; margin-bottom:8px; background:#fff;">
-                ${_sel ? `<input type="checkbox" class="admBinChk" data-id="${o.id}" onchange="admBinSelUpdate()" title="ምረጥ" style="position:absolute; top:8px; right:10px; width:22px; height:22px; margin:0; cursor:pointer; -webkit-appearance:none; appearance:none; border:2px solid #DC2626; border-radius:50%;">` : ''}
+                ${_sel ? `<span class="admBinChk" role="checkbox" aria-checked="false" data-on="0" data-id="${o.id}" onclick="admBinToggle(this)" title="ምረጥ" style="position:absolute; top:8px; right:10px; width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:2px solid #DC2626; background:#fff; color:#fff; font:700 15px/20px system-ui,sans-serif; text-align:center; cursor:pointer; user-select:none; -webkit-user-select:none;"></span>` : ''}
                 <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;${_sel ? ' padding-right:32px;' : ''}">
                     <strong>👤 ${escHtml(o.fullName || '—')}</strong>
                     <span>${orderCompletionBadge(o)} <span class="status-badge ${getStatusClass(o.status)}">${escHtml(ADM_STATUS_AM[o.status] || o.status || 'Pending')}</span></span>
