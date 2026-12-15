@@ -2485,8 +2485,12 @@ document.addEventListener('click', function (e) {
                                 <label>💰 ዋጋ (ከደንበኛው የተቀበሉት) *</label>
                                 <input type="number" id="donePrice" placeholder="ዋጋ ያስገቡ" inputmode="decimal" min="0" />
                             </div>
+                            <div class="sub-row te-purch" id="donePurchBox">
+                                <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ — ለዚህ ስራ እቃ ከገዙ)</span></label>
+                                <div id="donePurchPanel"></div>
+                            </div>
                             <div class="sub-row">
-                                <label>🧾 ወጪ (ለዚህ ስራ የወጣ)</label>
+                                <label>🧾 ሌላ ወጪ (ለዚህ ስራ የወጣ — ከእቃ ግዢ ውጭ)</label>
                                 <input type="number" id="doneExpense" placeholder="0" inputmode="decimal" min="0" />
                             </div>
                             <div class="sub-row">
@@ -2530,8 +2534,12 @@ document.addEventListener('click', function (e) {
                                     <label>💰 ገቢ</label>
                                     <input type="number" id="doneRefIncome" placeholder="0" inputmode="decimal" min="0" />
                                 </div>
+                                <div class="sub-row te-purch" id="doneRefPurchBox">
+                                    <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
+                                    <div id="doneRefPurchPanel"></div>
+                                </div>
                                 <div class="sub-row">
-                                    <label>🧾 ወጪ</label>
+                                    <label>🧾 ሌላ ወጪ (ከእቃ ግዢ ውጭ)</label>
                                     <input type="number" id="doneRefExpense" placeholder="0" inputmode="decimal" min="0" />
                                 </div>
                                 <div class="sub-row">
@@ -2562,8 +2570,12 @@ document.addEventListener('click', function (e) {
                                     <label>💰 ገቢ</label>
                                     <input type="number" id="doneCorIncome" placeholder="0" inputmode="decimal" min="0" />
                                 </div>
+                                <div class="sub-row te-purch" id="doneCorPurchBox">
+                                    <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
+                                    <div id="doneCorPurchPanel"></div>
+                                </div>
                                 <div class="sub-row">
-                                    <label>🧾 ወጪ</label>
+                                    <label>🧾 ሌላ ወጪ (ከእቃ ግዢ ውጭ)</label>
                                     <input type="number" id="doneCorExpense" placeholder="0" inputmode="decimal" min="0" />
                                 </div>
                                 <div class="sub-row">
@@ -11781,6 +11793,162 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         // ============================================================
         // ሀ. ሪፈራል / እርማት (አማራጭ ተጨማሪ ስራ) — በ "አጠናቅ" ሲነካ ወደ ሪፖርት ይገባል
         // ============================================================
+
+        // ============================================================
+        // 🛒 የእቃ ግዢ ሁኔታ — ሀ. ተሰራ (🆕 አዲስ / 🔗 ሪፈራል / 🛠️ እርማት)
+        //   «እቃ ከየት ገዙ?» → 1) 🏪 ከሃላል ሱቅ (በሱቅ የተዘረዘሩ እቃዎች ዝርዝር፤ ሲነካ ዋጋው በራሱ ይገባል — ሊቀየር ይችላል፤ በዝርዝሩ ከሌለ «ሌላ» → ስም + ዋጋ)
+        //                     2) 🛍️ ከሌላ ሱቅ (እቃ + ዋጋ + ለምን ከሌላ ሱቅ እንደገዙ ምክንያት — ግዴታ)
+        //   የእቃ ግዢ ድምር ወደ ወጪ ይጨመራል፤ «ሌላ ወጪ» ማስገቢያው እንዳለ ይቀጥላል።
+        // ============================================================
+        window._purch = { done: [], doneRef: [], doneCor: [] };
+        const _purchUI = { done: { step: '' }, doneRef: { step: '' }, doneCor: { step: '' } };
+        let _halalStock = [], _halalStockAt = 0, _halalStockBusy = null;
+        const _pe = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const _pf = (n) => (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+        function techPurchTotal(p) { return Math.round((window._purch[p] || []).reduce((a, e) => a + (Number(e.price) || 0), 0) * 100) / 100; }
+        function techPurchText(p) {
+            return (window._purch[p] || []).map(e => e.source === 'halal'
+                ? `🏪 ከሃላል ሱቅ: ${e.name} — ${_pf(e.price)} ብር`
+                : `🛍️ ከሌላ ሱቅ: ${e.name} — ${_pf(e.price)} ብር (ምክንያት: ${e.reason})`).join(' | ');
+        }
+        // ለማከማቸት የሚሆን ንጹህ ቅጂ (undefined የለም)
+        function techPurchData(p) { return (window._purch[p] || []).map(e => ({ source: e.source, name: e.name, price: Number(e.price) || 0, ...(e.source === 'halal' ? { itemId: e.itemId || '', variantId: e.variantId || '', custom: !!e.custom } : { reason: e.reason || '' }) })); }
+        function techPurchClear(p) { window._purch[p] = []; _purchUI[p] = { step: '' }; techPurchRender(p); }
+        function techPurchChanged(p) {
+            techPurchRender(p);
+            try { if (p === 'done') updateDoneAutoIncome(); else techExtraUpdate(p); } catch (e) {}
+        }
+        async function techPurchLoadStock(force) {
+            if (!force && _halalStock.length && Date.now() - _halalStockAt < 5 * 60e3) return _halalStock;
+            if (_halalStockBusy) return _halalStockBusy;
+            _halalStockBusy = (async () => {
+                try {
+                    const snap = await db.collection('inventory').where('showInShop', '==', true).get();
+                    const rows = [];
+                    snap.forEach(d => {
+                        const i = d.data(); i.id = d.id;
+                        const title = [i.brand, i.model].filter(Boolean).join(' · ') || i.name || '';
+                        const vs = Array.isArray(i.variants) ? i.variants.filter(v => v && typeof v === 'object') : [];
+                        if (vs.length) {
+                            vs.forEach(v => {
+                                if ((Number(v.qty) || 0) <= 0) return;
+                                const vl = [v.model || v.partNumber, v.type].filter(Boolean).join(' · ');
+                                rows.push({ itemId: i.id, variantId: String(v.id == null ? '' : v.id), label: title + (vl ? ' — ' + vl : ''), price: Number(v.price) || 0 });
+                            });
+                        } else if ((Number(i.quantity) || 0) > 0) {
+                            rows.push({ itemId: i.id, variantId: '', label: title, price: Number(i.sellingPrice) || 0 });
+                        }
+                    });
+                    rows.sort((a, b) => String(a.label).localeCompare(String(b.label)));
+                    _halalStock = rows; _halalStockAt = Date.now();
+                } catch (e) { console.warn('halal stock load failed', e); }
+                _halalStockBusy = null;
+                return _halalStock;
+            })();
+            return _halalStockBusy;
+        }
+        function techPurchRender(p) {
+            const box = document.getElementById(p + 'PurchPanel'); if (!box) return;
+            const ui = _purchUI[p] || (_purchUI[p] = { step: '' });
+            const list = window._purch[p] || [];
+            let h = '';
+            if (list.length) {
+                h += '<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">' + list.map((e, i) => `
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid var(--border,#cbd5e1); border-radius:8px; background:var(--bg);">
+                        <div style="min-width:0; font-size:0.86rem;"><b>${e.source === 'halal' ? '🏪 ከሃላል ሱቅ' : '🛍️ ከሌላ ሱቅ'}</b> — ${_pe(e.name)}<br><span style="font-weight:700;">${_pf(e.price)} ብር</span>${e.source === 'other' ? `<br><span class="text-muted" style="font-size:0.78rem;">ምክንያት: ${_pe(e.reason)}</span>` : ''}</div>
+                        <button type="button" class="btn btn-xs btn-outline" onclick="techPurchRemove('${p}', ${i})" title="አስወግድ">✖</button>
+                    </div>`).join('') + `<div style="font-size:0.82rem; font-weight:700; text-align:right;">🛒 የእቃ ግዢ ድምር፦ ${_pf(techPurchTotal(p))} ብር (ወደ ወጪ ይጨመራል)</div></div>`;
+            }
+            if (ui.step === '') {
+                h += `<button type="button" class="btn btn-outline btn-sm" onclick="techPurchStart('${p}')">${list.length ? '➕ ሌላ እቃ ጨምር' : '🛒 እቃ ከየት ገዙ?'}</button>`;
+            } else if (ui.step === 'choose') {
+                h += `<div style="font-weight:600; margin-bottom:6px;">🛒 እቃ ከየት ገዙ?</div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-success btn-sm" style="flex:1; min-width:130px;" onclick="techPurchChoose('${p}','halal')">1. 🏪 ከሃላል ሱቅ</button>
+                        <button type="button" class="btn btn-outline btn-sm" style="flex:1; min-width:130px;" onclick="techPurchChoose('${p}','other')">2. 🛍️ ከሌላ ሱቅ</button>
+                    </div>
+                    <button type="button" class="btn btn-xs btn-outline" style="margin-top:6px;" onclick="techPurchCancel('${p}')">ተመለስ</button>`;
+            } else if (ui.step === 'halal') {
+                h += `<div style="font-weight:600; margin-bottom:6px;">🏪 ከሃላል ሱቅ — የገዙትን እቃ ይምረጡ</div>`;
+                if (!ui.sel) {
+                    h += `<input type="search" id="${p}PSearch" placeholder="🔍 እቃ ፈልግ" oninput="techPurchFilter('${p}')" style="margin-bottom:6px;" autocomplete="off" />
+                        <div id="${p}PList" style="max-height:240px; overflow:auto; display:flex; flex-direction:column; gap:6px;"></div>`;
+                } else {
+                    const s = ui.sel;
+                    h += `<div style="padding:8px 10px; border:1.5px solid #16a34a; border-radius:8px; background:rgba(22,163,74,.10); margin-bottom:6px;">
+                        ${s.custom ? `<input type="text" id="${p}PName" placeholder="የእቃው ስም" maxlength="120" autocomplete="off" />`
+                                   : `<b>${_pe(s.label)}</b>`}
+                        </div>
+                        <label style="font-size:0.84rem;">💰 ዋጋ (መቀየር ከፈለጉ ያጥፉና ይጻፉ)</label>
+                        <input type="number" id="${p}PPrice" value="${s.custom ? '' : _pe(s.price || '')}" placeholder="ዋጋ" inputmode="decimal" min="0" />
+                        <div style="display:flex; gap:8px; margin-top:8px;">
+                            <button type="button" class="btn btn-success btn-sm" style="flex:1;" onclick="techPurchAddHalal('${p}')">✔ ጨምር</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="techPurchBackToList('${p}')">ወደ ዝርዝር</button>
+                        </div>`;
+                }
+                if (!ui.sel) h += `<button type="button" class="btn btn-xs btn-outline" style="margin-top:6px;" onclick="techPurchCancel('${p}')">ተመለስ</button>`;
+            } else if (ui.step === 'other') {
+                h += `<div style="font-weight:600; margin-bottom:6px;">🛍️ ከሌላ ሱቅ</div>
+                    <label style="font-size:0.84rem;">📦 የእቃው ስም *</label>
+                    <input type="text" id="${p}OName" placeholder="የእቃው ስም" maxlength="120" autocomplete="off" />
+                    <label style="font-size:0.84rem; margin-top:6px; display:block;">💰 ዋጋ *</label>
+                    <input type="number" id="${p}OPrice" placeholder="ዋጋ" inputmode="decimal" min="0" />
+                    <label style="font-size:0.84rem; margin-top:6px; display:block;">❓ ለምን ከሌላ ሱቅ ገዙ? * <span style="font-weight:600; font-size:0.75rem; color:var(--emergency,#dc2626);">ግዴታ</span></label>
+                    <textarea id="${p}OReason" placeholder="ለምሳሌ፦ በሃላል ሱቅ የለም፣ ዋጋው በጣም ከፍተኛ ነው…" maxlength="300"></textarea>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <button type="button" class="btn btn-success btn-sm" style="flex:1;" onclick="techPurchAddOther('${p}')">✔ ጨምር</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="techPurchCancel('${p}')">ሰርዝ</button>
+                    </div>`;
+            }
+            box.innerHTML = h;
+            if (ui.step === 'halal' && !ui.sel) techPurchFilter(p);
+        }
+        function techPurchStart(p) { _purchUI[p] = { step: 'choose' }; techPurchRender(p); }
+        function techPurchCancel(p) { _purchUI[p] = { step: '' }; techPurchRender(p); }
+        function techPurchChoose(p, kind) {
+            _purchUI[p] = { step: kind };
+            techPurchRender(p);
+            if (kind === 'halal') techPurchLoadStock().then(() => techPurchFilter(p));
+        }
+        function techPurchBackToList(p) { _purchUI[p] = { step: 'halal' }; techPurchRender(p); }
+        function techPurchFilter(p) {
+            const box = document.getElementById(p + 'PList'); if (!box) return;
+            const q = ((document.getElementById(p + 'PSearch') || {}).value || '').trim().toLowerCase();
+            if (_halalStockBusy) { box.innerHTML = '<div class="text-muted" style="padding:8px;">እየጫነ ነው...</div>'; return; }
+            const rows = _halalStock.map((r, idx) => ({ r, idx })).filter(x => !q || String(x.r.label).toLowerCase().includes(q));
+            box.innerHTML = rows.map(x => `<button type="button" onclick="techPurchPick('${p}', ${x.idx})" style="display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; padding:9px 10px; border:1.5px solid var(--border,#cbd5e1); border-radius:10px; background:transparent; color:inherit; cursor:pointer; font-size:0.88rem; width:100%;">
+                    <span style="min-width:0;">${_pe(x.r.label || '—')}</span><b style="white-space:nowrap;">${x.r.price ? _pf(x.r.price) + ' ብር' : 'ዋጋ —'}</b></button>`).join('')
+                + `<button type="button" onclick="techPurchPickOther('${p}')" style="padding:9px 10px; border:1.5px dashed var(--primary,#1d4ed8); border-radius:10px; background:transparent; color:var(--primary,#1d4ed8); cursor:pointer; font-weight:700; width:100%;">➕ ሌላ (በዝርዝሩ የለም)</button>`;
+        }
+        function techPurchPick(p, idx) {
+            const r = _halalStock[idx]; if (!r) return;
+            _purchUI[p] = { step: 'halal', sel: { itemId: r.itemId, variantId: r.variantId, label: r.label, price: r.price, custom: false } };
+            techPurchRender(p);
+        }
+        function techPurchPickOther(p) { _purchUI[p] = { step: 'halal', sel: { custom: true, price: '' } }; techPurchRender(p); }
+        function techPurchAddHalal(p) {
+            const ui = _purchUI[p]; const s = ui && ui.sel; if (!s) return;
+            const name = s.custom ? ((document.getElementById(p + 'PName') || {}).value || '').trim() : s.label;
+            const price = parseFloat((document.getElementById(p + 'PPrice') || {}).value);
+            if (!name) { showToast('⚠️ የእቃውን ስም ያስገቡ', 'error'); return; }
+            if (!isFinite(price) || price <= 0) { showToast('⚠️ ትክክለኛ ዋጋ ያስገቡ', 'error'); return; }
+            window._purch[p].push({ source: 'halal', name, price, itemId: s.custom ? '' : s.itemId, variantId: s.custom ? '' : s.variantId, custom: !!s.custom });
+            _purchUI[p] = { step: '' }; techPurchChanged(p);
+        }
+        function techPurchAddOther(p) {
+            const name = ((document.getElementById(p + 'OName') || {}).value || '').trim();
+            const price = parseFloat((document.getElementById(p + 'OPrice') || {}).value);
+            const reason = ((document.getElementById(p + 'OReason') || {}).value || '').trim();
+            if (!name) { showToast('⚠️ የእቃውን ስም ያስገቡ', 'error'); return; }
+            if (!isFinite(price) || price <= 0) { showToast('⚠️ ትክክለኛ ዋጋ ያስገቡ', 'error'); return; }
+            if (reason.length < 3) { showToast('⚠️ ለምን ከሌላ ሱቅ እንደገዙ ምክንያት መጻፍ ግዴታ ነው', 'error'); return; }
+            window._purch[p].push({ source: 'other', name, price, reason });
+            _purchUI[p] = { step: '' }; techPurchChanged(p);
+        }
+        function techPurchRemove(p, i) { (window._purch[p] || []).splice(i, 1); techPurchChanged(p); }
+        // ገጹ ሲጫን መጀመሪያ ይሳላል
+        document.addEventListener('DOMContentLoaded', () => ['done', 'doneRef', 'doneCor'].forEach(techPurchRender));
+
         const TECH_EXTRA_DEFS = {
             doneRef: { tag: 'referral', label: 'ሪፈራል', icon: '🔗' },
             doneCor: { tag: 'correction', label: 'እርማት', icon: '🛠️' }
@@ -11788,7 +11956,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         function techJobCount(o) { return Math.max(1, parseInt(o && o.jobCount, 10) || 1); }
         function techExtraUpdate(p) {
             const inc = parseFloat(document.getElementById(p + 'Income').value) || 0;
-            const exp = parseFloat(document.getElementById(p + 'Expense').value) || 0;
+            const exp = (parseFloat(document.getElementById(p + 'Expense').value) || 0) + techPurchTotal(p);   // ሌላ ወጪ + የእቃ ግዢ
             let net = inc - exp;
             const _pr = (document.getElementById(p + 'Pct') || {}).value, _pc = parseFloat(_pr);
             if (String(_pr || '').trim() !== '' && isFinite(_pc)) net = Math.round(net * Math.max(0, Math.min(100, _pc)) / 100 * 100) / 100;
@@ -11829,10 +11997,11 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         function techDoneSetType(t) {
             const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
             window._doneType = t || '';
+            try { ['done', 'doneRef', 'doneCor'].forEach(techPurchRender); } catch (e) {}
             show('doneMainBox', t === 'new'); show('doneRefCard', t === 'ref'); show('doneCorCard', t === 'cor');
             show('submitDone', !!t); show('doneTypeHint', !t);
             // ያልተመረጡት የተሞላ ዳታ እንዳይቀር ይጸዳሉ
-            if (t !== 'new') { ['donePrice', 'doneExpense', 'doneExpenseNote', 'doneNotes', 'donePct'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); try { updateDoneAutoIncome(); } catch (e) {} }
+            if (t !== 'new') { ['donePrice', 'doneExpense', 'doneExpenseNote', 'doneNotes', 'donePct'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); try { techPurchClear('done'); updateDoneAutoIncome(); } catch (e) {} }
             if (t !== 'ref') techExtraClear('doneRef');
             if (t !== 'cor') techExtraClear('doneCor');
             try { techDoneFillPhone(); } catch (e) {}
@@ -11859,6 +12028,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         function techExtraClear(p) {
             ['Count', 'Phone', 'Address', 'Income', 'Expense', 'Pct'].forEach(k => { const el = document.getElementById(p + k); if (el) { el.value = ''; delete el.dataset.autoPhone; } });
             techExtraRenderAppl(p);
+            try { techPurchClear(p); } catch (e) {}
             techExtraUpdate(p);
         }
         // ባዶ ከሆነ {active:false}፣ ከተሞላ ግን ሁሉም ትክክል መሆኑን ያረጋግጣል
@@ -11873,7 +12043,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const pctRaw = (g('Pct') ? g('Pct').value : '').trim();
             const phoneRaw = (g('Phone') ? g('Phone').value : '').trim(), addrRaw = (g('Address') ? g('Address').value : '').trim();
             // ስልክ/አድራሻ ብቻ ተሞልቶ (ለምሳሌ አሳሹ በራሱ ሞልቶት) ብዛት/መሳሪያ/ገቢ/ወጪ/ድርሻ ከሌለ ይህ ክፍል አልተመረጠም ማለት ነው — ግዴታ አይጠየቅም
-            if (!countRaw && !sel && !incRaw && !expRaw && !pctRaw) return { active: false };
+            const _pList = window._purch[p] || [];
+            if (!countRaw && !sel && !incRaw && !expRaw && !pctRaw && !_pList.length) return { active: false };
             const count = parseInt(countRaw, 10);
             if (!(count >= 1)) return { active: true, error: `${d.label}፦ የተሰራ ስራ ብዛት ያስገቡ` };
             if (rows.length !== count) return { active: true, error: `${d.label}፦ ለእያንዳንዱ ስራ መሳሪያ ይምረጡ` };
@@ -11886,8 +12057,10 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const applianceText = Object.keys(tally).map(a => `${a} ×${tally[a]}`).join('፣ ');
             const applianceNames = Object.keys(tally).join('፣ ');
             const income = parseFloat(incRaw) || 0;
-            const expense = parseFloat(expRaw) || 0;
-            if (income < 0 || expense < 0) return { active: true, error: `${d.label}፦ ገቢ/ወጪ ከ0 በታች መሆን አይችልም` };
+            const otherExpense = parseFloat(expRaw) || 0;
+            const purchaseTotal = techPurchTotal(p);
+            const expense = otherExpense + purchaseTotal;   // ሌላ ወጪ + የእቃ ግዢ
+            if (income < 0 || otherExpense < 0) return { active: true, error: `${d.label}፦ ገቢ/ወጪ ከ0 በታች መሆን አይችልም` };
             let sharePercent = null;
             if (pctRaw !== '') {
                 sharePercent = parseFloat(pctRaw);
@@ -11897,7 +12070,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const phone = (g('Phone') ? g('Phone').value : '').trim();
             const address = (g('Address') ? g('Address').value : '').trim();
             if (phone && !/^[0-9+\-\s()]{7,20}$/.test(phone)) return { active: true, error: `${d.label}፦ የደንበኛ ስልክ ቁጥር ትክክል አይደለም` };
-            return { active: true, def: d, count, appliance: applianceNames, appliances, applianceText, phone, address, income, expense, sharePercent, staffShare: sharePercent === null ? (income - expense) : Math.round((income - expense) * sharePercent / 100 * 100) / 100 };
+            return { active: true, def: d, count, appliance: applianceNames, appliances, applianceText, phone, address, income, expense, purchases: techPurchData(p), purchaseTotal, purchaseText: techPurchText(p), sharePercent, staffShare: sharePercent === null ? (income - expense) : Math.round((income - expense) * sharePercent / 100 * 100) / 100 };
         }
         // ሪፖርት ውስጥ በራሱ እንዲገባ እንደ ተጠናቀቀ ስራ (መለያ: ሪፈራል/እርማት) ይመዘገባል
         function techExtraWrites(x, today) {
@@ -11916,7 +12089,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 technicianId: technicianId || '',
                 price: x.income,
                 expense: x.expense,
-                expenseNote: `${label} — ${x.applianceText}`,
+                expenseNote: `${label} — ${x.applianceText}` + (x.purchaseText ? ' | ' + x.purchaseText : ''),
+                ...((x.purchases && x.purchases.length) ? { purchases: x.purchases, purchaseTotal: x.purchaseTotal } : {}),
                 netIncome: x.staffShare,
                 staffShare: x.staffShare,
                 ...(x.sharePercent !== null && x.sharePercent !== undefined ? { techSharePercent: x.sharePercent, techShareAmount: x.staffShare } : {}),
@@ -11934,8 +12108,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 amount: x.income, type: 'income', staff: technicianName, date: today, workTag: x.def.tag, createdAt: now, pending: true
             }) : Promise.resolve();
             const txE = x.expense > 0 ? db.collection('transactions').add({
-                description: `ወጪ (${label}): ${x.applianceText}`,
-                amount: x.expense, type: 'expense', staff: technicianName, date: today, workTag: x.def.tag, createdAt: now, pending: true
+                description: `ወጪ (${label}): ${x.applianceText}` + (x.purchaseText ? ' | ' + x.purchaseText : ''),
+                amount: x.expense, type: 'expense', staff: technicianName, date: today, workTag: x.def.tag, createdAt: now, pending: true,
+                ...((x.purchases && x.purchases.length) ? { purchases: x.purchases } : {})
             }) : Promise.resolve();
             return [orderP, txI, txE];
         }
@@ -11978,7 +12153,10 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const orderId = document.getElementById('completeOrderId').value.trim();
             const price = document.getElementById('donePrice').value;
             const expenseRaw = document.getElementById('doneExpense').value;
-            const expenseNote = document.getElementById('doneExpenseNote').value.trim();
+            const _expenseNoteRaw = document.getElementById('doneExpenseNote').value.trim();
+            const _purchMain = (window._doneType === 'new') ? techPurchData('done') : [];
+            const _purchMainTotal = (window._doneType === 'new') ? techPurchTotal('done') : 0;
+            const expenseNote = [(window._doneType === 'new') ? techPurchText('done') : '', _expenseNoteRaw].filter(Boolean).join(' | ');
             const notes = document.getElementById('doneNotes').value.trim();
 
             // ሪፈራል / እርማት (አማራጭ)
@@ -11999,8 +12177,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             }
 
             const priceNum = skipMain ? 0 : parseFloat(price);
-            const expenseNum = parseFloat(expenseRaw) || 0;
-            if (expenseNum < 0) { showToast('ወጪ ከ0 በታች መሆን አይችልም', 'error'); return; }
+            const _otherExpenseNum = parseFloat(expenseRaw) || 0;
+            if (_otherExpenseNum < 0) { showToast('ወጪ ከ0 በታች መሆን አይችልም', 'error'); return; }
+            const expenseNum = _otherExpenseNum + _purchMainTotal;   // ሌላ ወጪ + የእቃ ግዢ
             if (expenseNum > priceNum && !confirm('ወጪው ከዋጋው ይበልጣል (ገቢው አሉታዊ ይሆናል)። መቀጠል ይፈልጋሉ?')) return;
             const netIncome = priceNum - expenseNum; // ገቢ = ዋጋ - ወጪ (በራስ-ሰር)
             // 📊 የባለሙያ ድርሻ (%) — አማራጭ
@@ -12035,6 +12214,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     price: priceNum,
                     expense: expenseNum,
                     expenseNote: expenseNote,
+                    ...(_purchMain.length ? { purchases: _purchMain, purchaseTotal: _purchMainTotal } : {}),
                     netIncome: netIncome,
                     ...(mainSharePercent !== null ? { techSharePercent: mainSharePercent, techShareAmount: Math.round(netIncome * mainSharePercent / 100 * 100) / 100 } : {}),
                     completedAt: new Date(),
@@ -12062,6 +12242,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     type: 'expense',
                     staff: technicianName,
                     orderId: orderId,
+                    ...(_purchMain.length ? { purchases: _purchMain } : {}),
                     date: jobDay,
                     ...(_ovnJob ? { overnight: true, registeredOn: _regDay, completedOn: today } : {}),
                     createdAt: new Date(),
@@ -12102,6 +12283,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 document.getElementById('doneExpense').value = '';
                 document.getElementById('doneExpenseNote').value = '';
                 document.getElementById('doneNotes').value = '';
+                try { techPurchClear('done'); } catch (e) {}
                 try { document.getElementById('donePct').value = ''; } catch (e) {}
                 techExtraClear('doneRef'); techExtraClear('doneCor');
                 updateDoneAutoIncome();
@@ -13416,7 +13598,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         // ============================================================
         function updateDoneAutoIncome() {
             const price = parseFloat(document.getElementById('donePrice').value) || 0;
-            const exp = parseFloat(document.getElementById('doneExpense').value) || 0;
+            const exp = (parseFloat(document.getElementById('doneExpense').value) || 0) + techPurchTotal('done');   // ሌላ ወጪ + የእቃ ግዢ
             const net = price - exp;
             const el = document.getElementById('doneAutoIncome');
             if (!el) return;
