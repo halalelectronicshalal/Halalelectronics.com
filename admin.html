@@ -4015,6 +4015,12 @@ function techUniqueByName(list) {
                 return `<option value="${escHtml(t.name)}" style="color:${_glow ? '#14532D' : ui.color};${st === 'busy' || _glow ? 'font-weight:700;' : ''}${_glow ? 'background:#BBF7D0;' : ''}">${_glow ? '🟢✨ ' : ui.dot + ' '}${escHtml(t.name)}${rkTxt}${tags}${escHtml(addr)}</option>`;
             }).join('');
         }
+        // 📨 ዋርኒግ ሲሰጥ / ሰራተኛ ሲታገድ ለስራ መዳቢ (የ «አዲስ ትዕዛዞች» ገጽ ተጠቃሚዎች) በጽሁፍ (ቴሌግራም + SMS) እና push እንዲደርስ — Worker `notifyDispatchers`
+        function notifyDispatchersAdmin(text, smsText) {
+            try { callWorker('notifyDispatchers', { text: String(text).slice(0, 2500), smsText: String(smsText || '').slice(0, 450) }).catch(e => console.warn('notifyDispatchers failed:', e)); }
+            catch (e) { console.warn('notifyDispatchers failed:', e); }
+        }
+        const _mdSafe = (v) => String(v == null ? '' : v).replace(/[*_`\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
         async function toggleTechWarning(id) {
             const t = allTechnicians.find(x => x.id === id);
             if (!t) return;
@@ -4029,6 +4035,10 @@ function techUniqueByName(list) {
                     if (!reason.trim()) { showToast('ምክንያት መጻፍ ያስፈልጋል', 'error'); return; }
                     await db.collection('staff').doc(id).update({ warning: { active: true, reason: reason.trim().slice(0, 140), at: new Date(), by: heActorName() } });
                     showToast('🚩 ዋርኒግ ተመዝግቧል', 'success');
+                    notifyDispatchersAdmin(
+                        `⚠️ *ዋርኒግ ተሰጥቷል*\n👨‍🔧 *ሰራተኛ:* ${_mdSafe(t.name)}\n📝 *ምክንያት:* ${_mdSafe(reason.trim().slice(0, 140))}\n👤 *የሰጠው:* ${_mdSafe(heActorName())}\n📅 ${formatEthDateTime(new Date())}`,
+                        `⚠️ ዋርኒግ ተሰጥቷል: ${_mdSafe(t.name)} — ${_mdSafe(reason.trim().slice(0, 100))}`
+                    );
                 }
                 db.collection('activity').add({ user: heActorName(), action: 'staff_warning', details: `${t.name}: ዋርኒግ ተቀይሯል`, timestamp: new Date() }).catch(() => {});
             } catch (e) { showToast('❌ ' + e.message, 'error'); }
@@ -5196,6 +5206,14 @@ function techUniqueByName(list) {
             if (ok) {
                 await opsLog(on ? 'admin_block' : 'admin_unblock', (on ? (kind === 'assign' ? '🚫 ስራ ታግዷል: ' : '⛔ ገጽ ታግዷል: ') : '✅ ተከፍቷል (' + (kind === 'assign' ? 'ስራ' : 'ገጽ') + '): ') + label + (on && reason ? ' — ' + reason : ''));
                 showToast(on ? '✅ ታግዷል' : '✅ ተከፍቷል', 'success');
+                if (on) {   // 📨 ሲታገድ ለስራ መዳቢ ይድረሳት
+                    const _what = kind === 'assign' ? '🚫 *ስራ ታግዷል* (ስራ አይመደብለትም)' : '⛔ *ገጽ ታግዷል*';
+                    const _untilTxt = until ? 'እስከ ' + formatEthDateTime(new Date(until)) : 'እስከ አድሚን እስኪከፍት';
+                    notifyDispatchersAdmin(
+                        `${_what}\n👨‍🔧 *ሰራተኛ:* ${_mdSafe(label)}\n⏳ ${_untilTxt}` + (reason ? `\n📝 *ምክንያት:* ${_mdSafe(reason)}` : '') + `\n👤 *ያገደው:* ${_mdSafe(heActorName())}\n📅 ${formatEthDateTime(new Date())}`,
+                        `${kind === 'assign' ? '🚫 ስራ ታግዷል' : '⛔ ገጽ ታግዷል'}: ${_mdSafe(label)}` + (reason ? ' — ' + _mdSafe(reason).slice(0, 100) : '')
+                    );
+                }
             } else showToast('❌ አልተሳካም', 'error');
             return ok > 0;
         }
