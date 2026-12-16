@@ -7880,7 +7880,7 @@ document.addEventListener('focusout', function (e) {
         }
         function corrAdminTag(o) {
             if (!o || !o.needsAdminAssign || o.status !== 'Pending') return '';
-            return `<div style="margin-top:4px; padding:6px 8px; border-radius:6px; background:#FEF3C7; border:2px solid #F59E0B; color:#92400E; font-size:0.8rem; font-weight:700;">⚠️ 🛠️ እርማት — አድሚን ይመድብ${o.correctionTechnician ? ' · ቀድሞ የሰራው: ' + escHtml(o.correctionTechnician) : ''}${o.adminNote ? '<div style="font-weight:600; margin-top:2px;">📝 ' + escHtml(o.adminNote) + '</div>' : ''}</div>`;
+            return `<div style="margin-top:4px; padding:6px 8px; border-radius:6px; background:#FEF3C7; border:2px solid #F59E0B; color:#92400E; font-size:0.8rem; font-weight:700;">⚠️ 🛠️ እርማት — አድሚን ይመድብ${o.correctionTechnician ? ' · ቀድሞ የሰራው: ' + escHtml(o.correctionTechnician) : (o.correctionTechUnavailable ? ' · ቀድሞ የሰራው የለም' : '')}${o.adminNote ? '<div style="font-weight:600; margin-top:2px;">📝 ' + escHtml(o.adminNote) + '</div>' : ''}</div>`;
         }
         function schedHoldTag(o) {
             if (o && o.needsAdminAssign && o.status === 'Pending' && !(o.scheduledTechnician && o.scheduledReleaseDate)) return corrAdminTag(o);
@@ -10581,9 +10581,10 @@ ${locationLine}
                 </div>
                 <div class="form-group" id="phoneOrderCorrBox" style="display:none;">
                     <label>🛠️ እርማት የሚጠየቅበት ቴክኒሻን *</label>
-                    <select id="phoneOrderCorrTech">
+                    <select id="phoneOrderCorrTech" onchange="phoneOrderCorrNoneNote()">
                         <option value="">— ስራውን የሰራውን ቴክኒሻን ይምረጡ —</option>
                         ${fieldTechs().map(t => `<option value="${escHtml(t.name)}">${escHtml(t.name)}</option>`).join('')}
+                        <option value="__none__">⚠️ ሰራተኛው የለም / አይገኝም — አድሚን ሌላ ሰራተኛ ይመድብ</option>
                     </select>
                     <div id="phoneOrderCorrHint" style="display:none; margin-top:6px; padding:6px 8px; border-radius:6px; background:#ECFDF5; border:1px solid #A7F3D0; font-size:0.82rem; line-height:1.5;"></div>
                     <label style="margin-top:8px; display:block;">📅 ስራው የተሰራበት ቀን</label>
@@ -10717,6 +10718,19 @@ ${locationLine}
             if (!r.tech) { try { const r2 = await findPreviousTechnicianByPhone(phones); if (r2.tech) r = { tech: r2.tech, customer: r2.customer || r.customer }; } catch (e) { /* ችላ */ } }
             return r;
         }
+        // ⚠️ «ሰራተኛው የለም» ሲመረጥ ማሳወቂያ ይታያል (ስራው ሳይመደብ ይመዘገባል — አድሚን ሌላ ሰራተኛ ይመድባል)፤ ሌላ ሲመረጥ ወደ ቀድሞ ጥቆማ ይመለሳል
+        function phoneOrderCorrNoneNote() {
+            const sel = document.getElementById('phoneOrderCorrTech'), hint = document.getElementById('phoneOrderCorrHint');
+            if (!sel || !hint) return;
+            if (sel.value === '__none__') {
+                hint.style.display = 'block';
+                hint.style.background = '#FEF3C7'; hint.style.borderColor = '#F59E0B'; hint.style.color = '#92400E';
+                hint.innerHTML = '⚠️ <b>ቀድሞ የሰራው ሰራተኛ የለም</b> — ስራው ሳይመደብ ይመዘገባል እና <b>አድሚን ሌላ ሰራተኛ እንዲመድብ</b> ምልክት ይደረግበታል (በ«አዲስ ትዕዛዞች» ላይ «⚠️ እርማት — አድሚን ይመድብ»)። <br>💡 ወዲያውኑ ሌላ ቴክኒሻን መመደብ ከፈለጉ ከታች «ወዲያውኑ ለቴክኒሻን መድብ» ላይ ይምረጡ።';
+            } else {
+                hint.style.background = '#ECFDF5'; hint.style.borderColor = '#A7F3D0'; hint.style.color = '';
+                phoneOrderCorrSuggest();
+            }
+        }
         /** ስልክ ሲገባ / «እርማት» ሲመረጥ — ቀድሞ የሰራውን ቴክኒሻን ወዲያውኑ ይጠቁማል (ዝርዝሩ ውስጥ ይመርጣል) */
         async function phoneOrderCorrSuggest() {
             const hint = document.getElementById('phoneOrderCorrHint');
@@ -10726,6 +10740,7 @@ ${locationLine}
             const phone = (document.getElementById('phoneOrderPhone') || {}).value || '';
             const alt = (document.getElementById('phoneOrderAltPhone') || {}).value || '';
             if (String(phone).replace(/\D/g, '').length < 9) { hint.style.display = 'none'; return; }
+            if (sel.value === '__none__') return;   // «ሰራተኛው የለም» ተመርጧል — ማሳወቂያው እንዳለ ይቆይ
             const r = await findPrevTechAny([phone, alt]);
             hint.style.display = 'block';
             if (!r.tech) {
@@ -10887,6 +10902,9 @@ ${locationLine}
             const workType = (document.getElementById('phoneOrderWorkType') || {}).value || 'new';
             const WORK_TYPE_LABELS = { new: '🆕 አዲስ', correction: '🛠️ እርማት', referral: '🔗 ሪፈራል' };
             let corrTech = workType === 'correction' ? ((document.getElementById('phoneOrderCorrTech') || {}).value || '').trim() : '';
+            // ⚠️ «ሰራተኛው የለም» — ቀድሞ የሰራው ሰው ስለሌለ አድሚን ሌላ ሰራተኛ እንዲመድብ ይመዘገባል
+            const corrUnavailable = workType === 'correction' && corrTech === '__none__';
+            if (corrUnavailable) corrTech = '';
             const corrDate = workType === 'correction' ? ((document.getElementById('phoneOrderCorrDate') || {}).value || '').trim() : '';
             const referredBy = workType === 'referral' ? ((document.getElementById('phoneOrderReferredBy') || {}).value || '').trim() : '';
 
@@ -10896,7 +10914,7 @@ ${locationLine}
             }
             // 🛠️ እርማት፦ ደንበኛው ቀድሞ በፋይል ውስጥ ካለ ስራውን የሰራውን ቴክኒሻን ይጠቁማል — መቀየር ከፈለጉ ይቀይራሉ፤ ካልሆነ ለዚያው ቴክኒሻን በራሱ ይመደባል
             // (ቀጠሮው የወደፊት ቀን ከሆነ ለቴክኒሻኑ ይያዛል፤ «እስከሚደርስ ቀጠሮ» ካርድ ውስጥ ብቻ ይገባል፣ ቀኑ ሲደርስ በራሱ ይላካል)
-            if (workType === 'correction') {
+            if (workType === 'correction' && !corrUnavailable) {
                 let prev = { tech: '', customer: null };
                 try { prev = await findPrevTechAny([phone, altPhone]); } catch (e) { console.warn('prev tech lookup failed', e); }
                 if (prev.tech) {
@@ -10921,7 +10939,7 @@ ${locationLine}
                     }
                 }
             }
-            if (workType === 'correction' && !corrTech) { showToast('እርማት የሚጠየቅበትን ቴክኒሻን ይምረጡ', 'error'); document.getElementById('phoneOrderCorrTech').focus(); return; }
+            if (workType === 'correction' && !corrTech && !corrUnavailable) { showToast('እርማት የሚጠየቅበትን ቴክኒሻን ይምረጡ (ወይም «ሰራተኛው የለም» ይምረጡ)', 'error'); document.getElementById('phoneOrderCorrTech').focus(); return; }
             if (workType === 'referral' && !referredBy) { showToast('ሪፈራሉ ከማን እንደመጣ ይጻፉ', 'error'); document.getElementById('phoneOrderReferredBy').focus(); return; }
             if (altPhone && altPhone === phone) { showToast('ተለዋጭ ስልክ ከዋናው የተለየ መሆን አለበት', 'error'); return; }
             if (!urgent && apptKey < todayKey) { showToast('ያለፈ ቀን መምረጥ አይቻልም — ቀኑን ያስተካክሉ', 'error'); return; }
@@ -10936,6 +10954,7 @@ ${locationLine}
                     orderType: workType,                                   // operator.html ጋር አንድ አይነት መስክ
                     orderTypeLabel: WORK_TYPE_LABELS[workType] || WORK_TYPE_LABELS.new,
                     correctionTechnician: corrTech,                        // 🛠️ እርማት የሚጠየቅበት ቴክኒሻን
+                    ...(corrUnavailable ? { correctionTechUnavailable: true, ...(technician ? {} : { needsAdminAssign: true, adminNote: 'ቀድሞ ስራውን የሰራው ሰራተኛ የለም — አድሚን ሌላ ሰራተኛ ይመድብ።' }) } : {}),
                     correctionDate: corrDate,                              // 📅 ስራው የተሰራበት ቀን
                     referredBy: referredBy,                                // 🔗 ሪፈራሉ የመጣው ከማን
                     preferredDay: preferredDay,                            // ለማሳያ (ቀን + ሰዓት ጽሁፍ)
@@ -10992,6 +11011,10 @@ ${locationLine}
 
                 closeModal();
                 showToast(`✅ የ ${fullName} ትዕዛዝ ተመዝግቧል`, 'success');
+                if (corrUnavailable && !technician) {   // ⚠️ አድሚን ሌላ ሰራተኛ እንዲመድብ ማሳወቂያ (ቴሌግራም)
+                    showToast('⚠️ ቀድሞ የሰራው ሰራተኛ የለም — ስራው ሳይመደብ ተመዝግቧል፤ «አዲስ ትዕዛዞች» ላይ ሌላ ቴክኒሻን ይመድቡ', 'info');
+                    try { callWorker('sendTelegramMessage', { bot: 'admin', text: `⚠️ *እርማት — ሌላ ሰራተኛ ይመደብ*\n🆔 #${docRef.id.substring(0, 8)}\n👤 ${fullName}\n📞 ${phone}\n📍 ${address}\n🔌 ${appliance}\n🛠️ ቀድሞ ስራውን የሰራው ሰራተኛ የለም — አድሚን ሌላ ሰራተኛ ይመድብ።\n🎧 ያስገባው: ${heActorName()}` }).catch(e => console.warn('telegram failed', e)); } catch (e) {}
+                }
 
                 // ወዲያውኑ ቴክኒሻን ከተመረጠ፣ ነባሩን assignOrder() pipeline ተጠቅሞ ይመድብ
                 // (Telegram + push notification ሁሉ በራሱ ይላካል)
