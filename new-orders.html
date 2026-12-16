@@ -1103,7 +1103,7 @@ function orderHoldInfo(o) {
 }
 function corrAdminTagHtml(o) {
     if (!o || !o.needsAdminAssign || o.status !== 'Pending') return '';
-    return `<div style="margin-top:4px; padding:6px 8px; border-radius:6px; background:#FEF3C7; border:2px solid #F59E0B; color:#92400E; font-size:0.8rem; font-weight:700;">⚠️ 🛠️ እርማት — አድሚን ይመድብ${o.correctionTechnician ? ' · ቀድሞ የሰራው: ' + escHtml(o.correctionTechnician) : ''}${o.adminNote ? '<div style="font-weight:600; margin-top:2px;">📝 ' + escHtml(o.adminNote) + '</div>' : ''}</div>`;
+    return `<div style="margin-top:4px; padding:6px 8px; border-radius:6px; background:#FEF3C7; border:2px solid #F59E0B; color:#92400E; font-size:0.8rem; font-weight:700;">⚠️ 🛠️ እርማት — አድሚን ይመድብ${o.correctionTechnician ? ' · ቀድሞ የሰራው: ' + escHtml(o.correctionTechnician) : (o.correctionTechUnavailable ? ' · ቀድሞ የሰራው የለም' : '')}${o.adminNote ? '<div style="font-weight:600; margin-top:2px;">📝 ' + escHtml(o.adminNote) + '</div>' : ''}</div>`;
 }
 function holdTagHtml(o) {
     if (o && o.needsAdminAssign && o.status === 'Pending' && !(o.scheduledTechnician && o.scheduledReleaseDate)) return corrAdminTagHtml(o);
@@ -1259,7 +1259,8 @@ function renderDashNewOrders() {
    ============================================================ */
 function loadOrders() {
     // ያልተመደቡ + ክፍት ስራ ብቻ (የቴክኒሻን ሁኔታ ለማወቅ) — ሙሉ ታሪክ አይጫንም
-    db.collection('orders').where('status', 'in', ['Pending', 'Assigned', 'NotToday']).onSnapshot((snapshot) => {
+    return db.collection('orders').where('status', 'in', ['Pending', 'Assigned', 'NotToday']).onSnapshot((snapshot) => {
+        _ordersFirstSnap = true;
         allOrders = [];
         snapshot.forEach(doc => { const d = doc.data(); d.id = doc.id; allOrders.push(d); });
         if (ordersFirstLoadDone) {
@@ -1268,7 +1269,12 @@ function loadOrders() {
             });
         } else { ordersFirstLoadDone = true; }
         renderDashNewOrders();
-    }, (e) => { console.warn('orders listener', e); showToast('❌ ትዕዛዞችን መጫን አልተቻለም: ' + e.message, 'error'); });
+    }, (e) => {
+        console.warn('orders listener', e);
+        // ቀደም ብሎ (ከመግባት ፍተሻ በፊት) የተጀመረ ከሆነ እና ፈቃድ ካልተገኘ ዝም ብሎ ይቆማል — HE.boot ከገባ በኋላ እንደገና ይጀምራል
+        if (_earlyStarted && !_bootReady) { try { stopData(); } catch (_) {} return; }
+        showToast('❌ ትዕዛዞችን መጫን አልተቻለም: ' + e.message, 'error');
+    });
 }
 /* 🟢 ቴክኒሻን «ነፃ ነኝ» ሲል በዚህ ገጽ ላይ ይታያል (staff.freeAnnouncedAt) */
 let freeSeen = new Map(), freeFirstLoad = true;
@@ -1302,7 +1308,7 @@ function notifyFreeAnnounce(t) {
    ============================================================ */
 let officeCallOrders = [];
 function loadOfficeCallApprovals() {
-    db.collection('orders').where('officeCallApproval', '==', 'pending').onSnapshot((snapshot) => {
+    return db.collection('orders').where('officeCallApproval', '==', 'pending').onSnapshot((snapshot) => {
         officeCallOrders = [];
         snapshot.forEach(doc => { const d = doc.data(); d.id = doc.id; if (d.status === 'PriceNotAgreed') officeCallOrders.push(d); });
         renderOfficeCalls();
@@ -1350,7 +1356,7 @@ async function approveOfficeCall(orderId) {
     } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'ማጽደቅ አልተቻለም'), 'error'); }
 }
 function loadTechnicians() {
-    db.collection('staff').onSnapshot((snapshot) => {
+    return db.collection('staff').onSnapshot((snapshot) => {
         allTechnicians = [];
         snapshot.forEach(doc => {
             const d = doc.data(); d.id = doc.id;
@@ -1369,7 +1375,7 @@ function loadTechnicians() {
 }
 function listenRankReset() {
     try {
-        db.collection('settings').doc('rank_reset').onSnapshot((doc) => {
+        return db.collection('settings').doc('rank_reset').onSnapshot((doc) => {
             const v = doc.exists ? doc.data().resetAt : null;
             const ms = toMs(v);
             techRankResetAt = ms ? new Date(ms) : null;
@@ -1381,7 +1387,7 @@ function loadDailyReports() {
     // ለራንክ — ባለፉት 30 ቀናት ብቻ
     const c = new Date(); c.setDate(c.getDate() - TECH_RANK_DAYS);
     const _from = getDateKey(c) < MISS_RULE_START ? getDateKey(c) : MISS_RULE_START; // ሪፖርት ያላደረጉ ቀናትን ለመፈተሽ ከህጉ መጀመሪያ ጀምሮ
-    db.collection('dailyReports').where('dateKey', '>=', _from).onSnapshot((snapshot) => {
+    return db.collection('dailyReports').where('dateKey', '>=', _from).onSnapshot((snapshot) => {
         allDailyReports = [];
         snapshot.forEach(doc => { const d = doc.data(); d.id = doc.id; allDailyReports.push(d); });
         allDailyReportsLoaded = true;
@@ -1389,16 +1395,40 @@ function loadDailyReports() {
     }, (e) => console.warn('dailyReports listener', e));
 }
 
+/* ⚡ ፈጣን ጅማሬ (ይህ ገጽ ብቻ) — ገጹ እንደተከፈተ ዳታውን ከሰርቨር ወዲያውኑ ያነባል፦
+   • ቀድሞ HE.boot የ Worker session ማደሻ + ፈቃድ ፍተሻ እስኪጨርስ (ተከታታይ 2–3 ጥሪዎች) ይጠብቅ ነበር፤ አሁን የተቀመጠ session ካለ ከ Firebase መግቢያ በኋላ ወዲያው ይጀምራል።
+   • ዋናው የትዕዛዞች ዝርዝር መጀመሪያ ይነበባል፤ ከባዱ ዳታ (30 ቀን ሪፖርቶች) ትዕዛዞቹ ከታዩ በኋላ ይጫናል — ትዕዛዞቹን አያዘገይም። */
+let _earlyStarted = false, _bootReady = false, _dataStarted = false, _ordersFirstSnap = false;
+const _unsubs = [];
+function stopData() { while (_unsubs.length) { try { _unsubs.pop()(); } catch (e) {} } _dataStarted = false; _earlyStarted = false; ordersFirstLoadDone = false; freeFirstLoad = true; }   // እንደገና ሲጀምር ያሉትን ትዕዛዞች እንደ «አዲስ» አይቆጥርም
+function startData() {
+    if (_dataStarted) return;
+    _dataStarted = true;
+    const keep = (u) => { if (typeof u === 'function') _unsubs.push(u); };
+    keep(loadOrders());              // 1️⃣ ዋናው ዝርዝር — መጀመሪያ
+    keep(loadOfficeCallApprovals());
+    keep(loadTechnicians());         // 2️⃣ ቴክኒሻኖች (ነፃ ነኝ / ሁኔታ)
+    keep(listenRankReset());
+    // 3️⃣ ከባዱ — ትዕዛዞች ከታዩ በኋላ (ወይም ቢበዛ በ 2.5 ሰከንድ)
+    let started = false;
+    const heavy = () => { if (started || !_dataStarted) return; started = true; keep(loadDailyReports()); };
+    const t0 = Date.now();
+    const iv = setInterval(() => { if (_ordersFirstSnap || Date.now() - t0 > 2500 || !_dataStarted) { clearInterval(iv); heavy(); } }, 100);
+}
+// 🚀 ከ boot በፊት፦ የተቀመጠ session ካለ ከ Firebase መግቢያ (authReady) በኋላ ወዲያው ይጀምራል
+try {
+    if (typeof heGetSession === 'function' && heGetSession() && typeof authReady !== 'undefined') {
+        authReady.then(() => { if (!_dataStarted && !_bootReady) { _earlyStarted = true; startData(); } }).catch(() => {});
+    }
+} catch (e) { console.warn('early start skipped', e); }
+
 HE.boot(() => {
+    _bootReady = true;
     try { if ('Notification' in window && Notification.permission === 'granted') document.getElementById('notifyBtn').style.display = 'none'; } catch (e) {}
     document.getElementById('orderSearch').addEventListener('input', renderDashNewOrders);
     document.getElementById('sourceFilter').addEventListener('change', renderDashNewOrders);
     setInterval(function () { try { renderDashNewOrders(); } catch (e) {} }, 60000); // ⏰ የቀጠሮ ሰዓት ሲደርስ ስራው ከ«ቀጠሮ» ወደ ዋናው ዝርዝር ፊት ይወጣል
-    loadOrders();
-    loadOfficeCallApprovals();
-    loadTechnicians();
-    loadDailyReports();
-    listenRankReset();
+    startData();   // ቀድሞ ካልተጀመረ (ለምሳሌ አዲስ መግቢያ) አሁን ይጀምራል
 }, { title: 'አዲስ ትዕዛዞች — የአድሚን መግቢያ', page: 'newOrders' });
 </script>
 <script src="he-update.js" defer></script>
