@@ -44,6 +44,10 @@
 .var-row.out{opacity:.45;pointer-events:none}
 .sale-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-light,#e2e8f0)}
 .sale-row.cx{opacity:.5;text-decoration:line-through}
+.status-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:700;white-space:nowrap}
+.status-active{background:#DCFCE7;color:#166534}.status-expired{background:#FEE2E2;color:#991B1B}.status-expiring{background:#FEF9C3;color:#92400E}
+#inventoryBody td,#inventoryBody th{vertical-align:middle}
+html[data-theme="dark"] .status-active{background:rgba(22,163,74,.22);color:#86efac}html[data-theme="dark"] .status-expired{background:rgba(220,38,38,.25);color:#fca5a5}html[data-theme="dark"] .status-expiring{background:rgba(217,119,6,.25);color:#fcd34d}
 </style>
 </head>
 <body>
@@ -58,6 +62,30 @@
     <div class="stats-grid" style="grid-template-columns:1fr 1fr;">
         <div class="stat-card"><div class="number" id="sTodayTotal" style="color:var(--success);">0 ብር</div><div class="label">የዛሬ ሽያጭ (የእርስዎ)</div></div>
         <div class="stat-card"><div class="number" id="sTodayCount">0</div><div class="label">የተሸጡ ብዛት</div></div>
+    </div>
+
+    <!-- 👑 አድሚን ብቻ — በአድሚን ገጽ ያለው የሱቅ ክፍል በሙሉ፦ የሁሉም ሻጮች ሽያጭ (ዛሬ + ያደረ) እና ሁሉም እቃ -->
+    <div class="card" id="admShopBox" style="display:none;">
+        <div class="card-header"><h3><i class="fas fa-chart-line"></i> 🏪 የሱቅ ሽያጭ — ሁሉም ሻጮች</h3><button type="button" class="btn btn-xs btn-outline" onclick="loadAdminDays()" title="አድስ">🔄</button></div>
+        <div class="stats-grid" style="grid-template-columns:1fr 1fr;">
+            <div class="stat-card" role="button" tabindex="0" onclick="openAdmDetail('today')" style="cursor:pointer;" title="ዝርዝር ለማየት ይጫኑ"><div class="number" id="admToday" style="color:#D97706;">0 ብር</div><div class="label">🏪 የዛሬ የሱቅ ሽያጭ</div><div class="label" id="admTodayNote" style="font-size:.7rem;opacity:.75;">0 እቃ</div></div>
+            <div class="stat-card" role="button" tabindex="0" onclick="openAdmDetail('overnight')" style="cursor:pointer;" title="ዝርዝር ለማየት ይጫኑ"><div class="number" id="admOvernight" style="color:#9A3412;">0 ብር</div><div class="label">🏪 ያደረ የሱቅ ሽያጭ (ትናንት)</div><div class="label" id="admOvernightNote" style="font-size:.7rem;opacity:.75;">0 እቃ</div></div>
+        </div>
+        <div id="admShopDetail" style="margin-top:10px;"></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.9rem;cursor:pointer;"><input type="checkbox" id="showAllItems" onchange="toggleShowAll()" style="width:auto;" /> 👁️ ሁሉንም እቃ አሳይ (የተደበቁ እና ያለቁ ጭምር)</label>
+    </div>
+
+    <!-- 📦 የእቃ አስተዳደር — በአድሚን ገጽ «እቃዎች» ክፍል ያለው ሁሉ፦ እቃ መጫን፣ ዋጋ/ብዛት ማስተካከል፣ ማሳየት/መደበቅ፣ መሰረዝ -->
+    <div class="card" id="invCard">
+        <div class="card-header"><h3><i class="fas fa-boxes"></i> 📦 የእቃ አስተዳደር</h3><button type="button" class="btn btn-success btn-sm" onclick="showAddPartModal()"><i class="fas fa-plus"></i> አዲስ እቃ</button></div>
+        <p class="text-muted" style="padding:0 4px 8px;font-size:.82rem;">💡 «ገበያ አሳይ» ያደረጓቸው እቃዎች በሱቅ እና ደንበኞች ገጽ ላይ ይታያሉ። 👁️ ደብቅ/አሳይ፣ ➕ ብዛት ጨምር፣ ✏️ አርም (ዋጋ፣ ሞዴል፣ ፎቶ)፣ 🗑️ ሰርዝ።</p>
+        <div class="shop-tools"><input id="invSearch" type="search" placeholder="🔍 እቃ ፈልግ (ስም / ቁጥር / ብራንድ / ሞዴል / ምድብ)" oninput="renderInventory()" /></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>ፎቶ</th><th>ስም</th><th>ቁጥር</th><th>ምድብ</th><th>ሁኔታ</th><th>ብዛት</th><th>ክምችት</th><th>ዋጋ</th><th>🛍️ ገበያ</th><th>እርምጃ</th></tr></thead>
+                <tbody id="inventoryBody"><tr><td colspan="10" class="text-center text-muted">እየጫነ ነው...</td></tr></tbody>
+            </table>
+        </div>
     </div>
 
     <div class="card">
@@ -77,6 +105,7 @@
 
 <script>
 let items = [];
+let IS_ADMIN = false, showAll = false;
 const qtyDraft = {};
 let sellBusy = false;
 const fmt = (n) => (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -103,7 +132,7 @@ function renderItems() {
     // ዝርዝሩ ከመሳሉ በፊት የተጻፈ ብዛት እንዳይጠፋ
     document.querySelectorAll('#shopGrid [data-qty]').forEach(i => { qtyDraft[i.getAttribute('data-qty')] = i.value; });
     const hay = (i) => [i.name, i.partNumber, i.brand, i.model, i.category].concat(vsOf(i).map(v => [v.model, v.partNumber, v.type, v.brand].join(' '))).join(' ').toLowerCase();
-    const list = items.filter(i => (Number(i.quantity) || 0) > 0 && i.showInShop === true)
+    const list = items.filter(i => showAll || ((Number(i.quantity) || 0) > 0 && i.showInShop === true))
         .filter(i => !cat || i.category === cat)
         .filter(i => !q || hay(i).includes(q))
         .sort((a, b) => String(titleOf(a)).localeCompare(String(titleOf(b))));
@@ -115,7 +144,7 @@ function renderItems() {
         const img = urlOf(i.photoUrl) || FALLBACK_IMG;
         const vsAll = vsOf(i);
         const head = `<img src="${escHtml(img)}" alt="${escHtml(titleOf(i))}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" />
-            <h4>${escHtml(titleOf(i) || '—')}</h4>`;
+            <h4>${escHtml(titleOf(i) || '—')}</h4>${(showAll && (i.showInShop !== true || (Number(i.quantity) || 0) <= 0)) ? `<div class="stk low">${i.showInShop !== true ? '👁️ ከሱቅ ተደብቋል' : ''}${i.showInShop !== true && (Number(i.quantity) || 0) <= 0 ? ' · ' : ''}${(Number(i.quantity) || 0) <= 0 ? '⛔ አልቋል' : ''}</div>` : ''}`;
         if (!vsAll.length) {
             const left = Number(i.quantity) || 0;
             const price = Number(i.sellingPrice) || 0;
@@ -130,7 +159,7 @@ function renderItems() {
             </div></div>`;
         }
         // 🧩 ሞዴሎች ያሉት እቃ
-        const vs = vsAll.filter(v => (Number(v.qty) || 0) > 0);
+        const vs = showAll ? vsAll : vsAll.filter(v => (Number(v.qty) || 0) > 0);
         const open = openItems.has(i.id);
         const selId = selVar[i.id];
         const sel = vs.find(v => String(v.id) === String(selId));
@@ -158,7 +187,7 @@ function renderItems() {
 }
 function fillCats() {
     const sel = document.getElementById('shopCat'); const cur = sel.value;
-    const cats = [...new Set(items.filter(i => i.showInShop === true && (Number(i.quantity) || 0) > 0).map(i => i.category).filter(Boolean))].sort();
+    const cats = [...new Set(items.filter(i => showAll || (i.showInShop === true && (Number(i.quantity) || 0) > 0)).map(i => i.category).filter(Boolean))].sort();
     sel.innerHTML = '<option value="">ሁሉም ዓይነት</option>' + cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
     if (cats.includes(cur)) sel.value = cur;
 }
@@ -200,11 +229,12 @@ async function sell(id) {
 
 async function loadSales() {
     try {
-        const r = await callWorker('shopSalesToday', {});
+        const r = await callWorker('shopSalesToday', IS_ADMIN ? { all: true } : {});
         if (!r || !r.ok) return;
         const sales = r.sales || [];
         const live = sales.filter(s => s.status === 'sold');
         document.getElementById('sTodayTotal').textContent = fmt(live.reduce((a, s) => a + (Number(s.total) || 0), 0)) + ' ብር';
+        if (IS_ADMIN) { admDays[0] = { key: r.date, sales }; renderAdmCards(); }
         document.getElementById('sTodayCount').textContent = live.reduce((a, s) => a + (Number(s.qty) || 0), 0);
         const box = document.getElementById('salesList');
         if (!sales.length) { box.innerHTML = '<p class="text-muted text-center">ምንም ሽያጭ የለም</p>'; return; }
@@ -213,7 +243,7 @@ async function loadSales() {
             const time = t && !isNaN(t) ? t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
             const cx = s.status !== 'sold';
             return `<div class="sale-row ${cx ? 'cx' : ''}">
-                <div style="flex:1;min-width:0"><b>${escHtml(s.itemName)}</b> × ${escHtml(s.qty)} <span class="text-muted" style="font-size:.8rem">${escHtml(time)}</span></div>
+                <div style="flex:1;min-width:0"><b>${escHtml(s.itemName)}</b> × ${escHtml(s.qty)} <span class="text-muted" style="font-size:.8rem">${escHtml(time)}${IS_ADMIN && s.staff ? ' · 👤 ' + escHtml(s.staff) : ''}</span></div>
                 <div style="font-weight:700;white-space:nowrap">${fmt(s.total)} ብር</div>
                 ${cx ? '<span class="text-muted" style="font-size:.8rem">ተመልሷል</span>' : `<button class="btn btn-xs btn-outline" data-cancel="${escHtml(s.id)}" title="ስህተት ከሆነ መልስ">↩️ መልስ</button>`}
             </div>`;
@@ -229,6 +259,408 @@ async function cancelSale(id) {
     loadSales();
 }
 
+
+// ============================================================
+// 👑 አድሚን — የሱቅ ክፍል በሙሉ፦ የሁሉም ሻጮች የዛሬ + ያደረ (ትናንት እና ያለፉ 6 ቀናት) ሽያጭ፣ በሻጭ ድምር፣ እና ሁሉም እቃ
+// ============================================================
+let admDays = [];     // admDays[0] = ዛሬ ፣ admDays[1] = ትናንት ፣ … [7]
+let admDetailKind = '';
+function admSum(sales) {
+    const live = (sales || []).filter(s => s.status === 'sold');
+    return { total: live.reduce((a, s) => a + (Number(s.total) || 0), 0), items: live.reduce((a, s) => a + (Number(s.qty) || 0), 0), cancelled: (sales || []).length - live.length, live };
+}
+function renderAdmCards() {
+    if (!IS_ADMIN) return;
+    const t = admSum((admDays[0] || {}).sales), y = admSum((admDays[1] || {}).sales);
+    document.getElementById('admToday').textContent = fmt(t.total) + ' ብር';
+    document.getElementById('admTodayNote').textContent = t.items + ' እቃ' + (t.cancelled ? ' · ' + t.cancelled + ' ተመልሷል' : '');
+    document.getElementById('admOvernight').textContent = fmt(y.total) + ' ብር';
+    document.getElementById('admOvernightNote').textContent = y.items + ' እቃ' + (y.cancelled ? ' · ' + y.cancelled + ' ተመልሷል' : '');
+    if (admDetailKind) openAdmDetail(admDetailKind, true);
+}
+async function loadAdminDays() {
+    if (!IS_ADMIN) return;
+    try {
+        const res = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(n => callWorker('shopSalesToday', { all: true, daysAgo: n }).catch(() => null)));
+        res.forEach((r, n) => { if (r && r.ok) admDays[n] = { key: r.date, sales: r.sales || [] }; });
+        renderAdmCards();
+    } catch (e) { console.warn('admin days failed', e); }
+}
+function admDayBlock(d, label, canCancel) {
+    const sum = admSum(d.sales);
+    const bySeller = {};
+    sum.live.forEach(s => { const k = s.staff || '—'; (bySeller[k] = bySeller[k] || { total: 0, items: 0 }); bySeller[k].total += Number(s.total) || 0; bySeller[k].items += Number(s.qty) || 0; });
+    const sellers = Object.keys(bySeller).map(k => `<span class="text-muted" style="font-size:.8rem;">👤 ${escHtml(k)}: <b>${fmt(bySeller[k].total)}</b> ብር (${bySeller[k].items})</span>`).join(' · ');
+    const rows = (d.sales || []).map(s => {
+        const t = s.at ? new Date(s.at) : null;
+        const time = t && !isNaN(t) ? t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        const cx = s.status !== 'sold';
+        return `<div class="sale-row ${cx ? 'cx' : ''}"><div style="flex:1;min-width:0"><b>${escHtml(s.itemName)}</b> × ${escHtml(s.qty)} <span class="text-muted" style="font-size:.8rem">${escHtml(time)}${s.staff ? ' · 👤 ' + escHtml(s.staff) : ''}</span></div><div style="font-weight:700;white-space:nowrap">${fmt(s.total)} ብር</div>${cx ? '<span class="text-muted" style="font-size:.8rem">ተመልሷል</span>' : (canCancel ? `<button class="btn btn-xs btn-outline" data-cancel="${escHtml(s.id)}" title="ስህተት ከሆነ መልስ">↩️ መልስ</button>` : '')}</div>`;
+    }).join('');
+    return `<div style="border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:8px 10px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>${escHtml(label)} <span class="text-muted" style="font-weight:400;font-size:.8rem;">${escHtml(d.key || '')}</span></b><b style="color:#D97706;">${fmt(sum.total)} ብር · ${sum.items} እቃ</b></div>
+        ${sellers ? `<div style="margin:4px 0;">${sellers}</div>` : ''}
+        ${rows || '<div class="text-muted" style="font-size:.85rem;">ምንም ሽያጭ የለም</div>'}</div>`;
+}
+function openAdmDetail(kind, keep) {
+    const box = document.getElementById('admShopDetail'); if (!box) return;
+    if (!keep && admDetailKind === kind) { admDetailKind = ''; box.innerHTML = ''; return; }   // ደግሞ ሲነካ ይዘጋል
+    admDetailKind = kind;
+    let h = '';
+    if (kind === 'today') {
+        h = '<h4 style="margin:0 0 8px;">🏪 የዛሬ የሱቅ ሽያጭ — ሁሉም ሻጮች</h4>' + admDayBlock(admDays[0] || { sales: [] }, 'ዛሬ', true);
+    } else {
+        h = '<h4 style="margin:0 0 8px;">🏪 ያደረ የሱቅ ሽያጭ (ትናንት እና ያለፉ 6 ቀናት)</h4>';
+        const all = admSum([].concat(...[1, 2, 3, 4, 5, 6, 7].map(n => ((admDays[n] || {}).sales || []))));
+        h += `<div style="text-align:right;font-weight:700;margin-bottom:6px;">ጠቅላላ፦ ${fmt(all.total)} ብር · ${all.items} እቃ</div>`;
+        for (let n = 1; n <= 7; n++) h += admDayBlock(admDays[n] || { sales: [] }, n === 1 ? 'ትናንት (ያደረ)' : n + ' ቀን በፊት', false);
+    }
+    box.innerHTML = h;
+}
+function toggleShowAll() {
+    showAll = !!document.getElementById('showAllItems').checked;
+    fillCats(); renderItems();
+}
+
+
+// ============================================================
+// 📦 የእቃ አስተዳደር — ከአድሚን ገጽ «እቃዎች» ክፍል ጋር አንድ ኮድ (እቃ መጫን፣ ዋጋ/ብዛት/ሞዴል ማስተካከል፣ ማሳየት/መደበቅ፣ መሰረዝ)
+// ============================================================
+let allInventory = [];
+        function heActorName() {
+            // 👤 በ እንቅስቃሴ መዝገብ የሚገባ ስም — የገባው አድሚን በራሱ ስም። ስሙ አጠቃላይ («አስተዳዳሪ») ከሆነ በስልኩ የመጨረሻ 4 ዲጂት ይለያል
+            try {
+                const s = (typeof heGetSession === 'function') ? heGetSession() : null;
+                if (s && s.staff) {
+                    const n = String(s.staff.name || '').trim();
+                    const generic = !n || /^(አስተዳዳሪ|አስተዳደር|አድሚን|admin)$/i.test(n);
+                    if (generic && s.staff.role === 'admin') {
+                        const ph = String(s.staff.phone || '').replace(/\D/g, '').slice(-4);
+                        return 'አስተዳዳሪ' + (ph ? ' (' + ph + ')' : '');
+                    }
+                    if (n) return n;
+                }
+            } catch (e) {}
+            return 'አስተዳዳሪ';
+        }
+        function renderInventory() {
+            const body = document.getElementById('inventoryBody');
+            if (!body) return;
+            const _q = ((document.getElementById('invSearch') || {}).value || '').trim().toLowerCase();
+            const _list = allInventory.filter(i => !_q || [i.name, i.partNumber, i.brand, i.model, i.category].concat((Array.isArray(i.variants) ? i.variants : []).map(v => [v.model, v.partNumber, v.type, v.brand].join(' '))).join(' ').toLowerCase().includes(_q))
+                .sort((x, y) => String(x.name || x.model || x.brand || '').localeCompare(String(y.name || y.model || y.brand || '')));
+            if (_list.length === 0) {
+                body.innerHTML = '<tr><td colspan="10" class="text-center text-muted">ምንም እቃ የለም</td></tr>';
+                return;
+            }
+            let html = '';
+            _list.forEach(item => {
+                const statusClass = item.quantity <= 0 ? 'status-expired' :
+                    item.quantity <= item.minStock ? 'status-expiring' : 'status-active';
+                const statusText = item.quantity <= 0 ? '❌ አልቀረም' :
+                    item.quantity <= item.minStock ? '⚠️ ዝቅተኛ' : '✅ በቂ';
+                const conditionLabel = item.condition === 'used' ? '♻️ ያገለገለ' : '🆕 አዲስ';
+                const thumb = item.photoUrl
+                    ? `<img src="${String(item.photoUrl).match(/https?:\/\/[^\s"'<>]+/)?.[0]?.replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;') || ''}" style="width:40px; height:40px; object-fit:cover; border-radius:6px;" onerror="this.style.display='none'" />`
+                    : '<i class="fas fa-image text-muted"></i>';
+                const shopBadge = item.showInShop
+                    ? '<span style="color:var(--success); font-weight:600;">✅ ይታያል</span>'
+                    : '<span class="text-muted">— የለም</span>';
+
+                html += `<tr>
+                    <td>${thumb}</td>
+                    <td><strong>${escHtml(item.name || item.model || item.brand || '—')}</strong>${Array.isArray(item.variants) && item.variants.length ? `<br><span class="text-muted" style="font-size:0.72rem;">🧩 ${item.variants.length} ሞዴል</span>` : ''}${item.condition === 'used' && item.usedSince ? `<br><span class="text-muted" style="font-size:0.72rem;">ከ ${item.usedSince} ጀምሮ</span>` : ''}</td>
+                    <td>${item.partNumber || '—'}</td>
+                    <td>${item.category || '—'}</td>
+                    <td>${conditionLabel}</td>
+                    <td>${item.quantity || 0}</td>
+                    <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                    <td>${item.sellingPrice ? item.sellingPrice + ' ብር' : '—'}</td>
+                    <td>${shopBadge}</td>
+                    <td>
+                        <button class="btn btn-xs btn-primary" onclick="editInventory('${item.id}')"><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-xs btn-success" onclick="restockInventory('${item.id}')" title="ብዛት ጨምር"><i class="fas fa-plus"></i></button>
+                        <button class="btn btn-xs ${item.showInShop ? 'btn-secondary' : 'btn-success'}" onclick="toggleShopVisibility('${item.id}', ${item.showInShop ? 'false' : 'true'})" title="${item.showInShop ? 'ከሱቅ ደብቅ' : 'በሱቅ አሳይ'}"><i class="fas ${item.showInShop ? 'fa-eye' : 'fa-eye-slash'}"></i></button>
+                        <button class="btn btn-xs btn-danger" onclick="deleteInventory('${item.id}')"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            });
+            body.innerHTML = html;
+        }
+
+        function showAddPartModal() {
+            openPartModal(null);
+        }
+
+        // ✅ NEW: አዲስ/አርም ለሁለቱም የሚያገለግል አንድ ቅፅ - Spare Parts Catalog + Used Items Marketplace
+        function openPartModal(item) {
+            const isEdit = !!item;
+            const bodyHTML = `
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ስም <span class="text-muted" style="font-weight:400;">(አማራጭ)</span></label>
+                        <input type="text" id="newPartName" placeholder="የእቃ ስም (ለምሳሌ የፍሪጅ ሞተር)" value="${escHtml(item?.name || '')}" />
+                    </div>
+                    <div class="form-group">
+                        <label>ቁጥር <span class="text-muted" style="font-weight:400;">(አማራጭ)</span></label>
+                        <input type="text" id="newPartNumber" placeholder="የእቃ ቁጥር" value="${escHtml(item?.partNumber || '')}" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ብራንድ <span class="text-muted" style="font-weight:400;">(አማራጭ — በሱቅ ይታያል)</span></label>
+                        <input type="text" id="newPartBrand" placeholder="ለምሳሌ: LG, Samsung" value="${escHtml(item?.brand || '')}" />
+                    </div>
+                    <div class="form-group">
+                        <label>ሞዴል <span class="text-muted" style="font-weight:400;">(አማራጭ — በሱቅ ይታያል)</span></label>
+                        <input type="text" id="newPartModel" placeholder="ለምሳሌ: 1/2 HP" value="${escHtml(item?.model || '')}" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ምድብ</label>
+                        <input type="text" id="newPartCategory" placeholder="ለም: ሞተር, ቦርድ" value="${item?.category || ''}" />
+                    </div>
+                    <div class="form-group">
+                        <label>ብዛት</label>
+                        <input type="number" id="newPartQuantity" placeholder="ብዛት" value="${item?.quantity ?? 0}" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ዝቅተኛ ማስጠንቀቂያ</label>
+                        <input type="number" id="newPartMinStock" placeholder="ዝቅተኛ ብዛት" value="${item?.minStock ?? 5}" />
+                    </div>
+                    <div class="form-group">
+                        <label>የሽያጭ ዋጋ</label>
+                        <input type="number" id="newPartPrice" placeholder="ዋጋ በብር" step="0.01" value="${item?.sellingPrice ?? ''}" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>የፎቶ ሊንክ (URL) * <span class="text-muted" style="font-weight:400;">(ግዴታ)</span></label>
+                        <input type="text" id="newPartPhoto" placeholder="https://..." value="${escHtml(item?.photoUrl || '')}" />
+                    </div>
+                    <div class="form-group">
+                        <label>ሁኔታ</label>
+                        <select id="newPartCondition" onchange="document.getElementById('usedSinceRow').style.display = this.value === 'used' ? 'grid' : 'none';">
+                            <option value="new" ${!item || item.condition !== 'used' ? 'selected' : ''}>🆕 አዲስ</option>
+                            <option value="used" ${item?.condition === 'used' ? 'selected' : ''}>♻️ ያገለገለ</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row" id="usedSinceRow" style="display:${item?.condition === 'used' ? 'grid' : 'none'};">
+                    <div class="form-group">
+                        <label>ከመቼ ጀምሮ ጥቅም ላይ ውሏል</label>
+                        <input type="text" id="newPartUsedSince" placeholder="ለምሳሌ: 2016 ዓ.ም" value="${item?.usedSince || ''}" />
+                    </div>
+                    <div class="form-group">
+                        <label>የ እቃው ሁኔታ ማብራሪያ</label>
+                        <input type="text" id="newPartConditionNote" placeholder="ለምሳሌ: ትንሽ ጭረት አለው፣ በደንብ ይሰራል" value="${item?.conditionNote || ''}" />
+                    </div>
+                </div>
+                <div class="form-row" style="display:block;">
+                    <div style="font-weight:700; margin:6px 0 2px;">🧩 ሞዴሎች <span class="text-muted" style="font-weight:400; font-size:0.8rem;">(አማራጭ)</span></div>
+                    <div class="text-muted" style="font-size:0.78rem; margin-bottom:6px;">በአንድ ፎቶ ስር ብዙ ሞዴል ለማስገባት (ለምሳሌ የፍሪጅ ሞተር ፎቶ፣ ሞዴሎቹ 1/2 HP፣ 1/3 HP…)። እያንዳንዱ ሞዴል የራሱ ቁጥር፣ አይነት፣ ብዛት እና ዋጋ ይኖረዋል። ሞዴል ካስገቡ የእቃው ጠቅላላ ብዛት እና ዝቅተኛው ዋጋ ከሞዴሎች በራስ-ሰር ይሰላል።</div>
+                    <div id="partVarList"></div>
+                    <button type="button" class="btn btn-xs btn-outline" onclick="admVarAddRow()"><i class="fas fa-plus"></i> ሞዴል ጨምር</button>
+                </div>
+                <div class="form-row">
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:500;">
+                        <input type="checkbox" id="newPartShowInShop" ${item?.showInShop ? 'checked' : ''} style="width:auto;" />
+                        🛍️ ለደንበኞች ገበያ (ሱቅ) ውስጥ አሳይ
+                    </label>
+                </div>
+                <button class="btn btn-success" onclick="${isEdit ? `updateInventory('${item.id}')` : 'addInventory()'}"><i class="fas fa-save"></i> ያስቀምጡ</button>
+            `;
+            openModal(isEdit ? '✏️ እቃ አርም' : '📦 አዲስ እቃ', bodyHTML);
+            try { (Array.isArray(item && item.variants) ? item.variants : []).forEach(v => admVarAddRow(v)); admVarSync(); } catch (e) { console.warn('variants init', e); }
+        }
+
+        // ============================================================
+        // 🧩 የሱቅ እቃ ሞዴሎች — በአንድ ፎቶ ስር ብዙ ሞዴል (እያንዳንዱ የራሱ ቁጥር፣ አይነት፣ ብራንድ፣ ብዛት፣ ዋጋ)
+        //    inventory.variants = [{ id, model, partNumber, type, brand, qty, price }]
+        //    ሞዴል ካለ፦ quantity = የሞዴሎች ብዛት ድምር፣ sellingPrice = ዝቅተኛው ዋጋ (ድሮ የነበሩ ገጾች እንዳይበላሹ)
+        // ============================================================
+        function admVarAddRow(v) {
+            const box = document.getElementById('partVarList'); if (!box) return;
+            v = v || {};
+            const id = v.id || ('v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+            const inp = (cls, ph, val, extra) => `<input class="${cls}" placeholder="${ph}" value="${escHtml(val == null ? '' : val)}" ${extra || ''} style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.85rem;" />`;
+            const div = document.createElement('div');
+            div.className = 'admVarRow'; div.setAttribute('data-vid', id);
+            div.style.cssText = 'display:grid; grid-template-columns:repeat(2,1fr); gap:6px; padding:8px; border:1px solid var(--border); border-radius:8px; margin-bottom:6px; background:var(--bg-secondary, transparent);';
+            div.innerHTML = inp('vModel', 'ሞዴል (ለምሳሌ 1/2 HP)', v.model) + inp('vNumber', 'ቁጥር', v.partNumber) + inp('vType', 'አይነት', v.type) + inp('vBrand', 'ብራንድ', v.brand)
+                + inp('vQty', 'ብዛት', v.qty, 'type="number" min="0" step="1" inputmode="numeric" oninput="admVarSync()"')
+                + inp('vPrice', 'ዋጋ (ብር)', v.price, 'type="number" min="0" step="0.01" inputmode="decimal" oninput="admVarSync()"')
+                + '<button type="button" class="btn btn-xs btn-danger" style="grid-column:1/-1;" onclick="this.closest(\'.admVarRow\').remove(); admVarSync();"><i class="fas fa-trash"></i> ይህን ሞዴል ሰርዝ</button>';
+            box.appendChild(div);
+            admVarSync();
+        }
+        function admReadVariants() {
+            const out = [];
+            document.querySelectorAll('#partVarList .admVarRow').forEach(r => {
+                const g = (c) => String((r.querySelector('.' + c) || {}).value || '').trim();
+                const model = g('vModel'), partNumber = g('vNumber'), type = g('vType'), brand = g('vBrand');
+                const qRaw = g('vQty'), pRaw = g('vPrice');
+                if (!model && !partNumber && !type && !brand && !qRaw && !pRaw) return;   // ባዶ ረድፍ አይቀመጥም
+                out.push({ id: r.getAttribute('data-vid') || ('v' + Date.now().toString(36)), model, partNumber, type, brand, qty: Math.max(0, parseInt(qRaw, 10) || 0), price: Math.max(0, parseFloat(pRaw) || 0) });
+            });
+            return out;
+        }
+        function admVarSync() {
+            const vs = admReadVariants();
+            const q = document.getElementById('newPartQuantity'), pr = document.getElementById('newPartPrice');
+            if (!q || !pr) return;
+            if (vs.length) {
+                const prices = vs.map(v => v.price).filter(x => x > 0);
+                q.value = vs.reduce((n, v) => n + v.qty, 0);
+                pr.value = prices.length ? Math.min(...prices) : '';
+                q.disabled = true; pr.disabled = true;
+                q.title = pr.title = 'ከሞዴሎች በራስ-ሰር ይሰላል';
+            } else { q.disabled = false; pr.disabled = false; q.title = pr.title = ''; }
+        }
+        function readPartFormFields() {
+            const variants = admReadVariants();
+            const base = {
+                name: document.getElementById('newPartName').value.trim(),
+                partNumber: document.getElementById('newPartNumber').value.trim(),
+                category: document.getElementById('newPartCategory').value.trim() || '—',
+                quantity: parseInt(document.getElementById('newPartQuantity').value) || 0,
+                minStock: parseInt(document.getElementById('newPartMinStock').value) || 5,
+                sellingPrice: parseFloat(document.getElementById('newPartPrice').value) || 0,
+                photoUrl: document.getElementById('newPartPhoto').value.trim(),
+                condition: document.getElementById('newPartCondition').value,
+                usedSince: document.getElementById('newPartUsedSince').value.trim(),
+                conditionNote: document.getElementById('newPartConditionNote').value.trim(),
+                showInShop: document.getElementById('newPartShowInShop').checked,
+                brand: document.getElementById('newPartBrand').value.trim(),
+                model: document.getElementById('newPartModel').value.trim(),
+                variants
+            };
+            if (variants.length) {   // ሞዴሎች ካሉ ጠቅላላ ብዛት እና ዝቅተኛ ዋጋ ከነሱ ይሰላል
+                const prices = variants.map(v => v.price).filter(x => x > 0);
+                base.quantity = variants.reduce((n, v) => n + v.qty, 0);
+                base.sellingPrice = prices.length ? Math.min(...prices) : 0;
+            }
+            return base;
+        }
+
+        // ፎቶ ብቻ ግዴታ ነው — ሌላው ሁሉ አማራጭ
+        const admHasPhotoUrl = (v) => /https?:\/\/[^\s"'<>]+/.test(String(v || ''));
+        const admInvTitle = (f) => f.name || f.model || f.brand || (f.category && f.category !== '—' ? f.category : '') || 'እቃ';
+        async function addInventory() {
+            const fields = readPartFormFields();
+            if (!admHasPhotoUrl(fields.photoUrl)) {
+                showToast('እባክዎ የፎቶ ሊንክ (https://...) ያስገቡ — ፎቶ ግዴታ ነው', 'error');
+                return;
+            }
+
+            try {
+                await db.collection('inventory').add({
+                    ...fields,
+                    createdAt: new Date()
+                });
+                await db.collection('activity').add({
+                    user: heActorName(),
+                    action: 'add_inventory',
+                    details: `${admInvTitle(fields)}${fields.partNumber ? ' (' + fields.partNumber + ')' : ''}${fields.variants && fields.variants.length ? ' — ' + fields.variants.length + ' ሞዴል' : ''} ተጨምሯል`,
+                    timestamp: new Date()
+                });
+                showToast(`✅ ${admInvTitle(fields)} ተጨምሯል`, 'success');
+                closeModal();
+            } catch (error) {
+                showToast('❌ ' + error.message, 'error');
+            }
+        }
+
+        // ✅ NEW: እቃ ማርም (ቀድሞ ያልነበረ - ተጨምሯል)
+        function editInventory(id) {
+            const item = allInventory.find(i => i.id === id);
+            if (!item) {
+                showToast('❌ እቃው አልተገኘም', 'error');
+                return;
+            }
+            openPartModal(item);
+        }
+
+        async function updateInventory(id) {
+            const fields = readPartFormFields();
+            if (fields.showInShop && !admHasPhotoUrl(fields.photoUrl)) {
+                showToast('በሱቅ ውስጥ ለሚታይ እቃ ፎቶ (https://...) ግዴታ ነው', 'error');
+                return;
+            }
+            try {
+                await db.collection('inventory').doc(id).update({
+                    ...fields,
+                    updatedAt: new Date()
+                });
+                await db.collection('activity').add({
+                    user: heActorName(),
+                    action: 'update_inventory',
+                    details: `${admInvTitle(fields)}${fields.partNumber ? ' (' + fields.partNumber + ')' : ''}${fields.variants && fields.variants.length ? ' — ' + fields.variants.length + ' ሞዴል' : ''} ተስተካክሏል`,
+                    timestamp: new Date()
+                });
+                showToast(`✅ ${admInvTitle(fields)} ተስተካክሏል`, 'success');
+                closeModal();
+            } catch (error) {
+                showToast('❌ ' + error.message, 'error');
+            }
+        }
+
+        // ➕ ነባር እቃ ላይ ብዛት መጨመር (አዲስ እቃ ሲገባ) — ተደብቆ የነበረ (ያለቀ) እቃ ብዛት ሲጨመርለት እንደገና በሱቅ ይታያል
+        function restockInventory(id) {
+            const item = allInventory.find(i => i.id === id);
+            if (!item) { showToast('❌ እቃው አልተገኘም', 'error'); return; }
+            if (Array.isArray(item.variants) && item.variants.length) { showToast('🧩 ይህ እቃ ሞዴሎች አሉት — ብዛቱን በ«አርም» ቅጽ ውስጥ በየሞዴሉ ይቀይሩ', 'info'); openPartModal(item); return; }
+            const nm = String(item.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            openModal('➕ ብዛት ጨምር', `<p><b>${nm}</b><br><span class="text-muted">አሁን ያለ ብዛት፦ ${item.quantity || 0}${item.showInShop ? '' : ' · 👁️ ከሱቅ ተደብቋል'}</span></p>
+                <label>የሚጨመር ብዛት</label><input type="number" id="restockQty" min="1" step="1" inputmode="numeric" value="1" style="width:100%">`,
+                `<button class="btn btn-outline" onclick="closeModal()">ተው</button> <button class="btn btn-success" onclick="saveRestock('${id}')"><i class="fas fa-plus"></i> ጨምር</button>`);
+            setTimeout(() => { const e = document.getElementById('restockQty'); if (e) { e.focus(); e.select(); } }, 60);
+        }
+        async function saveRestock(id) {
+            const n = Math.floor(Number((document.getElementById('restockQty') || {}).value));
+            if (!n || n < 1 || n > 100000) { showToast('ትክክለኛ ብዛት ያስገቡ', 'error'); return; }
+            const item = allInventory.find(i => i.id === id) || {};
+            try {
+                await db.collection('inventory').doc(id).update({
+                    quantity: firebase.firestore.FieldValue.increment(n),
+                    showInShop: true, autoHidden: false,
+                    updatedAt: new Date()
+                });
+                try { await db.collection('activity').add({ user: heActorName(), action: 'restock_inventory', details: `➕ ${item.name || ''} ላይ ${n} ተጨምሯል`, timestamp: new Date() }); } catch (e) {}
+                showToast(`✅ ${n} ተጨምሯል${item.showInShop ? '' : ' — በሱቅ ይታያል'}`, 'success');
+                closeModal();
+            } catch (error) { showToast('❌ ' + error.message, 'error'); }
+        }
+
+        async function deleteInventory(id) {
+            if (!confirm('ይህን እቃ መሰረዝ እርግጠኛ ነዎት?')) return;
+            try {
+                await db.collection('inventory').doc(id).delete();
+                showToast('✅ እቃ ተሰርዟል', 'success');
+            } catch (error) {
+                showToast('❌ ' + error.message, 'error');
+            }
+        }
+
+        // ✅ NEW: እቃውን ከመሰረዝ ይልቅ ከሱቅ መደበቅ/ማሳየት (👁️ አይን አይከን)
+        // ያለቀ/የተሸጠ እቃን ሙሉ በሙሉ ከመሰረዝ ይልቅ ከደንበኞች ሱቅ ብቻ መደበቅ ያስችላል፣
+        // መረጃው (ታሪክ፣ ዋጋ፣ ወዘተ) በ inventory ውስጥ እንዳለ ይቆያል።
+        async function toggleShopVisibility(id, makeVisible) {
+            try {
+                await db.collection('inventory').doc(id).update({
+                    showInShop: makeVisible,
+                    updatedAt: new Date()
+                });
+                showToast(makeVisible ? '✅ በሱቅ ውስጥ ይታያል' : '👁️ ከሱቅ ተደብቋል (አልተሰረዘም)', 'success');
+            } catch (error) {
+                showToast('❌ ' + error.message, 'error');
+            }
+        }
+
+
 document.addEventListener('click', (e) => {
     const tg = e.target.closest && e.target.closest('[data-toggle]'); if (tg) { const k = tg.getAttribute('data-toggle'); if (openItems.has(k)) openItems.delete(k); else openItems.add(k); renderItems(); return; }
     const pk = e.target.closest && e.target.closest('[data-pick]'); if (pk) { selVar[pk.getAttribute('data-pick')] = pk.getAttribute('data-vid'); renderItems(); return; }
@@ -236,10 +668,20 @@ document.addEventListener('click', (e) => {
     const c = e.target.closest && e.target.closest('[data-cancel]'); if (c) cancelSale(c.getAttribute('data-cancel'));
 });
 
-HE.boot(() => {
-    db.collection('inventory').where('showInShop', '==', true).onSnapshot((snap) => {
+HE.boot((staff) => {
+    IS_ADMIN = true;   // 🏪 የሱቅ ገጽ ፈቃድ ያለው ሁሉ (አድሚን እና የሱቅ ነጋዴ) ሙሉ የሱቅ አክሰስ አለው
+    if (IS_ADMIN) {
+        document.getElementById('admShopBox').style.display = '';
+        document.getElementById('sTodayTotal').nextElementSibling.textContent = 'የዛሬ ሽያጭ (ሁሉም ሻጮች)';
+        document.getElementById('salesList').closest('.card').querySelector('h3').innerHTML = '<i class="fas fa-receipt"></i> 🧾 የዛሬ ሽያጮች — ሁሉም ሻጮች';
+        loadAdminDays();
+        setInterval(loadAdminDays, 5 * 60000);
+    }
+    // አድሚን ሁሉንም እቃ (የተደበቁ/ያለቁ ጭምር) ማየት ስለሚችል ሙሉ ክምችቱን ያዳምጣል፤ ሌሎች በሱቅ የሚታዩትን ብቻ
+    (IS_ADMIN ? db.collection('inventory') : db.collection('inventory').where('showInShop', '==', true)).onSnapshot((snap) => {
         items = []; snap.forEach(d => { const x = d.data(); x.id = d.id; items.push(x); });
-        fillCats(); renderItems();
+        allInventory = items;
+        fillCats(); renderItems(); renderInventory();
     }, (e) => { console.warn('inventory listener', e); document.getElementById('shopGrid').innerHTML = '<p class="text-muted">እቃዎችን መጫን አልተቻለም</p>'; });
     loadSales();
     setInterval(loadSales, 60000);
