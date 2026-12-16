@@ -2367,6 +2367,7 @@ document.addEventListener('click', function (e) {
                         <button class="btn btn-outline btn-sm" onclick="opsBulkSelAll(true)">ሁሉንም ምረጥ</button>
                         <button class="btn btn-outline btn-sm" onclick="opsBulkSelAll(false)">አጽዳ</button>
                         <span id="opsBulkCount" class="text-muted" style="font-size:.8rem; align-self:center;">የተመረጡ፦ 0</span>
+                        <button class="btn btn-success btn-sm" onclick="opsFreeStaleAll()" title="ክፍት ስራ እና ያልተላከ ሪፖርት የሌላቸው ሆኖም «በስራ ላይ» የተባሉትን ሁሉ ነፃ ያደርጋል">🧹 የተቀረቀሩ «በስራ ላይ» ሁሉ ነፃ አድርግ</button>
                     </div>
                     <div id="opsBulkList" style="max-height:320px; overflow-y:auto; border:1px solid var(--border-light); border-radius:8px; padding:0 8px;"></div>
                     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
@@ -5094,6 +5095,18 @@ function techUniqueByName(list) {
                     </div>`;
                 })() : ''}
 
+                ${(t.status !== 'off-duty' && t.status !== 'free' && !jobs.length && !ovnJobs.length) ? (function () {
+                    // 🟢 ሰራተኛው «ነጻ ነኝ» ሳይነካ («ዛሬ አልወጣም» ተብሎ የሚታይ) ወይም ክፍት ስራ/ያልተላከ ሪፖርት ሳይኖረው «በስራ ላይ» ተብሎ የተቀረቀረ (አፑን ስላልከፈተ ራሱ ወደ ነጻ አልተቀየረም)
+                    const stale = t.status === 'working';
+                    const offMiss = missDays.length;
+                    return `<h4 style="margin:18px 0 6px;">🟢 ነፃ ማድረግ</h4>
+                    <div style="padding:10px;border:1px solid var(--border);border-radius:10px;font-size:.86rem;line-height:1.7;">
+                        ${stale ? '🔴 ሁኔታው «በስራ ላይ» ተብሎ ተመዝግቧል፤ ግን ክፍት ስራም ያልተላከ ሪፖርትም የለውም (ሰራተኛው አፑን ስላልከፈተ ራሱ ወደ «ነጻ» አልተቀየረም)።' : '⚪ ሰራተኛው «ነጻ ነኝ» አልነካም — ስለዚህ «ዛሬ አልወጣም» ተብሎ ይታያል።'}<br>
+                        ${offMiss ? `<span style="color:#B45309;font-size:.82rem;">📅 ሪፖርት ያላደረገባቸው ${offMiss} ቀን ነፃ ሲደረግ በራሱ ይቅር ይባላሉ።</span><br>` : ''}
+                        <button class="btn btn-success btn-sm" style="margin-top:6px;" onclick="opsFreeUp()">🟢 ነፃ አድርግ</button>
+                    </div>`;
+                })() : ''}
+
                 <h4 style="margin:18px 0 6px;">🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት (ነፃ ማድረግ)</h4>
                 ${(missDays.length || ovnJobs.length) ? `
                 <div style="font-size:.86rem;line-height:1.7;margin-bottom:6px;color:#B91C1C;">📋 ሪፖርት ያላደረገባቸው ቀናት፦ <b>${missDays.length}</b>${ovnJobs.length ? ` · 🌙 ያደረ ስራ ሪፖርት ያልተደረገ፦ <b>${ovnJobs.length}</b>` : ''}<br><span class="text-muted" style="font-size:.78rem;">ይህ ነው ሰራተኛውን «በስራ ላይ» (🔴) የሚያደርገው — ሪፖርት እስኪልክ «ነጻ» አይሆንም።</span></div>
@@ -5162,6 +5175,7 @@ function techUniqueByName(list) {
             if (ok) {
                 await opsLog('admin_return_jobs', '↩️ ' + ok + ' ስራ ከ ' + t.name + ' ተመልሷል (' + reason + ')');
                 await opsPush(opsIdsByName(t.name), '↩️ ስራ ተመልሷል', ok + ' ስራ ከእርስዎ ወጥቷል — ' + reason);
+                try { await opsAutoFreeIfIdle(t, ok); } catch (e) { console.warn('auto free after return failed', e); }
             }
             showToast('✅ ' + ok + ' ስራ ተመልሷል' + (skipped ? ' · ' + skipped + ' ተዘልሏል (ሁኔታው ተቀይሯል)' : ''), ok ? 'success' : 'error');
             opsRender();
@@ -5249,6 +5263,69 @@ function techUniqueByName(list) {
                 showToast(busy ? '✅ ተነስቷል — «በስራ ላይ» ሆኗል' : '✅ ነፃ ሆኗል', 'success');
             } else showToast('❌ አልተሳካም', 'error');
             opsRender();
+        }
+        // 🟢 ነፃ ማድረግ — «ነጻ ነኝ» ሳይነካ («ዛሬ አልወጣም» ተብሎ የሚታይ) ወይም ስራ/ሪፖርት ሳይኖረው «በስራ ላይ» ተብሎ የተቀረቀረ ሰራተኛ
+        async function opsFreeUp() {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const t = opsTech(); if (!t) return;
+            let md = [], oj = [];
+            try { md = missingReportDays(t); oj = techUnreportedOvernightJobs(t); } catch (e) {}
+            if (opsJobsOf(t).length > 0 || oj.length > 0) { showToast('ክፍት ስራ ወይም ያደረ ያልተላከ ሪፖርት አለው — ነፃ ማድረግ አይቻልም', 'error'); return; }
+            if (!confirm('🟢 «' + t.name + '» «ነፃ» ይደረጋል።' + (md.length ? '\n\n📅 ሪፖርት ያላደረገባቸው ' + md.length + ' ቀን እስከ ትላንት ድረስ ይቅር ይባላሉ — ሪፖርት አይፈጠርም፣ ሂሳብም አይነካም።' : '') + '\n\nይቀጥሉ?')) return;
+            const waiveKey = md.length ? getBizDateKey(new Date(Date.now() - 86400000)) : '';
+            let ok = 0;
+            for (const id of opsIdsByName(t.name)) {
+                const rec = (allTechnicians || []).find(x => x.id === id) || {};
+                if (rec.status === 'free' || rec.status === 'off-duty') continue;
+                try {
+                    const upd = { status: 'free', freedByAdmin: heActorName(), freedByAdminAt: new Date() };
+                    if (waiveKey) { upd.reportWaiveUntil = waiveKey; upd.reportWaivedAt = new Date(); upd.reportWaivedBy = heActorName(); }
+                    await db.collection('staff').doc(id).update(upd); ok++;
+                } catch (e) { console.warn('free up failed', id, e); }
+            }
+            if (ok) {
+                await opsLog('admin_free_up', '🟢 ነፃ ተደርጓል: ' + t.name);
+                await opsPush(opsIdsByName(t.name).slice(0, 1), '🟢 ነፃ ሆነዋል', 'አድሚን ሁኔታዎን «ነፃ» አድርጓል — አሁን ስራ ሊመደብልዎ ይችላል።');
+                showToast('✅ ነፃ ሆኗል', 'success');
+            } else showToast('❌ አልተሳካም (ሁኔታው ቀድሞ ተቀይሯል?)', 'error');
+            opsRender();
+        }
+        // 🧹 ስራ የሌላቸው + ያልተላከ ሪፖርት የሌላቸው ሆኖም «በስራ ላይ» ተብለው የተቀረቀሩ ሁሉ → ነፃ (ይቅርታ አይሰጥም)
+        function opsStaleWorking() {
+            return opsStaffEntries().filter(e => {
+                const t = (allTechnicians || []).find(x => e.ids.indexOf(x.id) >= 0 && x.status === 'working'); if (!t) return false;
+                let md = [], oj = []; try { md = missingReportDays(t); oj = techUnreportedOvernightJobs(t); } catch (er) {}
+                return !opsJobsOf(t).length && !md.length && !oj.length;
+            });
+        }
+        async function opsFreeStaleAll() {
+            if (!heIsAdminSession()) { showToast('⛔ አድሚን ብቻ', 'error'); return; }
+            const list = opsStaleWorking();
+            if (!list.length) { showToast('✅ ስራ ሳይኖራቸው «በስራ ላይ» የተቀረቀሩ ሰራተኛ የለም', 'success'); return; }
+            if (!confirm('🧹 ክፍት ስራም ያልተላከ ሪፖርትም የሌላቸው ሆኖም «በስራ ላይ» የተባሉ ' + list.length + ' ሰራተኛ «ነፃ» ይደረጋሉ፦\n' + list.map(e => e.name).join('፣ ') + '\n\nይቀጥሉ?')) return;
+            let ok = 0;
+            for (const e of list) {
+                for (const id of e.ids) {
+                    const rec = (allTechnicians || []).find(x => x.id === id) || {};
+                    if (rec.status !== 'working') continue;
+                    try { await db.collection('staff').doc(id).update({ status: 'free', freedByAdmin: heActorName(), freedByAdminAt: new Date() }); ok++; }
+                    catch (er) { console.warn('free stale failed', id, er); }
+                }
+            }
+            if (ok) await opsLog('admin_free_stale', '🧹 ' + list.length + ' ሰራተኛ (በስራ ላይ ተቀርቅረው የነበሩ) ነፃ ተደርገዋል: ' + list.map(e => e.name).join('፣ ').slice(0, 300));
+            showToast(ok ? '✅ ' + list.length + ' ሰራተኛ ነፃ ሆነዋል' : '❌ አልተሳካም', ok ? 'success' : 'error');
+            opsRenderBulk(); opsRender();
+        }
+        // ↩️ ስራ ከተመለሰ በኋላ ሌላ ስራ/ያልተላከ ሪፖርት ከሌለው «በስራ ላይ» ሆኖ እንዳይቀር → ነፃ (ሰራተኛው አፑን ባይከፍትም)
+        async function opsAutoFreeIfIdle(t, returned) {
+            const remaining = Math.max(0, opsJobsOf(t).length - (returned || 0));
+            let md = [], oj = []; try { md = missingReportDays(t); oj = techUnreportedOvernightJobs(t); } catch (e) {}
+            if (remaining > 0 || md.length || oj.length) return;
+            for (const id of opsIdsByName(t.name)) {
+                const rec = (allTechnicians || []).find(x => x.id === id) || {};
+                if (rec.status !== 'working') continue;
+                await db.collection('staff').doc(id).update({ status: 'free', freedByAdmin: heActorName(), freedByAdminAt: new Date() });
+            }
         }
         // 🕊️ ያልተላኩ ሪፖርቶችን ይቅር ማለት — ሰራተኛው ከዚህ በኋላ ነፃ መሆን ይችላል
         async function opsWaive(on) {
