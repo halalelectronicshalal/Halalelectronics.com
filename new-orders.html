@@ -1415,6 +1415,8 @@ function startData() {
     const t0 = Date.now();
     const iv = setInterval(() => { if (_ordersFirstSnap || Date.now() - t0 > 2500 || !_dataStarted) { clearInterval(iv); heavy(); } }, 100);
 }
+// ⚡ ነጭ ገጽ እንዳይታይ፦ የተቀመጠ session ካለ ገጹን ወዲያው አሳይ (HE.boot ፈቃድ እስኪፈትሽ አይጠብቅም)። ፈቃድ ከሌለ heGate ሙሉ ማያ ይሸፍነዋል፤ session ከሌለ የመግቢያ ቅጽ ይታያል (ገጹ አይታይም)።
+try { if (typeof heGetSession === 'function' && heGetSession()) document.body.classList.add('he-ready'); } catch (e) {}
 // 🚀 ከ boot በፊት፦ የተቀመጠ session ካለ ከ Firebase መግቢያ (authReady) በኋላ ወዲያው ይጀምራል
 try {
     if (typeof heGetSession === 'function' && heGetSession() && typeof authReady !== 'undefined') {
