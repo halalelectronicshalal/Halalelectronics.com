@@ -11796,24 +11796,31 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
 
         // ============================================================
         // 🛒 የእቃ ግዢ ሁኔታ — ሀ. ተሰራ (🆕 አዲስ / 🔗 ሪፈራል / 🛠️ እርማት)
-        //   «እቃ ከየት ገዙ?» → 1) 🏪 ከሃላል ሱቅ (በሱቅ የተዘረዘሩ እቃዎች ዝርዝር፤ ሲነካ ዋጋው በራሱ ይገባል — ሊቀየር ይችላል፤ በዝርዝሩ ከሌለ «ሌላ» → ስም + ዋጋ)
-        //                     2) 🛍️ ከሌላ ሱቅ (እቃ + ዋጋ + ለምን ከሌላ ሱቅ እንደገዙ ምክንያት — ግዴታ)
-        //   የእቃ ግዢ ድምር ወደ ወጪ ይጨመራል፤ «ሌላ ወጪ» ማስገቢያው እንዳለ ይቀጥላል።
+        //   «እቃ ከየት ገዙ?» → 1) 🏪 ከሃላል ሱቅ — በሱቅ የተዘረዘሩ እቃዎች ዝርዝር፤ **ብዙ እቃ በአንድ ጊዜ ምልክት ማድረግ ይቻላል** (☑)፤ እያንዳንዱ ዋጋው በራሱ ይገባል (ሊቀየር ይችላል) + ብዛት።
+ //                       በዝርዝሩ ከሌለ «➕ ሌላ» → ስም + ዋጋ + ብዛት
+        //                     2) 🛍️ ከሌላ ሱቅ — እቃ + ዋጋ + ብዛት + ለምን ከሌላ ሱቅ እንደገዙ ምክንያት (ግዴታ)
+        //   ከሱቅ ከመረጡ በኋላ ከሌላ ሱቅ የገዙት (ወይም በተቃራኒው) ካለ «➕ ከሌላ ሱቅ» / «➕ ከሃላል ሱቅ» ወዲያው ይጫናል።
+        //   የእቃ ግዢ ድምር (ዋጋ × ብዛት) ወደ ወጪ ይጨመራል፤ «ሌላ ወጪ» ማስገቢያው እንዳለ ይቀጥላል።
         // ============================================================
         window._purch = { done: [], doneRef: [], doneCor: [] };
-        const _purchUI = { done: { step: '' }, doneRef: { step: '' }, doneCor: { step: '' } };
+        const _purchUI = { done: { step: '', picks: {} }, doneRef: { step: '', picks: {} }, doneCor: { step: '', picks: {} } };
         let _halalStock = [], _halalStockAt = 0, _halalStockBusy = null;
         const _pe = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const _pf = (n) => (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
-        function techPurchTotal(p) { return Math.round((window._purch[p] || []).reduce((a, e) => a + (Number(e.price) || 0), 0) * 100) / 100; }
+        const _pQty = (e) => Math.max(1, parseInt(e && e.qty, 10) || 1);
+        const _pLine = (e) => Math.round((Number(e.price) || 0) * _pQty(e) * 100) / 100;   // ዋጋ × ብዛት
+        function techPurchTotal(p) { return Math.round((window._purch[p] || []).reduce((a, e) => a + _pLine(e), 0) * 100) / 100; }
         function techPurchText(p) {
-            return (window._purch[p] || []).map(e => e.source === 'halal'
-                ? `🏪 ከሃላል ሱቅ: ${e.name} — ${_pf(e.price)} ብር`
-                : `🛍️ ከሌላ ሱቅ: ${e.name} — ${_pf(e.price)} ብር (ምክንያት: ${e.reason})`).join(' | ');
+            return (window._purch[p] || []).map(e => {
+                const nm = _pQty(e) > 1 ? `${e.name} × ${_pQty(e)}` : e.name;
+                return e.source === 'halal'
+                    ? `🏪 ከሃላል ሱቅ: ${nm} — ${_pf(_pLine(e))} ብር`
+                    : `🛍️ ከሌላ ሱቅ: ${nm} — ${_pf(_pLine(e))} ብር (ምክንያት: ${e.reason})`;
+            }).join(' | ');
         }
-        // ለማከማቸት የሚሆን ንጹህ ቅጂ (undefined የለም)
-        function techPurchData(p) { return (window._purch[p] || []).map(e => ({ source: e.source, name: e.name, price: Number(e.price) || 0, ...(e.source === 'halal' ? { itemId: e.itemId || '', variantId: e.variantId || '', custom: !!e.custom } : { reason: e.reason || '' }) })); }
-        function techPurchClear(p) { window._purch[p] = []; _purchUI[p] = { step: '' }; techPurchRender(p); }
+        // ለማከማቸት የሚሆን ንጹህ ቅጂ (undefined የለም) — price = የአንዱ ዋጋ ፣ total = ዋጋ × ብዛት
+        function techPurchData(p) { return (window._purch[p] || []).map(e => ({ source: e.source, name: e.name, price: Number(e.price) || 0, qty: _pQty(e), total: _pLine(e), ...(e.source === 'halal' ? { itemId: e.itemId || '', variantId: e.variantId || '', custom: !!e.custom } : { reason: e.reason || '' }) })); }
+        function techPurchClear(p) { window._purch[p] = []; _purchUI[p] = { step: '', picks: {} }; techPurchRender(p); }
         function techPurchChanged(p) {
             techPurchRender(p);
             try { if (p === 'done') updateDoneAutoIncome(); else techExtraUpdate(p); } catch (e) {}
@@ -11849,18 +11856,24 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         }
         function techPurchRender(p) {
             const box = document.getElementById(p + 'PurchPanel'); if (!box) return;
-            const ui = _purchUI[p] || (_purchUI[p] = { step: '' });
+            const ui = _purchUI[p] || (_purchUI[p] = { step: '', picks: {} });
             const list = window._purch[p] || [];
             let h = '';
             if (list.length) {
                 h += '<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">' + list.map((e, i) => `
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid var(--border,#cbd5e1); border-radius:8px; background:var(--bg);">
-                        <div style="min-width:0; font-size:0.86rem;"><b>${e.source === 'halal' ? '🏪 ከሃላል ሱቅ' : '🛍️ ከሌላ ሱቅ'}</b> — ${_pe(e.name)}<br><span style="font-weight:700;">${_pf(e.price)} ብር</span>${e.source === 'other' ? `<br><span class="text-muted" style="font-size:0.78rem;">ምክንያት: ${_pe(e.reason)}</span>` : ''}</div>
+                        <div style="min-width:0; font-size:0.86rem;"><b>${e.source === 'halal' ? '🏪 ከሃላል ሱቅ' : '🛍️ ከሌላ ሱቅ'}</b> — ${_pe(e.name)}${_pQty(e) > 1 ? ` <b>× ${_pQty(e)}</b>` : ''}<br><span style="font-weight:700;">${_pf(_pLine(e))} ብር</span>${_pQty(e) > 1 ? ` <span class="text-muted" style="font-size:0.78rem;">(${_pf(e.price)} × ${_pQty(e)})</span>` : ''}${e.source === 'other' ? `<br><span class="text-muted" style="font-size:0.78rem;">ምክንያት: ${_pe(e.reason)}</span>` : ''}</div>
                         <button type="button" class="btn btn-xs btn-outline" onclick="techPurchRemove('${p}', ${i})" title="አስወግድ">✖</button>
                     </div>`).join('') + `<div style="font-size:0.82rem; font-weight:700; text-align:right;">🛒 የእቃ ግዢ ድምር፦ ${_pf(techPurchTotal(p))} ብር (ወደ ወጪ ይጨመራል)</div></div>`;
             }
             if (ui.step === '') {
-                h += `<button type="button" class="btn btn-outline btn-sm" onclick="techPurchStart('${p}')">${list.length ? '➕ ሌላ እቃ ጨምር' : '🛒 እቃ ከየት ገዙ?'}</button>`;
+                if (!list.length) {
+                    h += `<button type="button" class="btn btn-outline btn-sm" onclick="techPurchStart('${p}')">🛒 እቃ ከየት ገዙ?</button>`;
+                } else {   // ቀድሞ የገባ አለ — ከሱቅም ከሌላ ሱቅም ወዲያው መጨመር
+                    h += `<div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" style="flex:1; min-width:140px;" onclick="techPurchChoose('${p}','halal')">➕ ከሃላል ሱቅ</button>
+                        <button type="button" class="btn btn-outline btn-sm" style="flex:1; min-width:140px;" onclick="techPurchChoose('${p}','other')">➕ ከሌላ ሱቅ</button></div>`;
+                }
             } else if (ui.step === 'choose') {
                 h += `<div style="font-weight:600; margin-bottom:6px;">🛒 እቃ ከየት ገዙ?</div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -11868,31 +11881,34 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         <button type="button" class="btn btn-outline btn-sm" style="flex:1; min-width:130px;" onclick="techPurchChoose('${p}','other')">2. 🛍️ ከሌላ ሱቅ</button>
                     </div>
                     <button type="button" class="btn btn-xs btn-outline" style="margin-top:6px;" onclick="techPurchCancel('${p}')">ተመለስ</button>`;
-            } else if (ui.step === 'halal') {
-                h += `<div style="font-weight:600; margin-bottom:6px;">🏪 ከሃላል ሱቅ — የገዙትን እቃ ይምረጡ</div>`;
-                if (!ui.sel) {
-                    h += `<input type="search" id="${p}PSearch" placeholder="🔍 እቃ ፈልግ" oninput="techPurchFilter('${p}')" style="margin-bottom:6px;" autocomplete="off" />
-                        <div id="${p}PList" style="max-height:240px; overflow:auto; display:flex; flex-direction:column; gap:6px;"></div>`;
-                } else {
-                    const s = ui.sel;
-                    h += `<div style="padding:8px 10px; border:1.5px solid #16a34a; border-radius:8px; background:rgba(22,163,74,.10); margin-bottom:6px;">
-                        ${s.custom ? `<input type="text" id="${p}PName" placeholder="የእቃው ስም" maxlength="120" autocomplete="off" />`
-                                   : `<b>${_pe(s.label)}</b>`}
-                        </div>
-                        <label style="font-size:0.84rem;">💰 ዋጋ (መቀየር ከፈለጉ ያጥፉና ይጻፉ)</label>
-                        <input type="number" id="${p}PPrice" value="${s.custom ? '' : _pe(s.price || '')}" placeholder="ዋጋ" inputmode="decimal" min="0" />
-                        <div style="display:flex; gap:8px; margin-top:8px;">
-                            <button type="button" class="btn btn-success btn-sm" style="flex:1;" onclick="techPurchAddHalal('${p}')">✔ ጨምር</button>
-                            <button type="button" class="btn btn-outline btn-sm" onclick="techPurchBackToList('${p}')">ወደ ዝርዝር</button>
-                        </div>`;
-                }
-                if (!ui.sel) h += `<button type="button" class="btn btn-xs btn-outline" style="margin-top:6px;" onclick="techPurchCancel('${p}')">ተመለስ</button>`;
+            } else if (ui.step === 'halal' && !ui.custom) {
+                h += `<div style="font-weight:600; margin-bottom:6px;">🏪 ከሃላል ሱቅ — የገዙትን እቃ(ዎች) ምልክት ያድርጉ <span class="text-muted" style="font-weight:400; font-size:0.78rem;">(ከአንድ በላይ መምረጥ ይቻላል)</span></div>
+                    <input type="search" id="${p}PSearch" placeholder="🔍 እቃ ፈልግ" oninput="techPurchFilter('${p}')" style="margin-bottom:6px;" autocomplete="off" />
+                    <div id="${p}PList" style="max-height:300px; overflow:auto; display:flex; flex-direction:column; gap:6px;"></div>
+                    <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-success btn-sm" style="flex:1; min-width:150px;" id="${p}PAddPicks" onclick="techPurchAddPicks('${p}')">✔ የተመረጡትን ጨምር (0)</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="techPurchCancel('${p}')">ተመለስ</button>
+                    </div>`;
+            } else if (ui.step === 'halal' && ui.custom) {
+                h += `<div style="font-weight:600; margin-bottom:6px;">🏪 ከሃላል ሱቅ — በዝርዝሩ የሌለ እቃ</div>
+                    <label style="font-size:0.84rem;">📦 የእቃው ስም *</label>
+                    <input type="text" id="${p}PName" placeholder="የእቃው ስም" maxlength="120" autocomplete="off" />
+                    <div style="display:flex; gap:8px; margin-top:6px;">
+                        <div style="flex:2;"><label style="font-size:0.84rem;">💰 የአንዱ ዋጋ *</label><input type="number" id="${p}PPrice" placeholder="ዋጋ" inputmode="decimal" min="0" /></div>
+                        <div style="flex:1;"><label style="font-size:0.84rem;">ብዛት</label><input type="number" id="${p}PQty" value="1" min="1" inputmode="numeric" /></div>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <button type="button" class="btn btn-success btn-sm" style="flex:1;" onclick="techPurchAddCustomHalal('${p}')">✔ ጨምር</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="techPurchBackToList('${p}')">ወደ ዝርዝር</button>
+                    </div>`;
             } else if (ui.step === 'other') {
                 h += `<div style="font-weight:600; margin-bottom:6px;">🛍️ ከሌላ ሱቅ</div>
                     <label style="font-size:0.84rem;">📦 የእቃው ስም *</label>
                     <input type="text" id="${p}OName" placeholder="የእቃው ስም" maxlength="120" autocomplete="off" />
-                    <label style="font-size:0.84rem; margin-top:6px; display:block;">💰 ዋጋ *</label>
-                    <input type="number" id="${p}OPrice" placeholder="ዋጋ" inputmode="decimal" min="0" />
+                    <div style="display:flex; gap:8px; margin-top:6px;">
+                        <div style="flex:2;"><label style="font-size:0.84rem;">💰 የአንዱ ዋጋ *</label><input type="number" id="${p}OPrice" placeholder="ዋጋ" inputmode="decimal" min="0" /></div>
+                        <div style="flex:1;"><label style="font-size:0.84rem;">ብዛት</label><input type="number" id="${p}OQty" value="1" min="1" inputmode="numeric" /></div>
+                    </div>
                     <label style="font-size:0.84rem; margin-top:6px; display:block;">❓ ለምን ከሌላ ሱቅ ገዙ? * <span style="font-weight:600; font-size:0.75rem; color:var(--emergency,#dc2626);">ግዴታ</span></label>
                     <textarea id="${p}OReason" placeholder="ለምሳሌ፦ በሃላል ሱቅ የለም፣ ዋጋው በጣም ከፍተኛ ነው…" maxlength="300"></textarea>
                     <div style="display:flex; gap:8px; margin-top:8px;">
@@ -11901,49 +11917,84 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     </div>`;
             }
             box.innerHTML = h;
-            if (ui.step === 'halal' && !ui.sel) techPurchFilter(p);
+            if (ui.step === 'halal' && !ui.custom) techPurchFilter(p);
         }
-        function techPurchStart(p) { _purchUI[p] = { step: 'choose' }; techPurchRender(p); }
-        function techPurchCancel(p) { _purchUI[p] = { step: '' }; techPurchRender(p); }
+        function techPurchStart(p) { _purchUI[p] = { step: 'choose', picks: {} }; techPurchRender(p); }
+        function techPurchCancel(p) { _purchUI[p] = { step: '', picks: {} }; techPurchRender(p); }
         function techPurchChoose(p, kind) {
-            _purchUI[p] = { step: kind };
+            _purchUI[p] = { step: kind, picks: {} };
             techPurchRender(p);
             if (kind === 'halal') techPurchLoadStock().then(() => techPurchFilter(p));
         }
-        function techPurchBackToList(p) { _purchUI[p] = { step: 'halal' }; techPurchRender(p); }
+        function techPurchBackToList(p) { const picks = (_purchUI[p] || {}).picks || {}; _purchUI[p] = { step: 'halal', picks }; techPurchRender(p); }
+        function techPurchPickCount(p) { return Object.keys((_purchUI[p] || {}).picks || {}).length; }
         function techPurchFilter(p) {
             const box = document.getElementById(p + 'PList'); if (!box) return;
+            const ui = _purchUI[p]; const picks = ui.picks || (ui.picks = {});
             const q = ((document.getElementById(p + 'PSearch') || {}).value || '').trim().toLowerCase();
             if (_halalStockBusy) { box.innerHTML = '<div class="text-muted" style="padding:8px;">እየጫነ ነው...</div>'; return; }
-            const rows = _halalStock.map((r, idx) => ({ r, idx })).filter(x => !q || String(x.r.label).toLowerCase().includes(q));
-            box.innerHTML = rows.map(x => `<button type="button" onclick="techPurchPick('${p}', ${x.idx})" style="display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; padding:9px 10px; border:1.5px solid var(--border,#cbd5e1); border-radius:10px; background:transparent; color:inherit; cursor:pointer; font-size:0.88rem; width:100%;">
-                    <span style="min-width:0;">${_pe(x.r.label || '—')}</span><b style="white-space:nowrap;">${x.r.price ? _pf(x.r.price) + ' ብር' : 'ዋጋ —'}</b></button>`).join('')
-                + `<button type="button" onclick="techPurchPickOther('${p}')" style="padding:9px 10px; border:1.5px dashed var(--primary,#1d4ed8); border-radius:10px; background:transparent; color:var(--primary,#1d4ed8); cursor:pointer; font-weight:700; width:100%;">➕ ሌላ (በዝርዝሩ የለም)</button>`;
+            const rows = _halalStock.map((r, idx) => ({ r, idx })).filter(x => picks[x.idx] || !q || String(x.r.label).toLowerCase().includes(q));
+            box.innerHTML = rows.map(x => {
+                const pk = picks[x.idx];
+                return `<div style="padding:8px 10px; border:1.5px solid ${pk ? '#16a34a' : 'var(--border,#cbd5e1)'}; border-radius:10px; ${pk ? 'background:rgba(22,163,74,.08);' : ''}">
+                    <label style="display:flex; align-items:center; gap:10px; cursor:pointer; margin:0;">
+                        <input type="checkbox" ${pk ? 'checked' : ''} onchange="techPurchToggle('${p}', ${x.idx}, this.checked)" style="width:20px; height:20px; flex:none; margin:0;" />
+                        <span style="flex:1; min-width:0; font-size:0.88rem;">${_pe(x.r.label || '—')}</span>
+                        <b style="white-space:nowrap; font-size:0.86rem;">${x.r.price ? _pf(x.r.price) + ' ብር' : 'ዋጋ —'}</b>
+                    </label>
+                    ${pk ? `<div style="display:flex; gap:8px; align-items:flex-end; margin-top:8px;">
+                        <div style="flex:2;"><label style="font-size:0.78rem;">💰 የአንዱ ዋጋ (መቀየር ይቻላል)</label><input type="number" value="${_pe(pk.price)}" min="0" inputmode="decimal" oninput="techPurchPickEdit('${p}', ${x.idx}, 'price', this.value)" /></div>
+                        <div style="flex:1;"><label style="font-size:0.78rem;">ብዛት</label><input type="number" value="${_pe(pk.qty)}" min="1" inputmode="numeric" oninput="techPurchPickEdit('${p}', ${x.idx}, 'qty', this.value)" /></div>
+                    </div>` : ''}
+                </div>`;
+            }).join('') + `<button type="button" onclick="techPurchPickOther('${p}')" style="padding:9px 10px; border:1.5px dashed var(--primary,#1d4ed8); border-radius:10px; background:transparent; color:var(--primary,#1d4ed8); cursor:pointer; font-weight:700; width:100%;">➕ ሌላ (በዝርዝሩ የለም)</button>`;
+            const btn = document.getElementById(p + 'PAddPicks'); if (btn) btn.textContent = `✔ የተመረጡትን ጨምር (${techPurchPickCount(p)})`;
         }
-        function techPurchPick(p, idx) {
+        function techPurchToggle(p, idx, on) {
+            const picks = _purchUI[p].picks || (_purchUI[p].picks = {});
             const r = _halalStock[idx]; if (!r) return;
-            _purchUI[p] = { step: 'halal', sel: { itemId: r.itemId, variantId: r.variantId, label: r.label, price: r.price, custom: false } };
-            techPurchRender(p);
+            if (on) picks[idx] = { price: r.price || '', qty: 1 }; else delete picks[idx];
+            techPurchFilter(p);
         }
-        function techPurchPickOther(p) { _purchUI[p] = { step: 'halal', sel: { custom: true, price: '' } }; techPurchRender(p); }
-        function techPurchAddHalal(p) {
-            const ui = _purchUI[p]; const s = ui && ui.sel; if (!s) return;
-            const name = s.custom ? ((document.getElementById(p + 'PName') || {}).value || '').trim() : s.label;
+        function techPurchPickEdit(p, idx, field, val) {   // በመጻፍ ላይ ሳለ ዝርዝሩን እንደገና አይስልም (ትኩረት እንዳይጠፋ)
+            const pk = (_purchUI[p].picks || {})[idx]; if (!pk) return;
+            pk[field] = val;
+        }
+        function techPurchPickOther(p) { _purchUI[p].custom = true; techPurchRender(p); }
+        function techPurchAddPicks(p) {
+            const picks = _purchUI[p].picks || {}; const keys = Object.keys(picks);
+            if (!keys.length) { showToast('⚠️ ቢያንስ አንድ እቃ ምልክት ያድርጉ', 'error'); return; }
+            for (const k of keys) {   // መጀመሪያ ሁሉንም ማረጋገጥ
+                const r = _halalStock[k], pk = picks[k];
+                const price = parseFloat(pk.price), qty = parseInt(pk.qty, 10);
+                if (!isFinite(price) || price <= 0) { showToast(`⚠️ ለ «${r ? r.label : ''}» ትክክለኛ ዋጋ ያስገቡ`, 'error'); return; }
+                if (!isFinite(qty) || qty < 1) { showToast(`⚠️ ለ «${r ? r.label : ''}» ብዛት ያስገቡ`, 'error'); return; }
+            }
+            keys.forEach(k => { const r = _halalStock[k], pk = picks[k]; window._purch[p].push({ source: 'halal', name: r.label, price: parseFloat(pk.price), qty: parseInt(pk.qty, 10), itemId: r.itemId, variantId: r.variantId, custom: false }); });
+            _purchUI[p] = { step: '', picks: {} }; techPurchChanged(p);
+        }
+        function techPurchAddCustomHalal(p) {
+            const name = ((document.getElementById(p + 'PName') || {}).value || '').trim();
             const price = parseFloat((document.getElementById(p + 'PPrice') || {}).value);
+            const qty = parseInt((document.getElementById(p + 'PQty') || {}).value, 10) || 1;
             if (!name) { showToast('⚠️ የእቃውን ስም ያስገቡ', 'error'); return; }
             if (!isFinite(price) || price <= 0) { showToast('⚠️ ትክክለኛ ዋጋ ያስገቡ', 'error'); return; }
-            window._purch[p].push({ source: 'halal', name, price, itemId: s.custom ? '' : s.itemId, variantId: s.custom ? '' : s.variantId, custom: !!s.custom });
-            _purchUI[p] = { step: '' }; techPurchChanged(p);
+            if (qty < 1) { showToast('⚠️ ብዛት ያስገቡ', 'error'); return; }
+            window._purch[p].push({ source: 'halal', name, price, qty, itemId: '', variantId: '', custom: true });
+            // ሌሎች የተመረጡ እቃዎች ካሉ ወደ ዝርዝሩ ይመለሳል (እንዳይጠፉ)፤ ከሌሉ ይዘጋል
+            if (techPurchPickCount(p)) { _purchUI[p].custom = false; techPurchChanged(p); techPurchRender(p); } else { _purchUI[p] = { step: '', picks: {} }; techPurchChanged(p); }
         }
         function techPurchAddOther(p) {
             const name = ((document.getElementById(p + 'OName') || {}).value || '').trim();
             const price = parseFloat((document.getElementById(p + 'OPrice') || {}).value);
+            const qty = parseInt((document.getElementById(p + 'OQty') || {}).value, 10) || 1;
             const reason = ((document.getElementById(p + 'OReason') || {}).value || '').trim();
             if (!name) { showToast('⚠️ የእቃውን ስም ያስገቡ', 'error'); return; }
             if (!isFinite(price) || price <= 0) { showToast('⚠️ ትክክለኛ ዋጋ ያስገቡ', 'error'); return; }
+            if (qty < 1) { showToast('⚠️ ብዛት ያስገቡ', 'error'); return; }
             if (reason.length < 3) { showToast('⚠️ ለምን ከሌላ ሱቅ እንደገዙ ምክንያት መጻፍ ግዴታ ነው', 'error'); return; }
-            window._purch[p].push({ source: 'other', name, price, reason });
-            _purchUI[p] = { step: '' }; techPurchChanged(p);
+            window._purch[p].push({ source: 'other', name, price, qty, reason });
+            _purchUI[p] = { step: '', picks: {} }; techPurchChanged(p);
         }
         function techPurchRemove(p, i) { (window._purch[p] || []).splice(i, 1); techPurchChanged(p); }
         // ገጹ ሲጫን መጀመሪያ ይሳላል
