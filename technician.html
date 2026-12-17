@@ -10477,6 +10477,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     const v = String(dd.reportWaiveUntil || '');
                     window._techOffDate = String(dd.offDutyDate || '');
                     window._techOffReq = dd.offRequest || null;
+                    window._techWarn = (dd.warning && dd.warning.active) ? dd.warning : null;   // 🚩 አድሚን የሰጠው ዋርኒግ
                     try { techRenderOffRequestBanner(); } catch (e) {}
                     // ✅ አድሚን ካጸደቀ ገጹ ወዲያው «ዛሬ አልወጣሁም» ይሆናል
                     if (dd.status === 'off-duty') { try { techFreeLockClear(); } catch (e) {} }   // 🔓 የድሮ «ነጻ ልኳል» ምልክት
@@ -10654,6 +10655,16 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     const status = this.dataset.status;
                     let freePosition = null;
                     let freeAddr = '';
+
+                    // 🚩 ዋርኒግ የተሰጠው ቴክኒሻን «ነጻ ነኝ» ሲነካ — ዋርኒግ ላይ መሆኑን ያሳያል፤ ወደ ዝርዝር አይገባም (አድሚን ያናግር)
+                    if (status === 'free') {
+                        let _wn = window._techWarn;
+                        if (_wn === undefined && technicianId) { try { const _sd = await db.collection('staff').doc(technicianId).get(); const _dd = _sd.exists ? _sd.data() : {}; _wn = (_dd.warning && _dd.warning.active) ? _dd.warning : null; window._techWarn = _wn; } catch (e) { _wn = null; } }
+                        if (_wn) {
+                            techFreeBlocked('🚩 ዋርኒግ ላይ ነዎት — አድሚን ያናግሩ!' + (_wn.reason ? '\nምክንያት፦ ' + _wn.reason : '') + '\n\nዋርኒግ እስኪነሳ ድረስ «ነጻ ነኝ» ማለት እና ስራ መመደብ አይቻልም።', 'error');
+                            return;
+                        }
+                    }
 
                     // 🔒 «ነጻ ነኝ» ካሉ በኋላ ወደ «በስራ ላይ» መመለስ የሚቻለው የሚመለሱበት (የተመደበ ክፍት) ስራ ሲኖር ብቻ ነው
                     if (status === 'working' && currentStatus === 'free' && techOpenJobs().length === 0) {
