@@ -303,10 +303,11 @@ function missingReportDays(tech) {
     }
     return out;
 }
+let _dataGen = 0;   // ⚡ ዳታ በተቀየረ ቁጥር ይጨምራል — ካሾች (cache) ሁሉንም ዝርዝር ደጋግመው ከመቃኘት ይልቅ በዚህ ይታደሳሉ
 let _missCache = { ver: '', m: new Map() };
 function techMissingCount(t) {
     if (!t || !allDailyReportsLoaded) return 0; // ሪፖርቶች ገና ካልተጫኑ ማንንም አትከልክል
-    const ver = (allDailyReports || []).length + '|' + (allOrders || []).length + '|' + _bizKey(Date.now()) + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
+    const ver = _dataGen + '|' + _bizKey(Date.now());
     if (_missCache.ver !== ver) _missCache = { ver, m: new Map() };
     if (!_missCache.m.has(t.id)) { let n = 0; try { n = missingReportDays(t).length; } catch (e) {} _missCache.m.set(t.id, n); }
     return _missCache.m.get(t.id);
@@ -359,7 +360,7 @@ function techUnreportedOvernightJobs(t) {
 let _ovnCache = { ver: '', m: new Map() };
 function techOvnCount(t) {
     if (!t || !allDailyReportsLoaded) return 0;
-    const ver = (allDailyReports || []).reduce((n, r) => n + 1 + (r && Array.isArray(r.jobStatuses) ? r.jobStatuses.length : 0) + (r && r.approved ? 1 : 0), 0) + '|' + (allOrders || []).length + '|' + _bizKey(Date.now()) + '|' + (allTechnicians || []).map(x => x.reportWaiveUntil || '').join(',');
+    const ver = _dataGen + '|' + _bizKey(Date.now());
     if (_ovnCache.ver !== ver) _ovnCache = { ver, m: new Map() };
     if (!_ovnCache.m.has(t.id)) { let n = 0; try { n = techUnreportedOvernightJobs(t).length; } catch (e) {} _ovnCache.m.set(t.id, n); }
     return _ovnCache.m.get(t.id);
@@ -647,12 +648,14 @@ async function assignOrder(orderId) {
 async function assignOrderCore(orderId) {
     if (_assignInFlight.has(orderId)) { showToast('⏳ ምደባው በሂደት ላይ ነው፣ ትንሽ ይጠብቁ', 'error'); return; }
     _assignInFlight.add(orderId);
+    // 🛟 ደህንነት፦ በማንኛውም ምክንያት ምደባው ከ25 ሰከንድ በላይ ከቆየ መቆለፊያው በራሱ ይከፈታል (ቁልፉ ለዘላለም «እሺ እንዳይል»)
+    const _safety = setTimeout(() => { _assignInFlight.delete(orderId); try { window.__asgBusy && window.__asgBusy.delete(orderId); } catch (e) {} }, 25000);
     try {
         const pick = pickAssignSelect(orderId);
         const wanted = pick ? pick.value.trim() : '';
         if (wanted) {
-            let f = null;
-            try { const snap = await db.collection('orders').doc(orderId).get(); f = snap.exists ? snap.data() : null; } catch (e) { /* ችላ */ }
+            // ⚡ ከ real-time ዝርዝሩ (allOrders) ይነበባል — ተጨማሪ የሰርቨር ጥሪ አያስፈልግም (ትክክለኛው ፍተሻ በ transaction ውስጥ ነው)
+            const f = allOrders.find(x => x.id === orderId) || null;
             if (f && f.status === 'Pending' && f.scheduledTechnician && f.scheduledTechnician !== wanted) {
                 if (!confirm(`📌 ይህ ስራ አስቀድሞ ለ ${f.scheduledTechnician} ተይዟል።\n\nወደ ${wanted} ይቀየር?`)) return;
             }
@@ -663,6 +666,7 @@ async function assignOrderCore(orderId) {
         }
         await _assignOrderCore(orderId);
     } finally {
+        clearTimeout(_safety);
         _assignInFlight.delete(orderId);
     }
 }
@@ -732,42 +736,39 @@ async function _assignOrderCore(orderId) {
         _upd.history = firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: (function () { try { var s0 = heGetSession(); return (s0 && s0.staff && s0.staff.name) ? s0.staff.name + ' (መዳቢ)' : 'ስራ መዳቢ'; } catch (e) { return 'ስራ መዳቢ'; } })(), text: '📋 ለ ' + techName + ' ተመድቧል', st: 'Assigned', ...(function () { try { var s1 = heGetSession(); return (s1 && s1.staff && s1.staff.id) ? { byId: String(s1.staff.id) } : {}; } catch (e) { return {}; } })() });
         // 🔒 በሰርቨር ላይ በ transaction ይፈትሻል — ሁለት ሰዎች በአንድ ጊዜ ቢመድቡ አንደኛው ብቻ ይሳካል
         const _aref = db.collection('orders').doc(orderId);
+        let order = null;
         await db.runTransaction(async (tx) => {
             const _s = await tx.get(_aref);
-            const _lk = _s.exists ? heAssignLockedTo(_s.data()) : '';
+            const _cur = _s.exists ? _s.data() : null;
+            const _lk = _cur ? heAssignLockedTo(_cur) : '';
             if (_lk && _lk !== techName) { const _e = new Error('ASSIGN_LOCKED'); _e.lockedTo = _lk; throw _e; }
             // ለተመሳሳይ ቴክኒሻን ቀድሞ «ተመድቧል» ከሆነ የታሪክ መግቢያ ዳግም አይጨመርም (ድግግሞሽ እንዳይኖር)
-                    const _cur = _s.exists ? _s.data() : null;
-                    if (_cur && _cur.status === 'Assigned' && _cur.technician === techName) { const _u2 = Object.assign({}, _upd); delete _u2.history; tx.update(_aref, _u2); }
-                    else tx.update(_aref, _upd);
+            if (_cur && _cur.status === 'Assigned' && _cur.technician === techName) { const _u2 = Object.assign({}, _upd); delete _u2.history; tx.update(_aref, _u2); }
+            else tx.update(_aref, _upd);
+            order = Object.assign({}, _cur || _ord || {});   // ⚡ ማሳወቂያ ለመላክ ዳግም ከሰርቨር ማንበብ አያስፈልግም
         });
-        // 🟢 ለቴክኒሻኑ ስራ ተመድቧል → «ነፃ ነኝ» ዝርዝር ውስጥ አይታይም (አዲስ «ነፃ ነኝ» እስከሚልክ)
-        try {
-            const _at = allTechnicians.find(t => t.name === techName);
-            if (_at && _at.id) { const _now = new Date(); _at.lastAssignedAt = _now; await db.collection('staff').doc(_at.id).update({ lastAssignedAt: _now }); }
-            renderFreeAnnounce();
-        } catch (e) { console.warn('lastAssignedAt stamp skipped', e); }
+        order = Object.assign({}, order, { status: 'Assigned', technician: techName });
 
-        await db.collection('activity').add({
-            user: heUserName(),
-            action: 'assign_order',
-            details: `ትዕዛዝ #${orderId.substring(0,8)} ለ ${techName} ተመድቧል`,
-            timestamp: new Date()
-        });
+        // ✅ ምደባው ተሳክቷል — ወዲያውኑ ያሳውቃል። ቀሪው (ቴሌግራም፣ SMS፣ ፑሽ፣ መዝገቦች) ከጀርባ ይሄዳል፤ ቁልፉ አይጠብቅም።
+        showToast(`✅ ስራው ለ ${techName} ተመድቧል / Assigned to ${techName}`, 'success');
+        const _at = allTechnicians.find(t => t.name === techName);
+        if (_at && _at.id) { _at.lastAssignedAt = new Date(); }   // 🟢 «ነፃ ነኝ» ዝርዝር ውስጥ ወዲያው እንዳይታይ
+        try { renderFreeAnnounce(); } catch (e) {}
+        _assignBackground(orderId, techName, order, _at).catch(e => console.warn('assign background tasks', e));
 
-        const orderSnap = await db.collection('orders').doc(orderId).get();
-        const order = orderSnap.data();
-        try { const _lk = (() => { const d = String(order.phone || '').replace(/\D/g, ''); return d.length >= 9 ? '0' + d.slice(-9) : ''; })(); if (_lk) await db.collection('customers').doc(_lk).update({ lastTechnician: techName, lastTechnicianAt: new Date() }); } catch (e) { /* ደንበኛ ፋይል ከሌለ ችላ */ } // 📁 ለእርማት ጥቆማ — ደንበኛው የመጨረሻ የተመደበለትን ቴክኒሻን ያስታውሳል
+    } catch (error) {
+        if (error && error.message === 'ASSIGN_LOCKED') { showToast(heAssignLockedMsg(error.lockedTo), 'error'); return; }
+        showToast('❌ ' + (error && error.message ? error.message : 'ምደባው አልተሳካም'), 'error');
+        console.error('Assignment error:', error);
+    }
+}
 
-        // ✅ FIX: ማሳወቂያው ወደ አድሚን group ሳይሆን ቀጥታ ለ ተመደበው ቴክኒሻን ራሱ ይላካል
-        const assignedTech = allTechnicians.find(t => t.name === techName);
-        // ✅ NEW: ደንበኛው ቦታውን ፒን አድርጎ ከሆነ የናቪጌሽን ሊንክ በመልእክቱ ውስጥ ይካተት
-        const hasOrderLocation = order.customerLat && order.customerLng;
-        const locationLine = hasOrderLocation
-            ? `📍 *ካርታ ላይ ይመልከቱ:* https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}\n`
-            : '';
-
-        const jobMessage = `
+/** ⏩ ከምደባ በኋላ የሚሄዱ ስራዎች — ሁሉም በአንድ ጊዜ (parallel) እና እያንዳንዱ ራሱን የቻለ፤ አንዱ ቢዘገይ/ቢወድቅ ሌላውን አያቆምም */
+async function _assignBackground(orderId, techName, order, assignedTech) {
+    const hasOrderLocation = order.customerLat && order.customerLng;
+    const mapUrl = hasOrderLocation ? `https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}` : '';
+    const locationLine = hasOrderLocation ? `📍 *ካርታ ላይ ይመልከቱ:* ${mapUrl}\n` : '';
+    const jobMessage = `
 📋 *አዲስ ስራ ተመድቦልዎታል!* 🛠️
 
 🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
@@ -779,47 +780,31 @@ async function _assignOrderCore(orderId) {
 ${locationLine}
 ⏰ ${formatEthDateTime(new Date())}
         `;
+    const smsMessage = `Halal Electronics: አዲስ ስራ ተመድቦልዎታል! ደንበኛ: ${order.fullName || '—'} ስልክ: ${order.phone || '—'} መሳሪያ: ${order.appliance || '—'} ችግር: ${order.problem || '—'} አድራሻ: ${order.address || '—'}`;
+    const safe = (fn) => { try { return Promise.resolve(fn()).catch(e => console.warn('assign task failed', e)); } catch (e) { console.warn(e); return Promise.resolve(); } };
+    const tasks = [];
 
-        // ✅ FIX: ስራ ሲመደብ ትዕዛዙ ለ ተመደበው ቴክኒሻን ብቻ ይተላለፍ - ወደ አድሚን group
-        // ብሮድካስት አይላክም (አድሚኖች ራሳቸው ዳሽቦርዱ ላይ real-time listener ስላላቸው
-        // ቀድሞውኑ ያውቃሉ፣ ስለዚህ ለሁሉም መላክ አያስፈልግም)
-        if (assignedTech && assignedTech.chatId) {
-            await sendTelegramNotification(jobMessage, assignedTech.chatId);
-        } else {
-            showToast(`⚠️ የ ${techName} Telegram አልተገናኘም - መልእክት በቴሌግራም አልደረሰውም (push/ዳሽቦርድ ላይ ብቻ ያያል)`, 'error');
-        }
+    if (assignedTech && assignedTech.id) tasks.push(safe(() => db.collection('staff').doc(assignedTech.id).update({ lastAssignedAt: new Date() })));
+    tasks.push(safe(() => db.collection('activity').add({ user: heUserName(), action: 'assign_order', details: `ትዕዛዝ #${orderId.substring(0,8)} ለ ${techName} ተመድቧል`, timestamp: new Date() })));
+    tasks.push(safe(() => { const d = String(order.phone || '').replace(/\D/g, ''); const k = d.length >= 9 ? '0' + d.slice(-9) : ''; return k ? db.collection('customers').doc(k).update({ lastTechnician: techName, lastTechnicianAt: new Date() }) : null; })); // 📁 ደንበኛ ፋይል ከሌለ ችላ
 
-        // ✅ NEW: ከቴሌግራም/ፑሽ በተጨማሪ ወይም ቴክኒሻኑ ቴሌግራም ባይገናኝም ስራው
-        // ሁልጊዜ በ SMS text ወደ ስልኩ ይድርሰው (ኢንተርኔት ባይኖረውም እንኳ ይደርሰዋል)
-        const smsMessage = `Halal Electronics: አዲስ ስራ ተመድቦልዎታል! ደንበኛ: ${order.fullName || '—'} ስልክ: ${order.phone || '—'} መሳሪያ: ${order.appliance || '—'} ችግር: ${order.problem || '—'} አድራሻ: ${order.address || '—'}`;
-        if (assignedTech && assignedTech.phone) {
-            await sendSmsNotification(smsMessage, assignedTech.phone);
-        }
-
-        // 🔔 ትዕዛዙን ለመዘገበው ኦፕሬተር «ተመድቧል» ማሳወቂያ (ገጹ ዝግ ቢሆንም)
-        try {
-            if (order.createdById) callWorker('pushNotify', { audience: ['staff:' + order.createdById], title: '📋 ትዕዛዝዎ ተመድቧል', body: (order.fullName || '') + ' → ' + ((assignedTech && assignedTech.name) || ''), url: new URL('operator.html', location.href).href }).catch(() => {});
-        } catch (e) { /* ችላ */ }
-        // ✅ Push notification (FCM) queue - handled by the 5-min notify job
-        if (assignedTech && assignedTech.id) {
-            await db.collection('pushQueue').add({
-                toStaffId: assignedTech.id,
-                title: '📋 አዲስ ስራ ተመድቦልዎታል',
-                body: `${order.appliance || 'ስራ'} - ${order.fullName || ''} (${order.address || ''})`,
-                // ✅ NEW: ቦታው ካለ ወደ ናቪጌሽን የሚወስድ ሊንክ ከፑሽ ማሳወቂያው ጋር ይላክ
-                locationUrl: hasOrderLocation ? `https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}` : null,
-                createdAt: Date.now(),
-                sent: false
-            });
-        }
-
-        showToast(`✅ ስራው ለ ${techName} ተመድቧል / Assigned to ${techName}`, 'success');
-        
-    } catch (error) {
-        if (error && error.message === 'ASSIGN_LOCKED') { showToast(heAssignLockedMsg(error.lockedTo), 'error'); return; }
-        showToast('❌ ' + error.message, 'error');
-        console.error('Assignment error:', error);
-    }
+    // ቴሌግራም — ቀጥታ ለተመደበው ቴክኒሻን ብቻ
+    if (assignedTech && assignedTech.chatId) tasks.push(safe(() => sendTelegramNotification(jobMessage, assignedTech.chatId)));
+    else showToast(`⚠️ የ ${techName} Telegram አልተገናኘም - መልእክት በቴሌግራም አልደረሰውም (push/ዳሽቦርድ ላይ ብቻ ያያል)`, 'error');
+    // SMS — ኢንተርኔት ባይኖረውም ይደርሰዋል
+    if (assignedTech && assignedTech.phone) tasks.push(safe(() => sendSmsNotification(smsMessage, assignedTech.phone)));
+    // 🔔 ትዕዛዙን ለመዘገበው ኦፕሬተር
+    if (order.createdById) tasks.push(safe(() => callWorker('pushNotify', { audience: ['staff:' + order.createdById], title: '📋 ትዕዛዝዎ ተመድቧል', body: (order.fullName || '') + ' → ' + ((assignedTech && assignedTech.name) || ''), url: new URL('operator.html', location.href).href })));
+    // ✅ Push notification (FCM) queue
+    if (assignedTech && assignedTech.id) tasks.push(safe(() => db.collection('pushQueue').add({
+        toStaffId: assignedTech.id,
+        title: '📋 አዲስ ስራ ተመድቦልዎታል',
+        body: `${order.appliance || 'ስራ'} - ${order.fullName || ''} (${order.address || ''})`,
+        locationUrl: hasOrderLocation ? mapUrl : null,
+        createdAt: Date.now(),
+        sent: false
+    })));
+    await Promise.all(tasks);
 }
 
 /** ♻️ በ«ያደሩ»/«የተመለሱ» ዝርዝር መሰረዝ — ወደ `deletedOrders` (ሪሳይክል ቢን) ይገባል፤ ከአድሚን ▸ ቅንብሮች ▸ ሪሳይክል ቢን መመለስ/ከሰርቨር ማጥፋት ይቻላል */
@@ -1199,7 +1184,22 @@ document.addEventListener('focusout', function (e) {
     if (!e.target || e.target.tagName !== 'SELECT' || !window._heDashDirty) return;
     setTimeout(function () { if (!(document.activeElement && document.activeElement.tagName === 'SELECT')) { window._heDashDirty = false; try { renderDashNewOrders(); } catch (x) {} } }, 400);
 });
+/* ⚡ ዝርዝር መሳል — ብዙ የ Firestore ለውጦች በአንድ ጊዜ ሲመጡ (ትዕዛዝ፣ ቴክኒሻን፣ ሪፖርት) አንድ ጊዜ ብቻ ይሳላል፤
+   ተጠቃሚው ቁልፍ/ምርጫ እየነካ ከሆነ (ጣት ወይም አይጥ ሳይለቅ) ዝርዝሩ አይቀየርም — ድሮ በመሃል ዝርዝሩ ሲሳል ጠቅታው ይጠፋ ነበር («መድብ» እሺ አይልም) */
+let _heRenderTimer = 0, _hePressAt = 0;
+document.addEventListener('pointerdown', function (e) { try { if (e.target && e.target.closest && e.target.closest('#dashNewOrdersList, #modalOverlay')) _hePressAt = Date.now(); } catch (x) {} }, true);
+['pointerup', 'pointercancel', 'click', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { _hePressAt = 0; }, true); });
 function renderDashNewOrders() {
+    if (_heRenderTimer) return;
+    _heRenderTimer = setTimeout(function () {
+        _heRenderTimer = 0;
+        // ጣት/አይጥ አሁን ከተጫነ (ቢበዛ 1.2 ሰከንድ) ይጠብቃል — pointerup ባይመጣም (ለምሳሌ ድሮፕዳውን ሲከፈት) ዝርዝሩ አይቀርም
+        if (_hePressAt && Date.now() - _hePressAt < 1200) { renderDashNewOrders(); return; }
+        _hePressAt = 0;
+        try { _renderDashNewOrdersNow(); } catch (e) { console.error('render failed', e); }
+    }, 150);
+}
+function _renderDashNewOrdersNow() {
     const list = document.getElementById('dashNewOrdersList');
     if (heSelectOpenIn(list)) { window._heDashDirty = true; return; }
     // ⏰ ሳይመደብ ያደረ ስራ ወደ «ያደሩ ስራዎች» ካርድ ብቻ ይገባል (እዚያም መመደብ ይቻላል) — እዚህ የሚገባው ትክክለኛ ገና ያልተመደበ (ያላደረ) ስራ ብቻ ነው
@@ -1261,6 +1261,7 @@ function loadOrders() {
     // ያልተመደቡ + ክፍት ስራ ብቻ (የቴክኒሻን ሁኔታ ለማወቅ) — ሙሉ ታሪክ አይጫንም
     return db.collection('orders').where('status', 'in', ['Pending', 'Assigned', 'NotToday']).onSnapshot((snapshot) => {
         _ordersFirstSnap = true;
+        _dataGen++;
         allOrders = [];
         snapshot.forEach(doc => { const d = doc.data(); d.id = doc.id; allOrders.push(d); });
         if (ordersFirstLoadDone) {
@@ -1357,6 +1358,7 @@ async function approveOfficeCall(orderId) {
 }
 function loadTechnicians() {
     return db.collection('staff').onSnapshot((snapshot) => {
+        _dataGen++;
         allTechnicians = [];
         snapshot.forEach(doc => {
             const d = doc.data(); d.id = doc.id;
@@ -1388,6 +1390,7 @@ function loadDailyReports() {
     const c = new Date(); c.setDate(c.getDate() - TECH_RANK_DAYS);
     const _from = getDateKey(c) < MISS_RULE_START ? getDateKey(c) : MISS_RULE_START; // ሪፖርት ያላደረጉ ቀናትን ለመፈተሽ ከህጉ መጀመሪያ ጀምሮ
     return db.collection('dailyReports').where('dateKey', '>=', _from).onSnapshot((snapshot) => {
+        _dataGen++;
         allDailyReports = [];
         snapshot.forEach(doc => { const d = doc.data(); d.id = doc.id; allDailyReports.push(d); });
         allDailyReportsLoaded = true;
