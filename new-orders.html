@@ -187,7 +187,7 @@ window.heEthDay = function (k) {
             <h3><i class="fas fa-bell"></i> 🆕 አዲስ ትዕዛዞች (ገና ያልተመደቡ) <span class="status-badge" id="dashNewOrdersBadge" style="background:var(--emergency);color:#fff;">0</span></h3>
         </div>
         <div class="search-row">
-            <input type="search" id="orderSearch" placeholder="🔍 በስም ወይም በስልክ ፈልግ..." />
+            <input type="search" id="orderSearch" placeholder="🔍 በስም፣ በስልክ ወይም በእቃ ፈልግ (ያልተመደበ ከተገኘ እዚሁ መድብ)..." />
             <select id="sourceFilter">
                 <option value="all">ሁሉም ምንጭ</option>
                 <option value="web">🌐 ከደንበኛ ገጽ</option>
@@ -578,7 +578,7 @@ function srcLabel(o) {
    ምደባ / ምክር / ስረዛ (admin.html ውስጥ ካለው ጋር ተመሳሳይ)
    ============================================================ */
 function recommendTechnician(orderId) {
-    const activeTechs = fieldTechs().filter(t => !t.status || t.status === 'active');
+    const activeTechs = fieldTechs().filter(t => (!t.status || t.status === 'active') && !techWarning(t));   // 🚩 ዋርኒግ ላይ ያለ አይመከርም
     if (activeTechs.length === 0) {
         showToast('ንቁ ቴክኒሻን አልተገኘም / No active technician found', 'error');
         return;
@@ -691,6 +691,11 @@ async function _assignOrderCore(orderId) {
     { const _bt = allTechnicians.find(t => t.name === techName && heBlockOn(t, 'assign'));
       if (_bt) { showToast('🚫 ' + techName + ' ለጊዜው ታግዷል — አድሚን ያናግሩ' + (_bt.assignBlockReason ? ' (' + _bt.assignBlockReason + ')' : ''), 'error'); return; } }
 
+    { // 🚩 ዋርኒግ ላይ ያለ ሰራተኛ — አድሚንም ስራ መዳቢም መመደብ አይችሉም
+        const _wt = allTechnicians.find(t => t.name === techName);
+        const _ww = _wt ? techWarning(_wt) : null;
+        if (_ww) { showToast('🚩 ' + techName + ' ዋርኒግ ላይ ነው — ስራ መመደብ አይቻልም (' + _ww.reasons.join('፣ ') + ')። ዋርኒግ እስኪነሳ ድረስ ሌላ ቴክኒሻን ይምረጡ', 'error'); return; }
+    }
     // 🔗 ሪፈራል አድሚን ብቻ ይመድባል  |  📅 ቀጠሮ ያልደረሰ ስራ ይያዛል (ለሰራተኛው አይላክም)
     let _ord = allOrders.find(x => x.id === orderId) || null;
     if (!_ord) { try { const s0 = await db.collection('orders').doc(orderId).get(); if (s0.exists) { _ord = s0.data(); _ord.id = orderId; } } catch (e) { /* ችላ */ } }
@@ -1209,8 +1214,9 @@ function _renderDashNewOrdersNow() {
     // ማጣሪያ
     const q = (document.getElementById('orderSearch').value || '').trim().toLowerCase();
     const sf = document.getElementById('sourceFilter').value;
+    const qd = q.replace(/\D/g, '');
     const matches = o => (sf === 'all' || orderSource(o) === sf) &&
-        (!q || (o.fullName || '').toLowerCase().includes(q) || (o.phone || '').includes(q));
+        (!q || (o.fullName || '').toLowerCase().includes(q) || (o.phone || '').includes(q) || (qd.length >= 3 && String(o.phone || '').replace(/\D/g, '').includes(qd)) || String(o.appliance || '').toLowerCase().includes(q));
 
     // 📅 ቀጠሯቸው የደረሰ (ዛሬ/ያለፈ/ቀጠሮ የሌለው) ከፊት፤ ቀጠሯቸው ያልደረሰ ወደ «እስከሚደርስ ቀጠሮ»
     // ↩️ የተመለሱ ስራዎች ወደ «የተመለሱ ስራዎች» ካርድ ይገባሉ (ከአዲስ ትዕዛዞች ዝርዝር ይወጣሉ)
@@ -1236,8 +1242,22 @@ function _renderDashNewOrdersNow() {
     document.querySelectorAll('.dashAssignSelect').forEach(s => { if (s.value) keep[s.dataset.id] = s.value; });
 
     const techOptions = techOptionsHtml();
-    const shown = due.filter(matches);
-    if (!shown.length) {
+    // 🔎 ፍለጋ ሲኖር፦ ዛሬ የሚሰሩት ብቻ ሳይሆን ሁሉም ያልተመደቡ (ቀጠሮ ያላቸው፣ የተመለሱ፣ ያደሩ) ይፈለጋሉ — ውጤቱ ላይ እዚያው መመደብ ይቻላል።
+    //    ቀድሞ የተመደቡ ከታች «ለ… ተመድቧል» ተብለው ይታያሉ (ሁኔታውን ለማወቅ)
+    const searching = !!q;
+    const shown = searching
+        ? visibleOrders().filter(o => o.status === 'Pending' && matches(o)).sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt))
+        : due.filter(matches);
+    const assignedHits = searching ? visibleOrders().filter(o => o.status === 'Assigned' && matches(o)).sort((a, b) => toMs(b.assignedAt || b.createdAt) - toMs(a.assignedAt || a.createdAt)).slice(0, 15) : [];
+    if (searching) {
+        const hdr = `<div style="margin:0 0 8px; padding:6px 10px; border-radius:8px; background:#EFF6FF; color:#1E40AF; font-size:0.82rem; font-weight:700;">🔎 የፍለጋ ውጤት፦ ${shown.length} ያልተመደበ${assignedHits.length ? ' • ' + assignedHits.length + ' ቀድሞ የተመደበ' : ''}</div>`;
+        const asg = assignedHits.map(o => `<div class="order-row" style="opacity:0.9;"><div class="order-info">
+                <div style="font-weight:600;">${escHtml(o.fullName || '—')} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${escHtml(o.appliance || '—')}</span></div>
+                <div class="text-muted" style="font-size:0.78rem;">📱 ${escHtml(o.phone || '—')} &nbsp; 📍 ${escHtml(o.address || '—')}</div>
+                <div style="margin-top:4px;">${heAssignLockedBox(o.technician || '—')}</div></div>
+                <div class="order-actions"><button class="btn btn-sm btn-primary" onclick="viewOrder('${o.id}')" title="ዝርዝር"><i class="fas fa-eye"></i></button></div></div>`).join('');
+        list.innerHTML = hdr + (shown.length ? shown.map(o => orderRowHtml(o, techOptions)).join('') : '<p class="text-muted text-center">ያልተመደበ ትዕዛዝ አልተገኘም</p>') + asg;
+    } else if (!shown.length) {
         list.innerHTML = `<p class="text-muted text-center">${due.length ? 'ከፍለጋው ጋር የሚመሳሰል ትዕዛዝ የለም' : 'ዛሬ የሚሰራ አዲስ ትዕዛዝ የለም'}${(scheduled.length || returned.length) ? ' (ቀጠሮ ያላቸው በ«እስከሚደርስ ቀጠሮ»፣ የተመለሱት በ«የተመለሱ ስራዎች» ካርድ ውስጥ አሉ)' : ''}</p>`;
     } else {
         list.innerHTML = shown.map(o => orderRowHtml(o, techOptions)).join('');
