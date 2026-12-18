@@ -2765,7 +2765,7 @@ document.addEventListener('click', function (e) {
                         <h3><i class="fas fa-history"></i> 📜 እንቅስቃሴ ታሪክ — የተመደቡልኝ ስራዎች</h3>
                         <button class="btn btn-sm btn-secondary" onclick="techLoadAssignHistory(true)"><i class="fas fa-sync"></i></button>
                     </div>
-                    <div class="text-muted" style="font-size:0.75rem; margin-bottom:8px;">✔ ተጠናቋል (በሌላ ሰው የተጠናቀቀም) &nbsp;•&nbsp; ✗ ገና ክፍት ነው — መስራት ከፈለጉ «🙋 ልስራው» ይንኩ፤ አድሚን ይፈቅዳል</div>
+                    <div class="text-muted" style="font-size:0.75rem; margin-bottom:8px;">መስራት ከፈለጉ ለስራው «🙋 ልስራው» ይንኩ</div>
                     <div id="techAssignHistory" style="max-height:420px; overflow-y:auto;"><p class="text-center text-muted">—</p></div>
                 </div>
 
@@ -13154,14 +13154,23 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 const map = new Map();
                 snaps.forEach(sn => { if (sn) sn.forEach(d => { const o = d.data(); o.id = d.id; map.set(d.id, o); }); });
                 const ms = v => { try { return v && v.toDate ? v.toDate().getTime() : (v && v.seconds ? v.seconds * 1000 : (v ? new Date(v).getTime() || 0 : 0)); } catch (e) { return 0; } };
-                _techHistRows = [...map.values()].sort((a, b) => Math.max(ms(b.assignedAt), ms(b.createdAt)) - Math.max(ms(a.assignedAt), ms(a.createdAt))).slice(0, 80);
+                // 🔗 «ለሌላ ቀን» የተላለፈ ስራ በራሱ ተያያዥ (ቀጣይ) ትዕዛዝ ይተካል፤ ድሮው የተዘጋ ጉብኝት ሁለት ጊዜ አይታይም
+                try {
+                    const _rs = [...map.values()].filter(o => o.status === 'Rescheduled').map(o => o.id);
+                    for (let i = 0; i < _rs.length; i += 30) {
+                        const sn = await db.collection('orders').where('rescheduledFrom', 'in', _rs.slice(i, i + 30)).get().catch(() => null);
+                        if (sn) sn.forEach(d => { const c = d.data(); c.id = d.id; map.set(d.id, c); map.delete(c.rescheduledFrom); });
+                    }
+                } catch (e) {}
+                [...map.values()].forEach(o => { if (o.status === 'Rescheduled' && [...map.values()].some(x => x.rescheduledFrom === o.id)) map.delete(o.id); });
+                _techHistRows = [...map.values()].filter(o => o.status !== 'Cancelled' && o.status !== 'Canceled' && !o.deleted && !o.isDeleted).sort((a, b) => Math.max(ms(b.assignedAt), ms(b.createdAt)) - Math.max(ms(a.assignedAt), ms(a.createdAt))).slice(0, 80);
                 box.dataset.loaded = '1';
                 if (!_techHistRows.length) { box.innerHTML = '<p class="text-center text-muted">ምንም የተመደበ ስራ የለም</p>'; return; }
                 box.innerHTML = _techHistRows.map(o => {
                     const done = o.status === 'Completed';
-                    const open = TECH_HIST_OPEN.includes(o.status || 'Pending');
-                    const mine = o.technician === technicianName || (o.technicianId && o.technicianId === technicianId);
-                    const mark = done ? '<span style="color:#16A34A; font-size:1.3rem; font-weight:900;">✔</span>' : open ? '<span style="color:#DC2626; font-size:1.3rem; font-weight:900;">✗</span>' : '<span style="color:#64748B;">➖</span>';
+                    const open = !done;   // ተጠናቋል ካልሆነ ሁሉ ክፍት ነው (❌)
+                    const mine = o.technician === technicianName || (o.technicianId && o.technicianId === technicianId) || o.scheduledTechnicianId === technicianId;
+                    const mark = done ? '<span style="font-size:1.4rem;">✅</span>' : '<span style="font-size:1.4rem;">❌</span>';
                     const who = done ? (mine ? 'በእርስዎ ተጠናቋል' : 'በ ' + techEsc(o.technician || 'ሌላ ሰው') + ' ተጠናቋል')
                         : open ? ((o.technician && !mine) ? 'አሁን ከ ' + techEsc(o.technician) + ' ጋር ነው' : (mine ? 'ከእርስዎ ጋር ክፍት ነው' : 'ገና ያልተመደበ')) : '';
                     const req = o.workRequest && o.workRequest.techId === technicianId ? o.workRequest : null;
@@ -13175,8 +13184,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         <div style="width:26px; text-align:center;">${mark}</div>
                         <div style="flex:1; min-width:0;">
                             <div style="font-weight:700;">${techEsc(o.fullName || '—')} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${techEsc(o.appliance || '—')}</span></div>
-                            <div style="font-size:0.8rem;">📱 ${o.phone ? `<a href="tel:${techEsc(o.phone)}">${techEsc(o.phone)}</a>` : '—'} &nbsp; <span class="text-muted">#${techEsc(heJobCode(o.id, 8))}</span></div>
-                            <div style="font-size:0.78rem; color:var(--text-muted);">${techEsc(TECH_HIST_LABEL[o.status] || o.status || '')}${who ? ' — ' + who : ''}${when ? ' • ' + techEsc(formatEthDateTime(new Date(when))) : ''}</div>
+                            <div style="font-size:0.8rem;">📱 ${o.phone ? `<a href="tel:${techEsc(o.phone)}">${techEsc(o.phone)}</a>` : '—'} &nbsp; <span class="text-muted">#${techEsc(heJobCode(o, 8))}</span></div>
+                            ${when ? `<div style="font-size:0.78rem; color:var(--text-muted);">${techEsc(formatEthDateTime(new Date(when)))}</div>` : ''}
                             ${act ? `<div style="margin-top:4px;">${act}</div>` : ''}
                         </div></div>`;
                 }).join('');
