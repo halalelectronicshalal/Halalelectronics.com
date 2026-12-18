@@ -27,6 +27,7 @@
 @media (max-width:640px){.search-row{grid-template-columns:1fr}.order-actions{width:100%}.order-actions select{max-width:100%;width:100%;flex:1 1 100%}}
 html,body{overflow-x:hidden;max-width:100%}.he-wrap,.card,.modal{min-width:0;max-width:100%}.modal-overlay{overflow-x:hidden}
 </style>
+<script src="he-jobcode.js"></script>
 <script>
 /* 🛟 Firestore ውስጣዊ ስህተት (INTERNAL ASSERTION FAILED / Unexpected state) ሲከሰት የዳታ ግንኙነቱ ይሞታል — ገጹ ራሱ እንደገና ይጫናል (በ2 ደቂቃ አንዴ ብቻ፣ ማለቂያ የሌለው ዑደት እንዳይሆን) */
 (function () {
@@ -458,7 +459,7 @@ function heDupBadge(o) {
         if (!o || !['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'].includes(o.status || 'Pending')) return '';
         const d = heDupOpenOrders(o);
         if (!d.length) return '';
-        const ids = d.map(x => '#' + String(x.id).slice(0, 6)).join('، ');
+        const ids = d.map(x => '#' + heJobCode(x.id, 6)).join('، ');
         return '<span title="ተመሳሳይ ስልክ + እቃ ያላቸው ሌሎች ክፍት ስራዎች: ' + ids + '" style="display:inline-block; margin:2px 4px 0 0; padding:1px 7px; border-radius:10px; background:#FEE2E2; color:#B91C1C; font-size:0.7rem; font-weight:800; border:1px solid #FCA5A5;">👯 ድርብ ×' + (d.length + 1) + '</span>';
     } catch (e) { return ''; }
 }
@@ -786,7 +787,7 @@ async function _assignBackground(orderId, techName, order, assignedTech) {
     const jobMessage = `
 📋 *አዲስ ስራ ተመድቦልዎታል!* 🛠️
 
-🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
 👤 *ደንበኛ:* ${order.fullName || '—'}
 📱 *ስልክ:* ${order.phone || '—'}
 🔧 *መሳሪያ:* ${order.appliance || '—'}
@@ -800,7 +801,7 @@ ${locationLine}
     const tasks = [];
 
     if (assignedTech && assignedTech.id) tasks.push(safe(() => db.collection('staff').doc(assignedTech.id).update({ lastAssignedAt: new Date() })));
-    tasks.push(safe(() => db.collection('activity').add({ user: heUserName(), action: 'assign_order', details: `ትዕዛዝ #${orderId.substring(0,8)} ለ ${techName} ተመድቧል`, timestamp: new Date() })));
+    tasks.push(safe(() => db.collection('activity').add({ user: heUserName(), action: 'assign_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ለ ${techName} ተመድቧል`, timestamp: new Date() })));
     tasks.push(safe(() => { const d = String(order.phone || '').replace(/\D/g, ''); const k = d.length >= 9 ? '0' + d.slice(-9) : ''; return k ? db.collection('customers').doc(k).update({ lastTechnician: techName, lastTechnicianAt: new Date() }) : null; })); // 📁 ደንበኛ ፋይል ከሌለ ችላ
 
     // ቴሌግራም — ቀጥታ ለተመደበው ቴክኒሻን ብቻ
@@ -837,7 +838,7 @@ async function binOrder(orderId, kind) {
             history: (Array.isArray(snap.data().history) ? snap.data().history : []).concat([{ t: Date.now(), by: heUserName(), text: '🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', st: 'bin' }])
         }));
         await ref.delete();
-        try { await db.collection('activity').add({ user: heUserName(), action: 'bin_order', details: `ትዕዛዝ #${orderId.substring(0,8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overnight' ? 'ያደረ' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
+        try { await db.collection('activity').add({ user: heUserName(), action: 'bin_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overnight' ? 'ያደረ' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
         showToast('🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', 'success');
         return true;
     } catch (error) {
@@ -853,7 +854,7 @@ async function deleteOrder(orderId) {
         await db.collection('activity').add({
             user: heUserName(),
             action: 'delete_order',
-            details: `ትዕዛዝ #${orderId.substring(0,8)} ተሰርዟል`,
+            details: `ትዕዛዝ #${heJobCode(orderId, 8)} ተሰርዟል`,
             timestamp: new Date()
         });
         showToast('✅ ትዕዛዝ ተሰርዟል', 'success');
@@ -885,7 +886,7 @@ function viewOrder(orderId) {
         : (o.mapsLink || '');
     const row = (k, v) => `<tr><th style="width:130px;">${k}</th><td>${v}</td></tr>`;
     const html = `<div class="table-wrap"><table>
-        ${row('🆔 ትዕዛዝ', '#' + escHtml(o.id.substring(0, 8)))}
+        ${row('🆔 ትዕዛዝ', '#' + escHtml(heJobCode(o.id, 8)))}
         ${row('👤 ደንበኛ', escHtml(o.fullName || '—'))}
         ${row('📱 ስልክ', o.phone ? `<a href="tel:${escHtml(o.phone)}">${escHtml(o.phone)}</a>` : '—')}
         ${row('📍 አድራሻ', escHtml(o.address || '—'))}
@@ -1123,7 +1124,7 @@ async function _holdOrderForDate(orderId, techName, hold) {
             scheduledBy: (heGetSession().staff.role === 'admin' ? 'admin' : 'office'),
             scheduledAt: new Date()
         });
-        try { await db.collection('activity').add({ user: heUserName(), action: 'hold_order', details: `ትዕዛዝ #${orderId.substring(0,8)} ለ ${techName} ተይዟል (ቀጠሮ ${hold.key})`, timestamp: new Date() }); } catch (e) {}
+        try { await db.collection('activity').add({ user: heUserName(), action: 'hold_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ለ ${techName} ተይዟል (ቀጠሮ ${hold.key})`, timestamp: new Date() }); } catch (e) {}
         showToast(`📅 ቀጠሮ ስለሆነ ለ ${techName} ተይዟል — ${hold.key} ሲደርስ ለሰራተኛው በራሱ ይላካል`, 'success');
     } catch (error) { showToast('❌ ' + error.message, 'error'); console.error('Hold error:', error); }
 }
@@ -1366,7 +1367,7 @@ function renderOfficeCalls() {
         return `<div class="order-row${hl}" id="oc-${o.id}">
             <div class="order-info">
                 <div style="font-weight:700;">👨‍🔧 ${escHtml(name)} ${phone ? `<a href="tel:${escHtml(phone)}" style="font-weight:600;">📱 ${escHtml(phone)}</a>` : ''}</div>
-                <div class="text-muted" style="font-size:0.78rem;">💰 ዋጋ አልተስማሙም — ${escHtml(o.fullName || '—')} • ${escHtml(o.appliance || '—')} • #${escHtml(String(o.id).substring(0, 8))}</div>
+                <div class="text-muted" style="font-size:0.78rem;">💰 ዋጋ አልተስማሙም — ${escHtml(o.fullName || '—')} • ${escHtml(o.appliance || '—')} • #${escHtml(heJobCode(o.id, 8))}</div>
                 <div class="text-muted" style="font-size:0.78rem;">📞 «ቢሮ አስደውለዋል» ብሏል — ${toMs(o.officeCallRequestedAt) ? formatEthDateTime(new Date(toMs(o.officeCallRequestedAt))) : ''}</div>
             </div>
             <div class="order-actions">
@@ -1389,8 +1390,8 @@ async function approveOfficeCall(orderId) {
         const by = (s && s.staff && s.staff.name) ? s.staff.name + ' (መዳቢ)' : 'ስራ መዳቢ';
         await ref.update({ officeCallApproval: 'approved', officeCallApprovedAt: new Date(), officeCallApprovedBy: by });
         showToast('✅ ጸድቋል — ስራው በቴክኒሻኑ ሪፖርት ካርድ ይገባል፤ «ነጻ ነኝ» ይከፈትለታል', 'success');
-        try { await db.collection('activity').add({ user: by, action: 'approve_office_call', details: `ቢሮ ስለማስደወል ጸድቋል — ${o.officeCallRequestedBy || o.technician || ''} #${String(orderId).substring(0, 8)}`, timestamp: new Date() }); } catch (e) {}
-        if (o.technicianId) { try { callWorker('pushNotify', { audience: ['staff:' + o.technicianId], title: '✅ ቢሮ ስለማስደወልዎ ጸድቋል', body: `#${String(orderId).substring(0, 8)} — አሁን ወደ ሪፖርት ካርድ ገብቷል`, url: new URL('technician.html', location.href).href }).catch(() => {}); } catch (e) {} }
+        try { await db.collection('activity').add({ user: by, action: 'approve_office_call', details: `ቢሮ ስለማስደወል ጸድቋል — ${o.officeCallRequestedBy || o.technician || ''} #${heJobCode(orderId, 8)}`, timestamp: new Date() }); } catch (e) {}
+        if (o.technicianId) { try { callWorker('pushNotify', { audience: ['staff:' + o.technicianId], title: '✅ ቢሮ ስለማስደወልዎ ጸድቋል', body: `#${heJobCode(orderId, 8)} — አሁን ወደ ሪፖርት ካርድ ገብቷል`, url: new URL('technician.html', location.href).href }).catch(() => {}); } catch (e) {} }
     } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'ማጽደቅ አልተቻለም'), 'error'); }
 }
 /* 🙋 «ልስራው» ጥያቄዎች — ቴክኒሻን በፕሮፋይሉ ታሪክ ውስጥ ክፍት ስራ ላይ ጠይቋል። ፍቀድ → ለእሱ ይመደባል (ለሌላ ሰው ተመድቦ ከነበረ ይወሰድበታል)፤ ውድቅ → ጥያቄው ይዘጋል */
@@ -1416,7 +1417,7 @@ function renderWorkRequests() {
         return `<div class="order-row" id="wr-${o.id}">
             <div class="order-info">
                 <div style="font-weight:700;">🙋 ${escHtml(r.techName || '—')} ${t && t.phone ? `<a href="tel:${escHtml(t.phone)}" style="font-weight:600;">📱 ${escHtml(t.phone)}</a>` : ''}</div>
-                <div class="text-muted" style="font-size:0.78rem;">${escHtml(o.fullName || '—')} • ${escHtml(o.appliance || '—')} • 📱 ${escHtml(o.phone || '—')} • #${escHtml(String(o.id).substring(0, 8))}</div>
+                <div class="text-muted" style="font-size:0.78rem;">${escHtml(o.fullName || '—')} • ${escHtml(o.appliance || '—')} • 📱 ${escHtml(o.phone || '—')} • #${escHtml(heJobCode(o.id, 8))}</div>
                 <div style="font-size:0.78rem; color:#7C3AED; font-weight:700;">${now}${toMs(r.at) ? ' • ጠየቀ፦ ' + formatEthDateTime(new Date(toMs(r.at))) : ''}</div>
                 ${w ? `<div style="font-size:0.78rem; color:#B91C1C; font-weight:700;">🚩 ዋርኒግ ላይ ነው — መመደብ አይቻልም</div>` : ''}
             </div>
@@ -1437,7 +1438,7 @@ async function rejectWorkRequest(orderId) {
         });
         showToast('ጥያቄው ውድቅ ተደርጓል', 'info');
         const tid = o && o.workRequest && o.workRequest.techId;
-        if (tid) callWorker('pushNotify', { audience: ['staff:' + tid], title: '✖ «ልስራው» ጥያቄዎ ውድቅ ተደርጓል', body: `#${String(orderId).substring(0, 8)}` }).catch(() => {});
+        if (tid) callWorker('pushNotify', { audience: ['staff:' + tid], title: '✖ «ልስራው» ጥያቄዎ ውድቅ ተደርጓል', body: `#${heJobCode(orderId, 8)}` }).catch(() => {});
     } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'አልተቻለም'), 'error'); }
 }
 async function approveWorkRequest(orderId) {
@@ -1470,7 +1471,7 @@ async function approveWorkRequest(orderId) {
         showToast(`✅ ስራው ለ ${techName} ተመድቧል` + (prevTech ? ` (ከ ${prevTech} ተወስዷል)` : ''), 'success');
         try { renderFreeAnnounce(); } catch (e) {}
         _assignBackground(orderId, techName, order, tech).catch(e => console.warn('work request background', e));
-        if (prevTech) { const pt = (allTechnicians || []).find(x => x.name === prevTech); if (pt && pt.id) callWorker('pushNotify', { audience: ['staff:' + pt.id], title: 'ስራ ተወስዷል', body: `#${String(orderId).substring(0, 8)} ለሌላ ቴክኒሻን ተመድቧል` }).catch(() => {}); }
+        if (prevTech) { const pt = (allTechnicians || []).find(x => x.name === prevTech); if (pt && pt.id) callWorker('pushNotify', { audience: ['staff:' + pt.id], title: 'ስራ ተወስዷል', body: `#${heJobCode(orderId, 8)} ለሌላ ቴክኒሻን ተመድቧል` }).catch(() => {}); }
     } catch (e) {
         const m = e && e.message;
         showToast(m === 'ALREADY' ? 'ℹ️ ይህ ጥያቄ ቀድሞ ተጠናቅቋል' : m === 'DONE' ? '✅ ስራው ቀድሞ ተጠናቋል' : m === 'NOTECH' ? 'ቴክኒሻኑ አልተገኘም' : m === 'WARN' ? '🚩 ቴክኒሻኑ ዋርኒግ ላይ ነው — መመደብ አይቻልም' : m === 'BLOCK' ? '🚫 ለቴክኒሻኑ ስራ መመደብ ታግዷል' : '❌ ' + (m || 'አልተቻለም'), m === 'ALREADY' ? 'info' : 'error');
@@ -1485,7 +1486,7 @@ async function markOrderUrgent(orderId, on) {
             ? { urgent: true, urgentAt: new Date(), urgentBy: who, history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል', st: 'urgent' }) }
             : { urgent: false, urgentClearedAt: new Date(), history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '✖ አስቸኳይ ምልክት ተነስቷል', st: 'urgent' }) });
         showToast(on ? '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል' : 'የአስቸኳይ ምልክት ተነስቷል', on ? 'success' : 'info');
-        if (on) callWorker('pushNotify', { audience: ['newOrders', 'admins'], title: '🚨 አስቸኳይ ትዕዛዝ', body: `${o.fullName || ''} — ${o.appliance || ''} #${String(orderId).substring(0, 8)}`, url: new URL('new-orders.html', location.href).href }).catch(() => {});
+        if (on) callWorker('pushNotify', { audience: ['newOrders', 'admins'], title: '🚨 አስቸኳይ ትዕዛዝ', body: `${o.fullName || ''} — ${o.appliance || ''} #${heJobCode(orderId, 8)}`, url: new URL('new-orders.html', location.href).href }).catch(() => {});
     } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'አልተቻለም'), 'error'); }
 }
 function loadTechnicians() {
