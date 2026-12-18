@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<script src="he-jobcode.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
@@ -809,7 +810,7 @@ async function notifyTechForOpen(fieldId, orderId) {
     const title = '📞 ደንበኛ ደውሏል — ' + (o.fullName || '');
     const body = `${o.appliance || ''} — ${text.replace('📞 ', '')} (${me.name})`;
     const stageLine = `📌 ደረጃ: ${stageText(o)}`;
-    const tgText = `📞 *ደንበኛ ደውሏል*\n🎧 ኦፕሬተር: ${me.name}\n🆔 #${orderId.substring(0, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}\n🔌 ${o.appliance || '—'}\n${stageLine}\n💬 ${text.replace('📞 ', '')}`;
+    const tgText = `📞 *ደንበኛ ደውሏል*\n🎧 ኦፕሬተር: ${me.name}\n🆔 #${heJobCode(orderId, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}\n🔌 ${o.appliance || '—'}\n${stageLine}\n💬 ${text.replace('📞 ', '')}`;
     const pushTo = async (aud, url) => {
       if (window.hePushNotify) { hePushNotify(aud, title, body, url); return true; }
       await callWorker('pushNotify', { audience: aud, title, body, url: new URL(url, location.href).href }); return true;
@@ -828,7 +829,7 @@ async function notifyTechForOpen(fieldId, orderId) {
     } else {
       try { await pushTo(['newOrders'], 'new-orders.html'); delivered = true; } catch (e) { console.warn('dispatcher push failed', e); }
     }
-    try { await db.collection('activity').add({ user: me.name, action: 'customer_called_again', details: `📞 ደንበኛ ደውሏል — ስራ #${orderId.substring(0, 8)} (${o.fullName || ''}) → ${dest.label}: ${text}`, timestamp: new Date() }); } catch (e) {}
+    try { await db.collection('activity').add({ user: me.name, action: 'customer_called_again', details: `📞 ደንበኛ ደውሏል — ስራ #${heJobCode(orderId, 8)} (${o.fullName || ''}) → ${dest.label}: ${text}`, timestamp: new Date() }); } catch (e) {}
     if (delivered) {
       toast('✅ መልእክቱ ' + dest.label.replace(' ላክ', '').replace(/^ለ/, 'ለ') + ' ተልኳል (አዲስ ትዕዛዝ አልተፈጠረም)');
       if (btn) btn.textContent = '✅ ተልኳል';
@@ -1055,11 +1056,11 @@ async function markUrgent(id, on) {
     await db.collection('orders').doc(id).update(on
       ? { urgent: true, urgentAt: new Date(), urgentBy: me.name + ' (ኦፕሬተር)', urgentById: me.id, history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: me.name, text: '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል (ኦፕሬተር)', st: 'urgent' }) }
       : { urgent: false, urgentClearedAt: new Date(), history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: me.name, text: '✖ አስቸኳይ ምልክት ተነስቷል (ኦፕሬተር)', st: 'urgent' }) });
-    try { await db.collection('activity').add({ user: me.name, action: on ? 'mark_urgent' : 'unmark_urgent', details: `${on ? '🚨 አስቸኳይ' : '✖ አስቸኳይ ተነሳ'} — ስራ #${id.substring(0, 8)} (${o.fullName || ''})`, timestamp: new Date() }); } catch (e) {}
+    try { await db.collection('activity').add({ user: me.name, action: on ? 'mark_urgent' : 'unmark_urgent', details: `${on ? '🚨 አስቸኳይ' : '✖ አስቸኳይ ተነሳ'} — ስራ #${heJobCode(id, 8)} (${o.fullName || ''})`, timestamp: new Date() }); } catch (e) {}
     if (on) {
-      const title = '🚨 አስቸኳይ ትዕዛዝ — ' + (o.fullName || ''), body = `${o.appliance || ''} (${me.name}) #${id.substring(0, 8)}`;
+      const title = '🚨 አስቸኳይ ትዕዛዝ — ' + (o.fullName || ''), body = `${o.appliance || ''} (${me.name}) #${heJobCode(id, 8)}`;
       try { if (window.hePushNotify) hePushNotify(['newOrders', 'admins'], title, body, 'new-orders.html'); else await callWorker('pushNotify', { audience: ['newOrders', 'admins'], title, body, url: new URL('new-orders.html', location.href).href }); } catch (e) { console.warn('urgent push failed', e); }
-      try { await callWorker('sendTelegramMessage', { bot: 'admin', text: `🚨 *አስቸኳይ ትዕዛዝ*\n🎧 ኦፕሬተር: ${me.name}\n🆔 #${id.substring(0, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}\n🔌 ${o.appliance || '—'}` }); } catch (e) { console.warn('urgent telegram failed', e); }
+      try { await callWorker('sendTelegramMessage', { bot: 'admin', text: `🚨 *አስቸኳይ ትዕዛዝ*\n🎧 ኦፕሬተር: ${me.name}\n🆔 #${heJobCode(id, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}\n🔌 ${o.appliance || '—'}` }); } catch (e) { console.warn('urgent telegram failed', e); }
     }
     toast(on ? '🚨 አስቸኳይ ተብሎ ወደ አዲስ ትዕዛዞች (መዳቢ + አድሚን) ተልኳል' : 'የአስቸኳይ ምልክት ተነስቷል');
   } catch (e) { toast('❌ ' + (e && e.message ? e.message : 'አልተቻለም')); if (btn) btn.disabled = false; }
@@ -1078,19 +1079,19 @@ async function saveNote(id) {
       operatorNotes: firebase.firestore.FieldValue.arrayUnion(note),
       operatorNote: text, operatorNoteAt: new Date(), operatorNoteBy: me.name, hasOperatorNote: true
     });
-    try { await db.collection('activity').add({ user: me.name, action: 'operator_note', details: `✍️ ኦፕሬተር መልእክት ጻፈ — ስራ #${id.substring(0, 8)} (${o.fullName || ''}): ${text}`, timestamp: new Date() }); } catch (e) {}
+    try { await db.collection('activity').add({ user: me.name, action: 'operator_note', details: `✍️ ኦፕሬተር መልእክት ጻፈ — ስራ #${heJobCode(id, 8)} (${o.fullName || ''}): ${text}`, timestamp: new Date() }); } catch (e) {}
     // ለተመደበው ቴክኒሻን በቴሌግራም (chatId ካለው)
     if (o.technician) {
       try {
         const q = await db.collection('staff').where('name', '==', o.technician).get();
         let chat = ''; q.forEach(d => { if (!chat && d.data().chatId) chat = d.data().chatId; });
         if (chat) await callWorker('sendTelegramMessage', { bot: 'tech', targetChatId: chat,
-          text: `✍️ *ከኦፕሬተር መልእክት*\n🎧 ${me.name}\n🆔 #${id.substring(0, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}${o.altPhone ? '\n☎️ ተለዋጭ: ' + o.altPhone : ''}\n💬 ${text}` });
+          text: `✍️ *ከኦፕሬተር መልእክት*\n🎧 ${me.name}\n🆔 #${heJobCode(id, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}${o.altPhone ? '\n☎️ ተለዋጭ: ' + o.altPhone : ''}\n💬 ${text}` });
       } catch (e) { console.warn('tech telegram failed', e); }
     }
     try {
       await callWorker('sendTelegramMessage', { bot: 'admin',
-        text: `✍️ *ከኦፕሬተር መልእክት*\n🎧 ${me.name}\n🆔 #${id.substring(0, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}${o.altPhone ? '\n☎️ ተለዋጭ: ' + o.altPhone : ''}\n📌 ሁኔታ: ${(ST_AM[o.status] || [o.status])[0]}\n💬 ${text}` });
+        text: `✍️ *ከኦፕሬተር መልእክት*\n🎧 ${me.name}\n🆔 #${heJobCode(id, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}${o.altPhone ? '\n☎️ ተለዋጭ: ' + o.altPhone : ''}\n📌 ሁኔታ: ${(ST_AM[o.status] || [o.status])[0]}\n💬 ${text}` });
     } catch (e) { console.warn('telegram failed', e); }
     openNoteId = null;
     toast(o.technician ? '✅ መልእክቱ ለ' + o.technician + ' እና ለአድሚን ተልኳል' : '✅ መልእክቱ ወደ አድሚን ተልኳል');
