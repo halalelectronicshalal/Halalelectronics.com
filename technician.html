@@ -2759,6 +2759,15 @@ document.addEventListener('click', function (e) {
                     </div>
                 </div>
 
+                <div class="card" id="techAssignHistoryCard">
+                    <div class="card-header">
+                        <h3><i class="fas fa-history"></i> 📜 እንቅስቃሴ ታሪክ — የተመደቡልኝ ስራዎች</h3>
+                        <button class="btn btn-sm btn-secondary" onclick="techLoadAssignHistory(true)"><i class="fas fa-sync"></i></button>
+                    </div>
+                    <div class="text-muted" style="font-size:0.75rem; margin-bottom:8px;">✔ ተጠናቋል (በሌላ ሰው የተጠናቀቀም) &nbsp;•&nbsp; ✗ ገና ክፍት ነው — መስራት ከፈለጉ «🙋 ልስራው» ይንኩ፤ አድሚን ይፈቅዳል</div>
+                    <div id="techAssignHistory" style="max-height:420px; overflow-y:auto;"><p class="text-center text-muted">—</p></div>
+                </div>
+
                 <div class="card">
                     <div class="card-header">
                         <h3><i class="fas fa-file-alt"></i> 📅 የዛሬ ሪፖርት</h3>
@@ -5666,6 +5675,7 @@ document.addEventListener('click', function (e) {
                     status: 'Assigned',
                     technician: techName,  // store exact name
                     technicianId: ((allTechnicians.find(x => x && x.name === techName) || {}).id) || '',   // 🔧 የድሮ technicianId እንዳይቀር ከስሙ ጋር ይመሳሰላል
+                    ...(function () { const _tid = ((allTechnicians.find(x => x && x.name === techName) || {}).id) || ''; return _tid ? { assignedToIds: firebase.firestore.FieldValue.arrayUnion(_tid) } : {}; })(),   // 📜 ለቴክኒሻን ፕሮፋይል ታሪክ — ለማን እንደተመደበ ለዘላለም ይመዘገባል
                     assignedAt: new Date(),
                     assignedBy: 'admin',
                     history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: (typeof heActorName === 'function' ? heActorName() : 'አስተዳዳሪ'), text: '📋 ለ ' + techName + ' ተመድቧል', st: 'Assigned', ...(function () { try { var s1 = heGetSession(); return (s1 && s1.staff && s1.staff.id) ? { byId: String(s1.staff.id) } : {}; } catch (e) { return {}; } })() })
@@ -13125,6 +13135,75 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         }
 
         // ============================================================
+        // 📜 የተመደቡልኝ ስራዎች ታሪክ (ፕሮፋይል) — ለዚህ ቴክኒሻን የተመደቡ ስራዎች ብቻ
+        //   ✔ = ተጠናቋል (ሌላ ሰው ቢያጠናቅቀውም)   ✗ = ገና ክፍት   |   ክፍት ስራ ለሌላ ሰው ከሆነ «🙋 ልስራው» ብሎ አድሚንን መጠየቅ ይችላል
+        // ============================================================
+        const TECH_HIST_OPEN = ['Pending', 'Assigned', 'NotToday', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
+        const TECH_HIST_LABEL = { Pending: '⏳ ያልተመደበ', Assigned: '📋 ተመድቧል', NotToday: '⚠️ ዛሬ አይመቸኝም', PriceNotAgreed: '💰 ዋጋ አልተስማሙም', Other: '📦 ሌላ', PhoneNoAnswer: '📵 ስልክ አይነሳም', Completed: '✅ ተጠናቋል' };
+        let _techHistRows = [];
+        async function techLoadAssignHistory(force) {
+            const box = document.getElementById('techAssignHistory');
+            if (!box || !technicianId) return;
+            if (!force && box.dataset.loaded === '1') return;
+            box.innerHTML = '<p class="text-center text-muted">⏳ በመጫን ላይ...</p>';
+            try {
+                const jobs = [db.collection('orders').where('assignedToIds', 'array-contains', technicianId).limit(150).get().catch(() => null)];
+                if (technicianName) jobs.push(db.collection('orders').where('technician', '==', technicianName).limit(150).get().catch(() => null));
+                const snaps = await Promise.all(jobs);
+                const map = new Map();
+                snaps.forEach(sn => { if (sn) sn.forEach(d => { const o = d.data(); o.id = d.id; map.set(d.id, o); }); });
+                const ms = v => { try { return v && v.toDate ? v.toDate().getTime() : (v && v.seconds ? v.seconds * 1000 : (v ? new Date(v).getTime() || 0 : 0)); } catch (e) { return 0; } };
+                _techHistRows = [...map.values()].sort((a, b) => Math.max(ms(b.assignedAt), ms(b.createdAt)) - Math.max(ms(a.assignedAt), ms(a.createdAt))).slice(0, 80);
+                box.dataset.loaded = '1';
+                if (!_techHistRows.length) { box.innerHTML = '<p class="text-center text-muted">ምንም የተመደበ ስራ የለም</p>'; return; }
+                box.innerHTML = _techHistRows.map(o => {
+                    const done = o.status === 'Completed';
+                    const open = TECH_HIST_OPEN.includes(o.status || 'Pending');
+                    const mine = o.technician === technicianName || (o.technicianId && o.technicianId === technicianId);
+                    const mark = done ? '<span style="color:#16A34A; font-size:1.3rem; font-weight:900;">✔</span>' : open ? '<span style="color:#DC2626; font-size:1.3rem; font-weight:900;">✗</span>' : '<span style="color:#64748B;">➖</span>';
+                    const who = done ? (mine ? 'በእርስዎ ተጠናቋል' : 'በ ' + techEsc(o.technician || 'ሌላ ሰው') + ' ተጠናቋል')
+                        : open ? ((o.technician && !mine) ? 'አሁን ከ ' + techEsc(o.technician) + ' ጋር ነው' : (mine ? 'ከእርስዎ ጋር ክፍት ነው' : 'ገና ያልተመደበ')) : '';
+                    const req = o.workRequest && o.workRequest.techId === technicianId ? o.workRequest : null;
+                    let act = '';
+                    if (open && !mine) {
+                        if (req && req.status === 'pending') act = '<span style="font-size:0.75rem; color:#B45309; font-weight:700;">⏳ ጥያቄ ለአድሚን ተልኳል</span>';
+                        else act = `<button class="btn btn-sm btn-primary" onclick="techRequestJob('${o.id}')">🙋 ልስራው</button>` + (req && req.status === 'rejected' ? ' <span style="font-size:0.72rem; color:#991B1B;">(ቀዳሚ ጥያቄ ውድቅ ተደርጓል)</span>' : '');
+                    }
+                    const when = ms(o.assignedAt) || ms(o.createdAt);
+                    return `<div style="display:flex; gap:10px; align-items:flex-start; padding:8px 4px; border-bottom:1px solid var(--border,#e2e8f0);">
+                        <div style="width:26px; text-align:center;">${mark}</div>
+                        <div style="flex:1; min-width:0;">
+                            <div style="font-weight:700;">${techEsc(o.fullName || '—')} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${techEsc(o.appliance || '—')}</span></div>
+                            <div style="font-size:0.8rem;">📱 ${o.phone ? `<a href="tel:${techEsc(o.phone)}">${techEsc(o.phone)}</a>` : '—'} &nbsp; <span class="text-muted">#${techEsc(String(o.id).substring(0, 8))}</span></div>
+                            <div style="font-size:0.78rem; color:var(--text-muted);">${techEsc(TECH_HIST_LABEL[o.status] || o.status || '')}${who ? ' — ' + who : ''}${when ? ' • ' + techEsc(formatEthDateTime(new Date(when))) : ''}</div>
+                            ${act ? `<div style="margin-top:4px;">${act}</div>` : ''}
+                        </div></div>`;
+                }).join('');
+            } catch (e) {
+                console.warn('assign history failed', e);
+                box.innerHTML = '<p class="text-center text-muted">❌ መጫን አልተቻለም — 🔄 ይንኩ</p>';
+            }
+        }
+        // 🙋 «ልስራው» — ክፍት ስራ ለሌላ ሰው ተመድቦ ሳለ (ወይም ሳይመደብ) ቴክኒሻኑ መስራት ቢፈልግ ለአድሚን ጥያቄ ይልካል፤ አድሚን/መዳቢ ሲፈቅድ ለእሱ ይመደባል
+        async function techRequestJob(orderId) {
+            const o = _techHistRows.find(x => x.id === orderId);
+            if (!o) return;
+            if (!confirm(`🙋 «${o.fullName || '—'} • ${o.appliance || '—'}» ስራውን መስራት ይፈልጋሉ?\n\nጥያቄው ለአድሚን ይላካል፤ ሲፈቅዱ ስራው ለእርስዎ ይመደባል።`)) return;
+            try {
+                await db.collection('orders').doc(orderId).update({
+                    workRequest: { status: 'pending', techId: technicianId, techName: technicianName, at: new Date() },
+                    history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: technicianName || 'ቴክኒሻን', text: '🙋 ' + (technicianName || 'ቴክኒሻን') + ' ስራውን ልስራው ብሏል', st: 'work-request' })
+                });
+                showToast('✅ ጥያቄዎ ለአድሚን ተልኳል', 'success');
+                try { callWorker('notifyDispatchers', { text: `🙋 *ልስራው ጥያቄ*\n👨‍🔧 ${String(technicianName || '').replace(/[*_`]/g, ' ')}\n🔧 ${String(o.appliance || '—').replace(/[*_`]/g, ' ')} • ${String(o.fullName || '—').replace(/[*_`]/g, ' ')}\n🆔 #${String(orderId).substring(0, 8)}\n«አዲስ ትዕዛዞች» ገጽ ላይ ይፍቀዱ`, smsText: `ልስራው ጥያቄ: ${technicianName || ''} - ${o.appliance || ''} ${o.fullName || ''}` }); } catch (e) {}
+                techLoadAssignHistory(true);
+            } catch (e) {
+                console.error('work request failed', e);
+                showToast('❌ ጥያቄ መላክ አልተቻለም: ' + (e && e.message ? e.message : e), 'error');
+            }
+        }
+
+        // ============================================================
         // LOAD PROFILE
         // ============================================================
         async function loadProfile() {
@@ -13133,6 +13212,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 if (docRef.exists) {
                     const data = docRef.data();
                     document.getElementById('profileName').textContent = data.name || '—';
+                    try { techLoadAssignHistory(); } catch (e) {}
                     try { techStartWaiveListener(); } catch (e) {}
                     document.getElementById('profileCode').textContent = data.code || '—';
                     document.getElementById('profilePhone').textContent = data.phone || '—';
