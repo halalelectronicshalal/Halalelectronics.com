@@ -15,6 +15,8 @@
 <style>
 .order-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border-light)}
 .order-row:last-child{border-bottom:0}
+.order-row.urgent{background:rgba(220,38,38,.12);border-left:6px solid #DC2626;border-radius:10px;padding-left:10px;padding-right:8px;box-shadow:0 0 0 1px rgba(220,38,38,.35) inset}
+.tag-urgent{display:inline-block;background:#DC2626;color:#fff;border-radius:6px;padding:1px 8px;font-size:.74rem;font-weight:800;margin-right:4px}
 .order-row.hl{background:rgba(245,158,11,.15);border-radius:10px;padding-left:8px;padding-right:8px;outline:2px solid var(--warning)}
 .order-info{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .order-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -173,6 +175,13 @@ window.heEthDay = function (k) {
             <h3><i class="fas fa-phone-volume" style="color:var(--warning);"></i> 📞 ቢሮ ስለማስደወል ማጽደቅ የሚጠብቁ (ዋጋ አልተስማሙም) <span class="status-badge status-pending" id="officeCallBadge">0</span></h3>
         </div>
         <div id="officeCallList"></div>
+    </div>
+
+    <div class="card" id="workReqCard" style="display:none;">
+        <div class="card-header">
+            <h3><i class="fas fa-hand-paper" style="color:#7C3AED;"></i> 🙋 «ልስራው» ጥያቄዎች (ቴክኒሻን ስራ መስራት ይፈልጋል) <span class="status-badge status-pending" id="workReqBadge">0</span></h3>
+        </div>
+        <div id="workReqList"></div>
     </div>
 
     <div class="card" id="freeAnnounceCard" style="display:none;">
@@ -733,6 +742,7 @@ async function _assignOrderCore(orderId) {
             status: 'Assigned',
             technician: techName,  // store exact name
             technicianId: ((allTechnicians.find(x => x && x.name === techName) || {}).id) || '',   // 🔧 የድሮ technicianId እንዳይቀር ከስሙ ጋር ይመሳሰላል
+            ...(function () { const _tid = ((allTechnicians.find(x => x && x.name === techName) || {}).id) || ''; return _tid ? { assignedToIds: firebase.firestore.FieldValue.arrayUnion(_tid) } : {}; })(),   // 📜 ለቴክኒሻን ፕሮፋይል ታሪክ — ለማን እንደተመደበ ለዘላለም ይመዘገባል
             assignedAt: new Date(),
             assignedBy: (heGetSession().staff.role === 'admin' ? 'admin' : 'office')
         };
@@ -1064,7 +1074,9 @@ function orderHasFutureAppt(o) {
     return !!d && daysUntil(d) > 0;
 }
 /** ↩️ ቴክኒሻን «ስራ መልስ» ብሎ የመለሰው (ያልተመደበ) ስራ */
+function orderIsUrgent(o) { return !!o && o.urgent === true && o.status === 'Pending'; }   // 🚨 አስቸኳይ — ሁልጊዜ ወደ «አዲስ ትዕዛዞች» ይገባል (ቀጠሮ/ያደረ/የተመለሰ ቢሆንም)
 function orderIsReturned(o) {
+    if (orderIsUrgent(o)) return false;
     return !!(o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job');
 }
 /** ⏰ ለሌላ ቀን የተላለፈ ቀጠሮ ስራ (ሰዓት ያለው) — ቀኑ ዛሬ ሆኖ ሰዓቱ ገና ካልደረሰ እስኪደርስ በ«ቀጠሮ» ውስጥ ይቆያል */
@@ -1079,7 +1091,7 @@ function orderApptTimePending(o) {
 /** 📌 ለቴክኒሻን የተያዘ (scheduledTechnician + scheduledReleaseDate) Pending ስራ — Worker በቀጠሮ ሰዓቱ በራሱ ይልከዋል፤ እስከዚያ በ«እስከሚደርስ ቀጠሮ» ብቻ ይታያል (ከ«አዲስ ትዕዛዞች» ይወጣል) */
 function orderIsHeldForSchedule(o) { return !!(o && o.status === 'Pending' && o.scheduledTechnician && o.scheduledReleaseDate); }
 function orderHeldDate(o) { return orderIsHeldForSchedule(o) ? keyToLocalDate(String(o.scheduledReleaseDate).slice(0, 10)) : null; }
-function orderApptWaiting(o) { return orderIsHeldForSchedule(o) || orderIsScheduled(o) || orderApptTimePending(o); }
+function orderApptWaiting(o) { if (orderIsUrgent(o)) return false; return orderIsHeldForSchedule(o) || orderIsScheduled(o) || orderApptTimePending(o); }
 function orderIsScheduled(o) {
     if (o.id === highlightOrderId) return false;
     const d = orderApptDate(o);
@@ -1087,7 +1099,7 @@ function orderIsScheduled(o) {
 }
 /** 📅 ቀጠሮው ያልደረሰ ስራ ሲመደብ → ለሰራተኛው አይላክም፤ Pending ሆኖ ለዚያ ሰራተኛ «ተይዞ» ቀኑ ሲደርስ Worker በራሱ ይልካል */
 function orderHoldInfo(o) {
-    if (!o || !orderIsScheduled(o)) return null;
+    if (!o || orderIsUrgent(o) || !orderIsScheduled(o)) return null;
     const d = orderApptDate(o);
     return d ? { date: d, key: getDateKey(d) } : null;
 }
@@ -1106,6 +1118,7 @@ async function _holdOrderForDate(orderId, techName, hold) {
         await db.collection('orders').doc(orderId).update({
             scheduledTechnician: techName,
             scheduledTechnicianId: (t && t.id) || null,
+            ...((t && t.id) ? { assignedToIds: firebase.firestore.FieldValue.arrayUnion(t.id) } : {}),
             scheduledReleaseDate: hold.key,
             scheduledBy: (heGetSession().staff.role === 'admin' ? 'admin' : 'office'),
             scheduledAt: new Date()
@@ -1131,6 +1144,7 @@ function overnightBaseMs(o) {
 }
 function orderIsOvernight(o) {
     if (!o || o.workTag) return false;
+    if (orderIsUrgent(o)) return false;
     if (o.status !== 'Pending' && o.status !== 'Assigned') return false;
     const ms = overnightBaseMs(o);
     return ms > 0 && ms < startOfTodayMs();
@@ -1157,8 +1171,10 @@ function orderRowHtml(order, techOptions, binKind) {
     const _cMs = toMs(order.createdAt); // ✅ FIX: ትዕዛዙ የገባበት እውነተኛ ቀን — ወደ «ዛሬ» አይመለስም
     const date = _cMs ? new Date(_cMs) : null;
     const hl = order.id === highlightOrderId ? ' hl' : '';
-    return `<div class="order-row${hl}" id="ord-${order.id}">
+    const urg = orderIsUrgent(order) ? ' urgent' : '';
+    return `<div class="order-row${hl}${urg}" id="ord-${order.id}">
             <div class="order-info">
+                ${urg ? `<div style="margin-bottom:3px;"><span class="tag-urgent">🚨 አስቸኳይ</span>${order.urgentBy ? `<span class="text-muted" style="font-size:0.74rem;">በ ${escHtml(order.urgentBy)} ምልክት ተደርጓል</span>` : ''}</div>` : ''}
                 <div style="font-size:0.8rem; font-weight:700; color:var(--primary); margin-bottom:2px;">📅 ትዕዛዝ የገባበት: ${date ? formatEthDateTime(date) : '—'}</div>
                 <div style="font-weight:600;">${escHtml(order.fullName || '—')} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${escHtml(order.appliance || '—')}</span></div>
                 <div class="text-muted" style="font-size:0.78rem;">📱 ${order.phone ? `<a href="tel:${escHtml(order.phone)}" style="font-weight:600;">${escHtml(order.phone)}</a>` : '—'}
@@ -1178,6 +1194,7 @@ function orderRowHtml(order, techOptions, binKind) {
                 <button class="btn btn-xs btn-secondary" onclick="recommendTechnician('${order.id}')" title="ዝቅተኛ ስራ ያለበትን ቴክኒሻን ምከር"><i class="fas fa-robot"></i></button>
                 <button class="btn btn-sm btn-success" onclick="assignOrder('${order.id}')"><i class="fas fa-check"></i> መድብ</button>
                 <button class="btn btn-sm btn-primary" onclick="viewOrder('${order.id}')" title="ዝርዝር"><i class="fas fa-eye"></i></button>
+                <button class="btn btn-xs ${urg ? 'btn-secondary' : 'btn-danger'}" onclick="markOrderUrgent('${order.id}', ${urg ? 'false' : 'true'})" title="${urg ? 'አስቸኳይ ምልክት አንሳ' : 'አስቸኳይ አድርግ'}">${urg ? '✖ 🚨' : '🚨'}</button>
                 ${binKind ? `<button class="btn btn-xs btn-danger admin-only" onclick="deleteFromDetail('${order.id}', '${binKind}', '${binKind}')" title="ወደ ሪሳይክል ቢን ሰርዝ"><i class="fas fa-trash"></i></button>` : `<button class="btn btn-xs btn-danger admin-only" onclick="deleteOrder('${order.id}')" title="ሰርዝ"><i class="fas fa-trash"></i></button>`}
             </div>
         </div>`;
@@ -1223,7 +1240,7 @@ function _renderDashNewOrdersNow() {
     const returned = visibleOrders().filter(orderIsReturnedOpen)
         .sort((a, b) => (toMs(b.returnedAt) || toMs(b.createdAt)) - (toMs(a.returnedAt) || toMs(a.createdAt)));
     const fresh = pending.filter(o => !orderIsReturned(o));
-    const due = fresh.filter(o => !orderApptWaiting(o));
+    const due = fresh.filter(o => !orderApptWaiting(o)).sort((a, b) => (orderIsUrgent(b) ? 1 : 0) - (orderIsUrgent(a) ? 1 : 0));   // 🚨 አስቸኳይ ከላይ
     const scheduled = fresh.filter(o => orderApptWaiting(o))
         .sort((a, b) => (orderApptDate(a) || orderHeldDate(a)) - (orderApptDate(b) || orderHeldDate(b)) || toMs(b.createdAt) - toMs(a.createdAt));
 
@@ -1376,6 +1393,101 @@ async function approveOfficeCall(orderId) {
         if (o.technicianId) { try { callWorker('pushNotify', { audience: ['staff:' + o.technicianId], title: '✅ ቢሮ ስለማስደወልዎ ጸድቋል', body: `#${String(orderId).substring(0, 8)} — አሁን ወደ ሪፖርት ካርድ ገብቷል`, url: new URL('technician.html', location.href).href }).catch(() => {}); } catch (e) {} }
     } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'ማጽደቅ አልተቻለም'), 'error'); }
 }
+/* 🙋 «ልስራው» ጥያቄዎች — ቴክኒሻን በፕሮፋይሉ ታሪክ ውስጥ ክፍት ስራ ላይ ጠይቋል። ፍቀድ → ለእሱ ይመደባል (ለሌላ ሰው ተመድቦ ከነበረ ይወሰድበታል)፤ ውድቅ → ጥያቄው ይዘጋል */
+let workReqOrders = [];
+function loadWorkRequests() {
+    return db.collection('orders').where('workRequest.status', '==', 'pending').onSnapshot((snapshot) => {
+        workReqOrders = [];
+        snapshot.forEach(doc => { const d = doc.data(); d.id = doc.id; workReqOrders.push(d); });
+        renderWorkRequests();
+    }, (e) => console.warn('workRequest listener', e));
+}
+function renderWorkRequests() {
+    const card = document.getElementById('workReqCard'); if (!card) return;
+    const rows = workReqOrders.slice().sort((a, b) => toMs(b.workRequest && b.workRequest.at) - toMs(a.workRequest && a.workRequest.at));
+    card.style.display = rows.length ? '' : 'none';
+    const badge = document.getElementById('workReqBadge'); if (badge) badge.textContent = rows.length;
+    document.getElementById('workReqList').innerHTML = rows.map(o => {
+        const r = o.workRequest || {};
+        const t = (allTechnicians || []).find(x => x.id === r.techId || x.name === r.techName);
+        const w = t ? techWarning(t) : null;
+        const now = o.status === 'Completed' ? '✅ ቀድሞ ተጠናቋል' : (o.status === 'Assigned' && o.technician ? '📋 አሁን ለ ' + escHtml(o.technician) + ' ተመድቧል' : '⏳ ' + escHtml(o.status || 'Pending'));
+        const can = o.status !== 'Completed' && !w;
+        return `<div class="order-row" id="wr-${o.id}">
+            <div class="order-info">
+                <div style="font-weight:700;">🙋 ${escHtml(r.techName || '—')} ${t && t.phone ? `<a href="tel:${escHtml(t.phone)}" style="font-weight:600;">📱 ${escHtml(t.phone)}</a>` : ''}</div>
+                <div class="text-muted" style="font-size:0.78rem;">${escHtml(o.fullName || '—')} • ${escHtml(o.appliance || '—')} • 📱 ${escHtml(o.phone || '—')} • #${escHtml(String(o.id).substring(0, 8))}</div>
+                <div style="font-size:0.78rem; color:#7C3AED; font-weight:700;">${now}${toMs(r.at) ? ' • ጠየቀ፦ ' + formatEthDateTime(new Date(toMs(r.at))) : ''}</div>
+                ${w ? `<div style="font-size:0.78rem; color:#B91C1C; font-weight:700;">🚩 ዋርኒግ ላይ ነው — መመደብ አይቻልም</div>` : ''}
+            </div>
+            <div class="order-actions">
+                ${can ? `<button class="btn btn-sm btn-success" onclick="approveWorkRequest('${o.id}')"><i class="fas fa-check"></i> ፍቀድ</button>` : ''}
+                <button class="btn btn-sm btn-danger" onclick="rejectWorkRequest('${o.id}')"><i class="fas fa-times"></i> ውድቅ</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+function _heWho() { try { const s0 = heGetSession(); return (s0 && s0.staff && s0.staff.name) ? s0.staff.name + ' (መዳቢ)' : 'ስራ መዳቢ'; } catch (e) { return 'ስራ መዳቢ'; } }
+async function rejectWorkRequest(orderId) {
+    try {
+        const o = workReqOrders.find(x => x.id === orderId);
+        await db.collection('orders').doc(orderId).update({
+            'workRequest.status': 'rejected', 'workRequest.decidedAt': new Date(), 'workRequest.decidedBy': _heWho(),
+            history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: _heWho(), text: '✖ የ«ልስራው» ጥያቄ ውድቅ ተደርጓል (' + ((o && o.workRequest && o.workRequest.techName) || '') + ')', st: 'work-request' })
+        });
+        showToast('ጥያቄው ውድቅ ተደርጓል', 'info');
+        const tid = o && o.workRequest && o.workRequest.techId;
+        if (tid) callWorker('pushNotify', { audience: ['staff:' + tid], title: '✖ «ልስራው» ጥያቄዎ ውድቅ ተደርጓል', body: `#${String(orderId).substring(0, 8)}` }).catch(() => {});
+    } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'አልተቻለም'), 'error'); }
+}
+async function approveWorkRequest(orderId) {
+    if (window.__wrBusy) return; window.__wrBusy = true;
+    try {
+        const ref = db.collection('orders').doc(orderId);
+        let order = null, techName = '', tech = null, prevTech = '';
+        await db.runTransaction(async (tx) => {
+            const sn = await tx.get(ref);
+            const cur = sn.exists ? sn.data() : null;
+            const wr = cur && cur.workRequest;
+            if (!cur || !wr || wr.status !== 'pending') { const e = new Error('ALREADY'); throw e; }
+            if (cur.status === 'Completed') { const e = new Error('DONE'); throw e; }
+            tech = (allTechnicians || []).find(x => x.id === wr.techId) || (allTechnicians || []).find(x => x.name === wr.techName) || null;
+            if (!tech) { const e = new Error('NOTECH'); throw e; }
+            if (techWarning(tech)) { const e = new Error('WARN'); throw e; }
+            if (heBlockOn(tech, 'assign')) { const e = new Error('BLOCK'); throw e; }
+            techName = tech.name; prevTech = (cur.status === 'Assigned' && cur.technician && cur.technician !== techName) ? cur.technician : '';
+            const upd = {
+                status: 'Assigned', technician: techName, technicianId: tech.id, assignedAt: new Date(),
+                assignedBy: isAdminUser() ? 'admin' : 'office',
+                assignedToIds: firebase.firestore.FieldValue.arrayUnion(tech.id),
+                onHold: false,
+                'workRequest.status': 'approved', 'workRequest.decidedAt': new Date(), 'workRequest.decidedBy': _heWho(),
+                history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: _heWho(), text: '🙋✅ «ልስራው» ጥያቄ ጸድቋል — ለ ' + techName + ' ተመድቧል' + (prevTech ? ' (ከ ' + prevTech + ' ተወስዶ)' : ''), st: 'Assigned' })
+            };
+            tx.update(ref, upd);
+            order = Object.assign({}, cur, { status: 'Assigned', technician: techName });
+        });
+        showToast(`✅ ስራው ለ ${techName} ተመድቧል` + (prevTech ? ` (ከ ${prevTech} ተወስዷል)` : ''), 'success');
+        try { renderFreeAnnounce(); } catch (e) {}
+        _assignBackground(orderId, techName, order, tech).catch(e => console.warn('work request background', e));
+        if (prevTech) { const pt = (allTechnicians || []).find(x => x.name === prevTech); if (pt && pt.id) callWorker('pushNotify', { audience: ['staff:' + pt.id], title: 'ስራ ተወስዷል', body: `#${String(orderId).substring(0, 8)} ለሌላ ቴክኒሻን ተመድቧል` }).catch(() => {}); }
+    } catch (e) {
+        const m = e && e.message;
+        showToast(m === 'ALREADY' ? 'ℹ️ ይህ ጥያቄ ቀድሞ ተጠናቅቋል' : m === 'DONE' ? '✅ ስራው ቀድሞ ተጠናቋል' : m === 'NOTECH' ? 'ቴክኒሻኑ አልተገኘም' : m === 'WARN' ? '🚩 ቴክኒሻኑ ዋርኒግ ላይ ነው — መመደብ አይቻልም' : m === 'BLOCK' ? '🚫 ለቴክኒሻኑ ስራ መመደብ ታግዷል' : '❌ ' + (m || 'አልተቻለም'), m === 'ALREADY' ? 'info' : 'error');
+    } finally { window.__wrBusy = false; }
+}
+/* 🚨 አስቸኳይ — አድሚን፣ ስራ መዳቢ፣ ኦፕሬተር ምልክት ያደርጋሉ፤ ምልክት የተደረገበት ስራ በተለየ ቀለም ከዝርዝሩ አናት ይቀመጣል፤ ቀጠሮ ያለው/ያደረ/የተመለሰ ቢሆንም ወደ «አዲስ ትዕዛዞች» ይገባል */
+async function markOrderUrgent(orderId, on) {
+    try {
+        const who = _heWho();
+        const o = allOrders.find(x => x.id === orderId) || {};
+        await db.collection('orders').doc(orderId).update(on
+            ? { urgent: true, urgentAt: new Date(), urgentBy: who, history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል', st: 'urgent' }) }
+            : { urgent: false, urgentClearedAt: new Date(), history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '✖ አስቸኳይ ምልክት ተነስቷል', st: 'urgent' }) });
+        showToast(on ? '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል' : 'የአስቸኳይ ምልክት ተነስቷል', on ? 'success' : 'info');
+        if (on) callWorker('pushNotify', { audience: ['newOrders', 'admins'], title: '🚨 አስቸኳይ ትዕዛዝ', body: `${o.fullName || ''} — ${o.appliance || ''} #${String(orderId).substring(0, 8)}`, url: new URL('new-orders.html', location.href).href }).catch(() => {});
+    } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'አልተቻለም'), 'error'); }
+}
 function loadTechnicians() {
     return db.collection('staff').onSnapshot((snapshot) => {
         _dataGen++;
@@ -1392,6 +1504,7 @@ function loadTechnicians() {
         });
         freeFirstLoad = false;
         renderFreeAnnounce();
+        try { renderWorkRequests(); } catch (e) {}
         renderDashNewOrders();
     }, (e) => console.warn('staff listener', e));
 }
@@ -1430,6 +1543,7 @@ function startData() {
     const keep = (u) => { if (typeof u === 'function') _unsubs.push(u); };
     keep(loadOrders());              // 1️⃣ ዋናው ዝርዝር — መጀመሪያ
     keep(loadOfficeCallApprovals());
+    keep(loadWorkRequests());
     keep(loadTechnicians());         // 2️⃣ ቴክኒሻኖች (ነፃ ነኝ / ሁኔታ)
     keep(listenRankReset());
     // 3️⃣ ከባዱ — ትዕዛዞች ከታዩ በኋላ (ወይም ቢበዛ በ 2.5 ሰከንድ)
