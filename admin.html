@@ -3239,6 +3239,10 @@ document.addEventListener('click', function (e) {
             if (!html) html = `<div class="card" style="padding:12px;">ℹ️ በ«${escHtml(q)}» ስም የተገኘ ደንበኛ ወይም ሰራተኛ የለም</div>`;
             box.style.display = 'block'; box.innerHTML = html;
         }
+        // 👁 ከፍለጋ ውጤት ላይ ያልተመደበ ስራ እዚሁ መመደብ — ሲጨርስ ውጤቱ በራሱ ይታደሳል
+        async function admSearchAssign(orderId) {
+            try { await assignOrder(orderId); } finally { setTimeout(() => { try { admSearchRun(); } catch (e) {} }, 900); }
+        }
         function admSearchPick(phone) {
             const i = document.getElementById('admSearchPhone'); if (!i) return;
             i.value = phone; admSearchRun();
@@ -3307,8 +3311,10 @@ document.addEventListener('click', function (e) {
                             ${row('ጠቅላላ ትዕዛዞች', list.length + (nCont ? ' (' + nCont + ' የቀጠለ ስራ ተካቷል)' : ''))}${row('✅ የተጠናቀቁ', nDone)}${row('⏳ ክፍት', nOpen)}
                         </div>
                         <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+                        ${(() => { try { window.__admSearchTechOpts = techOptionsHtml(); } catch (e) { window.__admSearchTechOpts = ''; } return ''; })()}
                         ${list.slice(0, 40).map(o => {
                             const stt = o.status || 'Pending';
+                            const _canAsg = stt === 'Pending' && !o.technician;   // ገና ያልተመደበ → እዚሁ መመደብ ይቻላል
                             const w = heTechOf(o);
                             const _cur = o.technician || '';   // አሁን የተመደበለት
                             const _tech = (stt === 'Pending' && !_cur) ? ('ገና አልተመደበም' + (w ? ' (ያለፈው ቴክኒሻን፦ ' + escHtml(w) + ')' : '')) : escHtml(w || 'ገና አልተመደበም');
@@ -3317,11 +3323,16 @@ document.addEventListener('click', function (e) {
                                 : (_kid ? '<br>➡️ ወደ ሌላ ቀን ተላልፏል — አዲሱ ትዕዛዝ #' + escHtml(String(_kid.id).slice(0, 6)) : '');
                             const reason = o.returnReason || o.notTodayReason || o.otherReason || o.cancelReason || '';
                             return `<div style="padding:8px 10px; border-radius:8px; background:var(--bg); border:1px solid var(--border); font-size:0.83rem; line-height:1.55;">
-                                <b>🔌 ${escHtml(o.appliance || '—')}</b> ${heDupBadge(o)}· ${escHtml(SL[stt] || stt)} · 📅 ${escHtml(dt(o.createdAt) || '—')}<br>
+                                <div style="float:right; margin:0 0 4px 8px;"><button class="btn btn-sm btn-primary" onclick="viewOrder('${o.id}')" title="የስራ ታሪክ / ዝርዝር ይመልከቱ" aria-label="የስራ ታሪክ"><i class="fas fa-eye"></i> 👁</button></div>
+                                <b>🔌 ${escHtml(o.appliance || '—')}</b> ${o.urgent && stt === 'Pending' ? '<span style="background:#DC2626;color:#fff;border-radius:6px;padding:0 6px;font-size:.72rem;font-weight:800;">🚨</span> ' : ''}${heDupBadge(o)}· ${escHtml(SL[stt] || stt)} · 📅 ${escHtml(dt(o.createdAt) || '—')}<br>
                                 👨‍🔧 ${_tech}${_link}${o.address ? ' · 📍 ' + escHtml(o.address) : ''}
                                 ${o.price ? '<br>💰 ' + escHtml(String(o.price)) + ' ብር' : ''}${o.expense ? ' · ወጪ ' + escHtml(String(o.expense)) : ''}${hePctTxt(o) ? '<br>' + escHtml(hePctTxt(o)) : ''}
                                 ${o.completedAt ? '<br>✅ የተጠናቀቀበት: ' + escHtml(dt(o.completedAt)) : ''}${o.rescheduledDate ? '<br>📅 ቀጠሮ: ' + escHtml(heEthDay(o.rescheduledDate)) + (o.rescheduledTime ? ' ' + escHtml(heEthClockHM(o.rescheduledTime)) : '') : ''}
                                 ${reason ? '<br>ምክንያት: ' + escHtml(reason) : ''}${o.operatorNote ? '<br>✍️ ' + escHtml(o.operatorNote) : ''}
+                                ${_canAsg ? `<div style="clear:both; display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px;">
+                                    <select class="dashAssignSelect" data-id="${o.id}" style="flex:1; min-width:140px; padding:6px 8px; font-size:0.82rem; border:1px solid var(--border); border-radius:6px;"><option value="">ቴክኒሻን ምረጥ</option>${window.__admSearchTechOpts || ''}</select>
+                                    <button class="btn btn-sm btn-success" onclick="admSearchAssign('${o.id}')"><i class="fas fa-check"></i> መድብ</button>
+                                </div>` : ''}
                             </div>`;
                         }).join('')}
                         ${list.length > 40 ? '<div class="muted" style="font-size:0.8rem;">… እና ' + (list.length - 40) + ' ሌሎች</div>' : ''}
@@ -6224,7 +6235,8 @@ function techUniqueByName(list) {
             return Math.max(f(o && o.createdAt), f(o && o.returnedAt), apMs);
         }
         // ↩️ ቴክኒሻን «ስራ መልስ» ብሎ ወደ አድሚን የመለሰው ገና ያልተመደበ ስራ (ዛሬ የተመለሰ)፤ ያደረ ከሆነ ወደ «ያደሩ ስራዎች» ብቻ ይገባል
-        const admIsReturnedRaw = (o) => !!o && o.status === 'Pending' && !!(o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job');
+        const admIsUrgent = (o) => !!o && o.urgent === true && o.status === 'Pending';   // 🚨 አስቸኳይ — ሁልጊዜ ወደ «አዲስ ትዕዛዞች» ይገባል
+        const admIsReturnedRaw = (o) => !!o && o.status === 'Pending' && !admIsUrgent(o) && !!(o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job');
         // ✅ FIX: ሁሉም ቴክኒሻን የመለሱት ስራ ይታያል — ያደረ ቢሆንም ከዝርዝሩ አይወጣም
         // ✅ ሲመደብ ከ«ያደሩ»/«የተመለሱ» ዝርዝር + ቆጣሪ ይወጣል፦ ዛሬ ለቴክኒሻን የተመደበ (Assigned + assignedAt ዛሬ) ወይም ለቀጠሮ የተያዘ (scheduledTechnician)
         function admIsHandledNow(o) {
@@ -6237,7 +6249,7 @@ function techUniqueByName(list) {
         const isAdmOvernightJob = (o) => !!o && !o.workTag && !ADM_FINISHED_STATUSES.includes(o.status);
         // 🔢 የካርድ ቁጥሮች ከ new-orders.html ጋር አንድ ደንብ — ሁለቱም ገጾች ተመሳሳይ ቁጥር ያሳያሉ
         // ⏰ ያደረ (ያልተመደበ ወይም የተመደበ ክፍት) — ዛሬ የተመደበ/የተያዘ አይቆጠርም
-        const admIsOvernightOpen = (o) => isAdmOvernightJob(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
+        const admIsOvernightOpen = (o) => isAdmOvernightJob(o) && !admIsUrgent(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
         // 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው)
         const admIsNewOpen = (o) => !!o && o.status === 'Pending' && !admIsFutureAppt(o) && !admIsReturnedRaw(o) && !admIsOvernightOpen(o);
         // 📋 የተመደበ ያልተጠናቀቀ = Assigned እና ቀጠሮው ያልራቀ — ሲጠናቀቅ/ሲመለስ/ሲቀጠር ከዚህ ይወጣል (ቁጥሩ ይቀንሳል)
@@ -7542,7 +7554,7 @@ document.addEventListener('focusout', function (e) {
         // 📌 ለቴክኒሻን የተያዘ (scheduledTechnician + scheduledReleaseDate) Pending ስራ — Worker በቀጠሮ ሰዓቱ በራሱ ይልከዋል፤ እስከዚያ በ«እስከሚደርስ ቀጠሮ» ብቻ ይታያል
         function admIsHeldForSchedule(o) { return !!(o && o.status === 'Pending' && o.scheduledTechnician && o.scheduledReleaseDate); }
         function admIsFutureAppt(o) {
-            if (!o) return false;
+            if (!o || admIsUrgent(o)) return false;
             if (admIsHeldForSchedule(o)) return true;   // ቀጠሮ ላይ ያለ ትዕዛዝ ቀጠሮ ላይ ብቻ ይታያል (ቀኑ ዛሬ ቢሆንም ሰዓቱ እስኪደርስ)
             if (o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job') return false; // የተመለሱ በራሳቸው ካርድ/ዝርዝር
             if (o.status === 'Pending') {
@@ -7619,7 +7631,7 @@ document.addEventListener('focusout', function (e) {
 
             try { admRenderApptCard(); } catch (e) { console.warn('appt card failed', e); }
             // ቀጠሯቸው ገና ያልደረሰ ወደ «እስከሚደርስ ቀጠሮ» ካርድ ይሄዳሉ፤ ቀኑ ሲደርስ ያልተመደቡት እዚህ ይገባሉ
-            const pendingOrders = allOrders.filter(admIsNewOpen); // ↩️ የተመለሱ እና ⏰ ያደሩ በራሳቸው ካርድ ብቻ (ከ new-orders.html ጋር አንድ ቁጥር)
+            const pendingOrders = allOrders.filter(admIsNewOpen).sort((a, b) => (admIsUrgent(b) ? 1 : 0) - (admIsUrgent(a) ? 1 : 0)); // 🚨 አስቸኳይ ከላይ ↩️ የተመለሱ እና ⏰ ያደሩ በራሳቸው ካርድ ብቻ (ከ new-orders.html ጋር አንድ ቁጥር)
             if (badge) badge.textContent = pendingOrders.length;
 
             if (pendingOrders.length === 0) {
@@ -7632,8 +7644,10 @@ document.addEventListener('focusout', function (e) {
             list.innerHTML = pendingOrders.map(order => {
                 const _cMs = toMs(order.createdAt); // ✅ FIX: ትዕዛዙ የገባበት እውነተኛ ቀን (ቁጥር/Timestamp/ጽሁፍ ሁሉንም ያነባል) — ወደ «ዛሬ» አይመለስም
                 const date = _cMs ? new Date(_cMs) : null;
-                return `<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border-light);">
+                const _urg = admIsUrgent(order);
+                return `<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px ${_urg ? '10px' : '0'}; border-bottom:1px solid var(--border-light);${_urg ? ' background:rgba(220,38,38,.12); border-left:6px solid #DC2626; border-radius:10px;' : ''}">
                     <div style="flex:1; min-width:180px;">
+                        ${_urg ? `<div style="margin-bottom:3px;"><span style="background:#DC2626;color:#fff;border-radius:6px;padding:1px 8px;font-size:.74rem;font-weight:800;">🚨 አስቸኳይ</span>${order.urgentBy ? ` <span class="text-muted" style="font-size:0.74rem;">በ ${escHtml(order.urgentBy)}</span>` : ''}</div>` : ''}
                         <div style="font-size:0.8rem; font-weight:700; color:var(--primary); margin-bottom:2px;">📅 ትዕዛዝ የገባበት: ${date ? formatEthDateTime(date) : '—'}</div>
                         <div style="font-weight:600;">${order.fullName || '—'} <span class="text-muted" style="font-weight:400; font-size:0.8rem;">• ${order.appliance || '—'}</span></div>
                         <div class="text-muted" style="font-size:0.78rem;">📱 ${order.phone ? `<a href="tel:${escHtml(order.phone)}" style="color:var(--secondary); font-weight:600;">${escHtml(order.phone)}</a>` : '—'} &nbsp; <i class="fas fa-map-marker-alt"></i> ${escHtml(order.address || '—')} </div>
@@ -7647,8 +7661,22 @@ document.addEventListener('focusout', function (e) {
                     </select>
                     <button class="btn btn-sm btn-success" onclick="assignOrder('${order.id}')"><i class="fas fa-check"></i> መድብ</button>
                     <button class="btn btn-sm btn-primary" onclick="viewOrder('${order.id}')"><i class="fas fa-eye"></i></button>
+                    <button class="btn btn-sm ${_urg ? 'btn-secondary' : 'btn-danger'}" onclick="markOrderUrgent('${order.id}', ${_urg ? 'false' : 'true'})" title="${_urg ? 'አስቸኳይ ምልክት አንሳ' : 'አስቸኳይ አድርግ'}">${_urg ? '✖ 🚨' : '🚨'}</button>
                 </div>`;
             }).join('');
+        }
+
+        // 🚨 አስቸኳይ ምልክት (አድሚን) — ስራው በተለየ ቀለም ከ«አዲስ ትዕዛዞች» አናት ይቀመጣል (ለስራ መዳቢውም ይታያል)
+        async function markOrderUrgent(orderId, on) {
+            try {
+                const who = (typeof heActorName === 'function') ? heActorName() : 'አስተዳዳሪ';
+                const o = allOrders.find(x => x.id === orderId) || {};
+                await db.collection('orders').doc(orderId).update(on
+                    ? { urgent: true, urgentAt: new Date(), urgentBy: who, history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል', st: 'urgent' }) }
+                    : { urgent: false, urgentClearedAt: new Date(), history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '✖ አስቸኳይ ምልክት ተነስቷል', st: 'urgent' }) });
+                showToast(on ? '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል — ለስራ መዳቢ ይታያል' : 'የአስቸኳይ ምልክት ተነስቷል', on ? 'success' : 'info');
+                if (on) callWorker('pushNotify', { audience: ['newOrders'], title: '🚨 አስቸኳይ ትዕዛዝ', body: `${o.fullName || ''} — ${o.appliance || ''} #${String(orderId).substring(0, 8)}`, url: new URL('new-orders.html', location.href).href }).catch(() => {});
+            } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'አልተቻለም'), 'error'); }
         }
 
         // ============================================================
@@ -7943,12 +7971,12 @@ document.addEventListener('focusout', function (e) {
             if (!_ord0) { try { const _s0 = await db.collection('orders').doc(orderId).get(); if (_s0.exists) { _ord0 = _s0.data(); _ord0.id = orderId; } } catch (e) { /* ችላ */ } } // ገና ወደ ዝርዝሩ ያልገባ አዲስ ትዕዛዝ እንኳ ቀጠሮው ይጠበቃል
             { const _lk0 = heAssignLockedTo(_ord0); if (_lk0 && _lk0 !== techName) { showToast(heAssignLockedMsg(_lk0), 'error'); try { renderOrders(); } catch (e) {} return; } }
             if (_ord0 && !heDupAssignConfirm(_ord0)) return;
-            const _hold = _ord0 && _ord0.status === 'Pending' ? schedHoldInfo(_ord0) : null;
+            const _hold = _ord0 && _ord0.status === 'Pending' && !admIsUrgent(_ord0) ? schedHoldInfo(_ord0) : null;
             if (_hold) {
                 const _t0 = allTechnicians.find(t => t.name === techName);
                 try {
                     await db.collection('orders').doc(orderId).update({
-                        scheduledTechnician: techName, scheduledTechnicianId: (_t0 && _t0.id) || null,
+                        scheduledTechnician: techName, scheduledTechnicianId: (_t0 && _t0.id) || null, ...((_t0 && _t0.id) ? { assignedToIds: firebase.firestore.FieldValue.arrayUnion(_t0.id) } : {}),
                         scheduledReleaseDate: _hold.key, scheduledBy: 'admin', scheduledAt: new Date()
                     });
                     try { await db.collection('activity').add({ user: heActorName(), action: 'hold_order', details: `ትዕዛዝ #${orderId.substring(0,8)} ለ ${techName} ተይዟል (ቀጠሮ ${_hold.key})`, timestamp: new Date() }); } catch (e) {}
@@ -7980,6 +8008,7 @@ document.addEventListener('focusout', function (e) {
                     status: 'Assigned',
                     technician: techName,  // store exact name
                     technicianId: ((allTechnicians.find(x => x && x.name === techName) || {}).id) || '',   // 🔧 የድሮ technicianId እንዳይቀር ከስሙ ጋር ይመሳሰላል
+                    ...(function () { const _tid = ((allTechnicians.find(x => x && x.name === techName) || {}).id) || ''; return _tid ? { assignedToIds: firebase.firestore.FieldValue.arrayUnion(_tid) } : {}; })(),   // 📜 ለቴክኒሻን ፕሮፋይል ታሪክ — ለማን እንደተመደበ ለዘላለም ይመዘገባል
                     assignedAt: new Date(),
                     assignedBy: 'admin'
                 };
@@ -8212,7 +8241,7 @@ ${locationLine}
             }
 
             const bodyHTML = `
-                <div style="display:flex; justify-content:flex-end; margin-bottom:10px;"><button class="btn btn-sm btn-primary" onclick="openOrderEdit('${orderId}')" title="ስልክ፣ ስም፣ እቃ፣ አድራሻ፣ ችግር ማስተካከል"><i class="fas fa-pen"></i> ✏️ Edit</button></div>
+                <div style="display:flex; justify-content:flex-end; gap:6px; margin-bottom:10px;">${order.status === 'Pending' ? `<button class="btn btn-sm ${order.urgent ? 'btn-secondary' : 'btn-danger'}" onclick="markOrderUrgent('${orderId}', ${order.urgent ? 'false' : 'true'}); closeModal();">${order.urgent ? '✖ 🚨 አስቸኳይ አንሳ' : '🚨 አስቸኳይ'}</button>` : ''}<button class="btn btn-sm btn-primary" onclick="openOrderEdit('${orderId}')" title="ስልክ፣ ስም፣ እቃ፣ አድራሻ፣ ችግር ማስተካከል"><i class="fas fa-pen"></i> ✏️ Edit</button></div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
                     <div><strong>👤 ደንበኛ:</strong> ${order.fullName || '—'}</div>
                     <div><strong>📱 ስልክ:</strong> ${order.phone || '—'}</div>
@@ -8333,7 +8362,7 @@ ${locationLine}
                         : `<input id="oe_${f.k}" type="${f.type === 'tel' ? 'tel' : 'text'}" value="${admEsc(o[f.k] || '')}" style="width:100%; margin-top:4px;" />`}
                 </label>`).join('');
             openModal('✏️ ትዕዛዝ ማስተካከል #' + orderId.substring(0, 8),
-                `<div style="background:#FEF3C7; color:#92400E; border-radius:8px; padding:8px 10px; margin-bottom:12px; font-size:0.82rem;">⚠️ የሚቀይሩት ነገር በስራ መስመር ውስጥ ይመዘገባል። ቴክኒሻኑ የተመደበለት ከሆነ አዲሱን መረጃ ለማየት ገጹን ያድሳል።</div>${rows}`,
+                `<div style="background:#ECFDF5; color:#065F46; border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:0.85rem; font-weight:700;">🆔 የስራ ኮድ፦ #${orderId.substring(0, 8)} — ማስተካከል የስራውን ኮድ አይቀይረውም</div><div style="background:#FEF3C7; color:#92400E; border-radius:8px; padding:8px 10px; margin-bottom:12px; font-size:0.82rem;">⚠️ የሚቀይሩት ነገር በስራ መስመር ውስጥ ይመዘገባል። ሁኔታው፣ ቴክኒሻኑ፣ ቀኑ እና ኮዱ እንደነበሩ ይቀራሉ።</div>${rows}`,
                 `<button class="btn btn-secondary" onclick="viewOrder('${orderId}')">ተመለስ</button>
                  <button class="btn btn-success" id="oeSaveBtn" onclick="saveOrderEdit('${orderId}')"><i class="fas fa-save"></i> አስቀምጥ</button>`);
         }
