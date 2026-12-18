@@ -26,7 +26,8 @@
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
 
     <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="he-jobcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     
     <!-- Leaflet + OpenStreetMap (ከ SRI ጋር) -->
     <link rel="preconnect" href="https://tile.openstreetmap.org" />
@@ -3319,15 +3320,15 @@ document.addEventListener('click', function (e) {
                             const _cur = o.technician || '';   // አሁን የተመደበለት
                             const _tech = (stt === 'Pending' && !_cur) ? ('ገና አልተመደበም' + (w ? ' (ያለፈው ቴክኒሻን፦ ' + escHtml(w) + ')' : '')) : escHtml(w || 'ገና አልተመደበም');
                             const _kid = list.find(x => x.rescheduledFrom === o.id);
-                            const _link = o.rescheduledFrom && list.some(x => x.id === o.rescheduledFrom) ? '<br>🔗 ከ #' + escHtml(String(o.rescheduledFrom).slice(0, 6)) + ' የቀጠለ ስራ (ለሌላ ቀን የተላለፈ)'
-                                : (_kid ? '<br>➡️ ወደ ሌላ ቀን ተላልፏል — አዲሱ ትዕዛዝ #' + escHtml(String(_kid.id).slice(0, 6)) : '');
+                            const _link = o.rescheduledFrom && list.some(x => x.id === o.rescheduledFrom) ? '<br>🔗 የስራ ኮድ #' + escHtml(heJobCode(o, 8)) + ' — ከቀድሞ ጉብኝት የቀጠለ ስራ (ለሌላ ቀን የተላለፈ)'
+                                : (_kid ? '<br>➡️ ወደ ሌላ ቀን ተላልፏል — ስራው በተመሳሳይ ኮድ #' + escHtml(heJobCode(_kid.id, 8)) + ' ይቀጥላል' : '');
                             const reason = o.returnReason || o.notTodayReason || o.otherReason || o.cancelReason || '';
                             return `<div style="padding:8px 10px; border-radius:8px; background:var(--bg); border:1px solid var(--border); font-size:0.83rem; line-height:1.55;">
                                 <div style="float:right; margin:0 0 4px 8px;"><button class="btn btn-sm btn-primary" onclick="viewOrder('${o.id}')" title="የስራ ታሪክ / ዝርዝር ይመልከቱ" aria-label="የስራ ታሪክ"><i class="fas fa-eye"></i> 👁</button></div>
                                 <b>🔌 ${escHtml(o.appliance || '—')}</b> ${o.urgent && stt === 'Pending' ? '<span style="background:#DC2626;color:#fff;border-radius:6px;padding:0 6px;font-size:.72rem;font-weight:800;">🚨</span> ' : ''}${heDupBadge(o)}· ${escHtml(SL[stt] || stt)} · 📅 ${escHtml(dt(o.createdAt) || '—')}<br>
                                 👨‍🔧 ${_tech}${_link}${o.address ? ' · 📍 ' + escHtml(o.address) : ''}
                                 ${o.price ? '<br>💰 ' + escHtml(String(o.price)) + ' ብር' : ''}${o.expense ? ' · ወጪ ' + escHtml(String(o.expense)) : ''}${hePctTxt(o) ? '<br>' + escHtml(hePctTxt(o)) : ''}
-                                ${o.completedAt ? '<br>✅ የተጠናቀቀበት: ' + escHtml(dt(o.completedAt)) : ''}${o.rescheduledDate ? '<br>📅 ቀጠሮ: ' + escHtml(heEthDay(o.rescheduledDate)) + (o.rescheduledTime ? ' ' + escHtml(heEthClockHM(o.rescheduledTime)) : '') : ''}
+                                ${o.completedAt ? (o.onHold === true && stt !== 'Completed' ? '<br>🔓 ክፍት ነው — በቴክኒሻኑ ተይዟል (ገና አልተጠናቀቀም) · ' : '<br>✅ የተጠናቀቀበት: ') + escHtml(dt(o.completedAt)) : ''}${o.rescheduledDate ? '<br>📅 ቀጠሮ: ' + escHtml(heEthDay(o.rescheduledDate)) + (o.rescheduledTime ? ' ' + escHtml(heEthClockHM(o.rescheduledTime)) : '') : ''}
                                 ${reason ? '<br>ምክንያት: ' + escHtml(reason) : ''}${o.operatorNote ? '<br>✍️ ' + escHtml(o.operatorNote) : ''}
                                 ${_canAsg ? `<div style="clear:both; display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px;">
                                     <select class="dashAssignSelect" data-id="${o.id}" style="flex:1; min-width:140px; padding:6px 8px; font-size:0.82rem; border:1px solid var(--border); border-radius:6px;"><option value="">ቴክኒሻን ምረጥ</option>${window.__admSearchTechOpts || ''}</select>
@@ -3961,7 +3962,7 @@ function heDupBadge(o) {
         if (!o || !['Pending', 'Assigned', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'].includes(o.status || 'Pending')) return '';
         const d = heDupOpenOrders(o);
         if (!d.length) return '';
-        const ids = d.map(x => '#' + String(x.id).slice(0, 6)).join('، ');
+        const ids = d.map(x => '#' + heJobCode(x.id, 6)).join('، ');
         return '<span title="ተመሳሳይ ስልክ + እቃ ያላቸው ሌሎች ክፍት ስራዎች: ' + ids + '" style="display:inline-block; margin:2px 4px 0 0; padding:1px 7px; border-radius:10px; background:#FEE2E2; color:#B91C1C; font-size:0.7rem; font-weight:800; border:1px solid #FCA5A5;">👯 ድርብ ×' + (d.length + 1) + '</span>';
     } catch (e) { return ''; }
 }
@@ -3969,12 +3970,12 @@ function heDupBadge(o) {
 // 🗑 ከተደራቢ ዝርዝር ውስጥ አንድ ስራ ማጥፋት
 async function heDupDelete(id) {
     const x = (typeof allOrders !== 'undefined' ? allOrders : []).find(z => z.id === id);
-    const nm = x ? ((x.fullName || '—') + ' · ' + (x.appliance || '—')) : ('#' + String(id).slice(0, 6));
+    const nm = x ? ((x.fullName || '—') + ' · ' + (x.appliance || '—')) : ('#' + heJobCode(id, 6));
     const warn = x && (x.technician || x.scheduledTechnician) ? '\n\n⚠️ ለ«' + (x.technician || x.scheduledTechnician) + '» ተመድቧል — ይህ ከሰራተኛው ዝርዝርም ይጠፋል።' : '';
     if (!confirm('🗑 ይህን ተደራቢ ስራ ማጥፋት እርግጠኛ ነዎት?\n' + nm + warn)) return;
     try {
         await db.collection('orders').doc(id).delete();
-        try { await db.collection('activity').add({ user: heActorName(), action: 'delete_order', details: 'ተደራቢ ትዕዛዝ #' + String(id).substring(0, 8) + ' ተሰርዟል (' + nm + ')', timestamp: new Date() }); } catch (e) {}
+        try { await db.collection('activity').add({ user: heActorName(), action: 'delete_order', details: 'ተደራቢ ትዕዛዝ #' + heJobCode(id, 8) + ' ተሰርዟል (' + nm + ')', timestamp: new Date() }); } catch (e) {}
         showToast('✅ ተደራቢው ስራ ተሰርዟል', 'success');
     } catch (e) { showToast('❌ ' + e.message, 'error'); }
 }
@@ -3988,7 +3989,7 @@ function heDupListHtml(o) {
             const who = (x.technician || x.scheduledTechnician) ? '👷 ' + escHtml(x.technician || x.scheduledTechnician) : '⏳ ያልተመደበ';
             const when = x.scheduledReleaseDate ? ' · 📅 ቀጠሮ ' + escHtml(String(x.scheduledReleaseDate)) : '';
             return '<div style="margin-top:4px;padding:6px 8px;border:1px solid #FECACA;border-radius:6px;background:#fff;font-size:.78rem;line-height:1.6;display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
-                '<div><b>' + escHtml(x.fullName || '—') + '</b> · ' + escHtml(x.appliance || '—') + '<br>' + (ST[x.status] || escHtml(x.status || '')) + ' · ' + who + when + '<br><span class="text-muted">🕒 ተመዘገበ፦ ' + escHtml(dt(x.createdAt)) + ' · #' + escHtml(String(x.id).slice(0, 6)) + '</span></div>' +
+                '<div><b>' + escHtml(x.fullName || '—') + '</b> · ' + escHtml(x.appliance || '—') + '<br>' + (ST[x.status] || escHtml(x.status || '')) + ' · ' + who + when + '<br><span class="text-muted">🕒 ተመዘገበ፦ ' + escHtml(dt(x.createdAt)) + ' · #' + escHtml(heJobCode(x.id, 6)) + '</span></div>' +
                 '<div style="display:flex;gap:6px;flex-shrink:0;"><button class="btn btn-sm btn-primary" title="ክፈት" onclick="viewOrder(\'' + x.id + '\')"><i class="fas fa-eye"></i></button>' +
                 '<button class="btn btn-sm btn-danger" title="ይህን ተደራቢ ስራ አጥፋ" onclick="heDupDelete(\'' + x.id + '\')"><i class="fas fa-trash"></i></button></div></div>';
         }).join('') + '</details>';
@@ -6311,7 +6312,7 @@ function techUniqueByName(list) {
                     history: (Array.isArray(snap.data().history) ? snap.data().history : []).concat([{ t: Date.now(), by: heActorName(), text: '🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', st: 'bin' }])
                 }));
                 await ref.delete();
-                try { await db.collection('activity').add({ user: heActorName(), action: 'bin_order', details: `ትዕዛዝ #${orderId.substring(0, 8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደረ' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
+                try { await db.collection('activity').add({ user: heActorName(), action: 'bin_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደረ' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
                 showToast('🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', 'success');
                 setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 700);
             } catch (e) {
@@ -6426,7 +6427,7 @@ function techUniqueByName(list) {
                 delete orig.binDeletedAt; delete orig.binDeletedBy; delete orig.binDeletedFrom;
                 await db.collection('orders').doc(id).set(orig);
                 await db.collection('deletedOrders').doc(id).delete();
-                try { await db.collection('activity').add({ user: heActorName(), action: 'restore_order', details: `ትዕዛዝ #${id.substring(0, 8)} ከሪሳይክል ቢን ተመልሷል`, timestamp: new Date() }); } catch (e) {}
+                try { await db.collection('activity').add({ user: heActorName(), action: 'restore_order', details: `ትዕዛዝ #${heJobCode(id, 8)} ከሪሳይክል ቢን ተመልሷል`, timestamp: new Date() }); } catch (e) {}
                 admBinItems = admBinItems.filter(x => x.id !== id);
                 admBinRender();
                 showToast('✅ ተመልሷል', 'success');
@@ -6438,7 +6439,7 @@ function techUniqueByName(list) {
             if (!confirm(`🔥 «${it.data.fullName || '—'}» ከሰርቨር ለዘላለም ይጥፋ?\n\nመልሶ ማግኘት አይቻልም!`)) return;
             try {
                 await db.collection('deletedOrders').doc(id).delete();
-                try { await db.collection('activity').add({ user: heActorName(), action: 'purge_order', details: `ትዕዛዝ #${id.substring(0, 8)} ከሰርቨር ለዘላለም ተሰርዟል`, timestamp: new Date() }); } catch (e) {}
+                try { await db.collection('activity').add({ user: heActorName(), action: 'purge_order', details: `ትዕዛዝ #${heJobCode(id, 8)} ከሰርቨር ለዘላለም ተሰርዟል`, timestamp: new Date() }); } catch (e) {}
                 admBinItems = admBinItems.filter(x => x.id !== id);
                 admBinRender();
                 showToast('🔥 ከሰርቨር ተሰርዟል', 'success');
@@ -6785,8 +6786,8 @@ function techUniqueByName(list) {
             upd.history = firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: text, st: approve ? 'approval-approved' : 'approval-rejected' });
             try { await db.collection('orders').doc(orderId).update(upd); showToast('✅ ተመዝግቧል', 'success'); }
             catch (err) { showToast('❌ ' + err.message, 'error'); return; }
-            try { db.collection('activity').add({ user: who, action: approve ? 'hold_approved' : 'hold_rejected', details: `ስራ #${String(orderId).substring(0, 8)} — ${text}`, timestamp: now }).catch(() => {}); } catch (e) {}
-            admNotifyTech(o.technicianId || '', approve ? '✅ «ስልክ አይነሳም» ጸድቋል' : '❌ «ስልክ አይነሳም» ውድቅ ተደርጓል', `#${String(orderId).substring(0, 8)}${approve ? '' : ' — ' + rejMsg}`);
+            try { db.collection('activity').add({ user: who, action: approve ? 'hold_approved' : 'hold_rejected', details: `ስራ #${heJobCode(orderId, 8)} — ${text}`, timestamp: now }).catch(() => {}); } catch (e) {}
+            admNotifyTech(o.technicianId || '', approve ? '✅ «ስልክ አይነሳም» ጸድቋል' : '❌ «ስልክ አይነሳም» ውድቅ ተደርጓል', `#${heJobCode(orderId, 8)}${approve ? '' : ' — ' + rejMsg}`);
         }
 
         // ============================================================
@@ -6802,7 +6803,7 @@ function techUniqueByName(list) {
             const rows = list.map(o => `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
                     <div style="flex:1; min-width:170px;">
                         <strong>👷 ${e(o.technician || o.returnRequest.by || '—')}</strong> — ${e(o.fullName || '—')} (${e(o.appliance || '—')})
-                        <div style="font-size:0.8rem; color:var(--text-muted);">↩️ ስራ መመለስ ጠይቋል · 🆔 #${e(String(o.id).substring(0, 8))}</div>
+                        <div style="font-size:0.8rem; color:var(--text-muted);">↩️ ስራ መመለስ ጠይቋል · 🆔 #${e(heJobCode(o.id, 8))}</div>
                         <div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ምክንያት፦ ${e(o.returnRequest.reason || '—')}</div>
                     </div>
                     <button class="btn btn-outline btn-sm" title="ስራውን እይ" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
@@ -6819,7 +6820,7 @@ function techUniqueByName(list) {
             const who = (typeof heGetSession === 'function' && heGetSession() && heGetSession().staff && heGetSession().staff.name) || 'አድሚን';
             const techId = o.technicianId || o.returnRequest.byId || '';
             const techName = o.technician || o.returnRequest.by || '';
-            const short = String(orderId).substring(0, 8);
+            const short = heJobCode(orderId, 8);
             const reason = o.returnRequest.reason || '';
             let upd, pushTitle, pushBody;
             if (approve) {
@@ -6873,7 +6874,7 @@ function techUniqueByName(list) {
             const o = (allOrders || []).find(x => x.id === ctx.orderId) || {};
             const chips = ADM_REJ_PRESETS.map((p, i) => `<button type="button" class="btn btn-outline btn-xs" style="margin:0 4px 6px 0;" onclick="admRejPreset(${i})">${escHtml(p)}</button>`).join('');
             openModal('❌ ጥያቄውን ውድቅ አድርግ — መልእክት ጻፍ',
-                `<div class="text-muted" style="font-size:0.85rem; margin-bottom:8px;">👷 ${escHtml(o.technician || '—')} · 👤 ${escHtml(o.fullName || '—')} · 🆔 #${escHtml(String(ctx.orderId).substring(0, 8))}</div>
+                `<div class="text-muted" style="font-size:0.85rem; margin-bottom:8px;">👷 ${escHtml(o.technician || '—')} · 👤 ${escHtml(o.fullName || '—')} · 🆔 #${escHtml(heJobCode(ctx.orderId, 8))}</div>
                  <div style="margin-bottom:6px;">${chips}</div>
                  <textarea id="admRejMsg" rows="4" placeholder="ለቴክኒሻኑ የሚላክ መልእክት (ግዴታ)…" style="width:100%; padding:10px; border:2px solid var(--border); border-radius:var(--radius-sm); font-family:inherit;"></textarea>
                  <div class="text-muted" style="font-size:0.8rem; margin-top:6px;">መልእክቱ በ push/ቴሌግራም ለቴክኒሻኑ ይላካል፣ በስራ ካርዱ ላይም ይታያል፣ በስራው ታሪክም ከስምዎ ጋር ይመዘገባል።</div>`,
@@ -6903,7 +6904,7 @@ function techUniqueByName(list) {
                 return `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
                     <div style="flex:1; min-width:170px;">
                         <strong>👷 ${e(c.by || o.technician || '—')}</strong> — ${e(o.fullName || '—')} (${e(o.appliance || '—')})
-                        <div style="font-size:0.8rem; color:var(--text-muted);">🕒 ${e(c.label || '')} · 🆔 #${e(String(o.id).substring(0, 8))}</div>
+                        <div style="font-size:0.8rem; color:var(--text-muted);">🕒 ${e(c.label || '')} · 🆔 #${e(heJobCode(o.id, 8))}</div>
                         ${c.summary ? `<div style="font-size:0.85rem; margin-top:4px; white-space:pre-wrap;">📝 ${e(c.summary)}</div>` : ''}
                     </div>
                     <button class="btn btn-outline btn-sm" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
@@ -6924,7 +6925,7 @@ function techUniqueByName(list) {
                 const cr = cur.exists ? (cur.data() || {}).completionRequest : null;
                 if (!cr || cr.status !== 'pending') { const err = new Error('ALREADY_DECIDED'); err.code = 'already-decided'; throw err; }
                 if (nref) {
-                    tx.set(nref, Object.assign({}, rev(plan.newOrder), { history: [{ t: Date.now(), by: who, text: `📦 ትዕዛዝ ተፈጠረ (ለሌላ ቀን የተላለፈ) — በ ${who} ከጸደቀ «${c.label || ''}» የመጣ`, st: 'created' }] }));
+                    tx.set(nref, Object.assign({}, rev(plan.newOrder), { rootId: (cur.data() || {}).rootId || o.id, jobCode: heJobCode((cur.data() || {}).rootId || o.id, 8), history: [{ t: Date.now(), by: who, text: `📦 ስራው ለሌላ ቀን ቀጥሏል — ተመሳሳይ የስራ ኮድ #${heJobCode(o.id, 8)} (በ ${who} ከጸደቀ «${c.label || ''}» የመጣ)`, st: 'created' }] }));
                 }
                 tx.update(oref, Object.assign({}, rev(plan.orderUpdate || {}), {
                     'completionRequest.status': 'approved', 'completionRequest.decidedAt': now, 'completionRequest.decidedBy': who,
@@ -6937,7 +6938,7 @@ function techUniqueByName(list) {
             const c = o && o.completionRequest;
             if (!o || !c || c.status !== 'pending') return;
             if (!approve && rejMsg === undefined) { admOpenRejectComposer({ kind: 'completion', orderId }); return; }
-            const who = admWho(), now = new Date(), short = String(orderId).substring(0, 8);
+            const who = admWho(), now = new Date(), short = heJobCode(orderId, 8);
             const techId = c.byId || o.technicianId || '';
             if (approve) {
                 let plan;
@@ -6945,7 +6946,15 @@ function techUniqueByName(list) {
                 if (!plan || !plan.orderUpdate) { showToast('❌ የጥያቄው እቅድ ባዶ ነው — ውድቅ ያድርጉት', 'error'); return; }
                 if (o.status !== 'Assigned' && !confirm(`⚠️ ስራው አሁን «${o.status || '—'}» ነው (ከቴክኒሻኑ ጋር «ተመድቧል» አይደለም)።\n\nቢሆንም ይጽደቅ?`)) return;
                 if (!confirm(`✅ «${c.label || ''}» ይጽደቅ?\n\n${c.summary || ''}`)) return;
-                const entry = { t: Date.now(), by: who, text: `✅ ${who} «${c.label || ''}» ጥያቄን አጸደቀ${c.summary ? ' — ' + c.summary : ''}`, st: 'approval-approved' };
+                // 🔎 የውጤቱ ሁኔታ በታሪኩ መጨረሻ በግልጽ ይጻፋል (ክፍት / ተጠናቋል / ተመልሷል) — መስመሩ እዚያ እንዳይቆም
+                const _ou = plan.orderUpdate || {};
+                const _tn = o.technician || c.by || '';
+                const _state = _ou.onHold === true ? `\n🔓 አሁን ያለበት፦ ክፍት ነው (ገና አልተጠናቀቀም) — ከ ${_tn} ጋር ይቆያል`
+                    : _ou.status === 'Pending' ? `\n↩️ አሁን ያለበት፦ ክፍት ነው — ወደ አድሚን ተመልሶ በ«አዲስ ትዕዛዞች» ውስጥ ገብቷል`
+                    : _ou.status === 'Completed' ? `\n✅ አሁን ያለበት፦ ተጠናቋል`
+                    : plan.newOrder ? `\n📦 አሁን ያለበት፦ ይህ ስራ ተዘግቷል — በአዲስ ቀጠሮ ትዕዛዝ ይቀጥላል`
+                    : '';
+                const entry = { t: Date.now(), by: who, text: `✅ ${who} «${c.label || ''}» ጥያቄን አጸደቀ${c.summary ? ' — ' + c.summary : ''}${_state}`, st: 'approval-approved' };
                 try { await admRunCompletionPlan(o, plan, c, who, now, entry); showToast('✅ ጸድቋል — ውጤቱ ተፈጽሟል', 'success'); }
                 catch (err) { if (err && err.code === 'already-decided') { showToast('ℹ️ ይህ ጥያቄ ቀድሞ ተወስኗል (በሌላ መሳሪያ/አድሚን) — ምንም አልተደገመም', 'info'); return; } showToast('❌ ' + err.message, 'error'); return; }
                 try { db.collection('activity').add({ user: who, action: 'completion_approved', details: `ስራ #${short} — ${c.by || ''}: «${c.label || ''}» ጸድቋል`, timestamp: now }).catch(() => {}); } catch (e) {}
@@ -7675,7 +7684,7 @@ document.addEventListener('focusout', function (e) {
                     ? { urgent: true, urgentAt: new Date(), urgentBy: who, history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል', st: 'urgent' }) }
                     : { urgent: false, urgentClearedAt: new Date(), history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who, text: '✖ አስቸኳይ ምልክት ተነስቷል', st: 'urgent' }) });
                 showToast(on ? '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል — ለስራ መዳቢ ይታያል' : 'የአስቸኳይ ምልክት ተነስቷል', on ? 'success' : 'info');
-                if (on) callWorker('pushNotify', { audience: ['newOrders'], title: '🚨 አስቸኳይ ትዕዛዝ', body: `${o.fullName || ''} — ${o.appliance || ''} #${String(orderId).substring(0, 8)}`, url: new URL('new-orders.html', location.href).href }).catch(() => {});
+                if (on) callWorker('pushNotify', { audience: ['newOrders'], title: '🚨 አስቸኳይ ትዕዛዝ', body: `${o.fullName || ''} — ${o.appliance || ''} #${heJobCode(orderId, 8)}`, url: new URL('new-orders.html', location.href).href }).catch(() => {});
             } catch (e) { showToast('❌ ' + (e && e.message ? e.message : 'አልተቻለም'), 'error'); }
         }
 
@@ -7752,7 +7761,7 @@ document.addEventListener('focusout', function (e) {
                 }
 
                 html += `<tr>
-                    <td>${order.id.substring(0,8)}</td>
+                    <td>${heJobCode(order.id, 8)}</td>
                     <td>${order.fullName || '—'}<br><span style="font-size:0.72rem; color:var(--text-muted);">📍 ${escHtml(order.address || '—')}</span><br><span style="font-size:0.68rem; color:var(--text-muted);">${srcLabel(order)}</span></td>
                     <td>${order.phone ? `<a href="tel:${escHtml(order.phone)}" style="color:var(--secondary);">${escHtml(order.phone)}</a>` : '—'}</td>
                     <td>${order.appliance || '—'}</td>
@@ -7979,7 +7988,7 @@ document.addEventListener('focusout', function (e) {
                         scheduledTechnician: techName, scheduledTechnicianId: (_t0 && _t0.id) || null, ...((_t0 && _t0.id) ? { assignedToIds: firebase.firestore.FieldValue.arrayUnion(_t0.id) } : {}),
                         scheduledReleaseDate: _hold.key, scheduledBy: 'admin', scheduledAt: new Date()
                     });
-                    try { await db.collection('activity').add({ user: heActorName(), action: 'hold_order', details: `ትዕዛዝ #${orderId.substring(0,8)} ለ ${techName} ተይዟል (ቀጠሮ ${_hold.key})`, timestamp: new Date() }); } catch (e) {}
+                    try { await db.collection('activity').add({ user: heActorName(), action: 'hold_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ለ ${techName} ተይዟል (ቀጠሮ ${_hold.key})`, timestamp: new Date() }); } catch (e) {}
                     showToast(`📅 ቀጠሮ ስለሆነ ለ ${techName} ተይዟል — ${_hold.key} ሲደርስ ለሰራተኛው በራሱ ይላካል`, 'success');
                     try { renderOrders(); } catch (e) {}
                     try { renderDashNewOrders(); } catch (e) {}
@@ -8030,7 +8039,7 @@ document.addEventListener('focusout', function (e) {
                 await db.collection('activity').add({
                     user: heActorName(),
                     action: 'assign_order',
-                    details: `ትዕዛዝ #${orderId.substring(0,8)} ለ ${techName} ተመድቧል`,
+                    details: `ትዕዛዝ #${heJobCode(orderId, 8)} ለ ${techName} ተመድቧል`,
                     timestamp: new Date()
                 });
 
@@ -8049,7 +8058,7 @@ document.addEventListener('focusout', function (e) {
                 const jobMessage = `
 📋 *አዲስ ስራ ተመድቦልዎታል!* 🛠️
 
-🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
 👤 *ደንበኛ:* ${order.fullName || '—'}
 📱 *ስልክ:* ${order.phone || '—'}${order.altPhone ? '\n☎️ *ተለዋጭ ስልክ:* ' + order.altPhone : ''}
 🔧 *መሳሪያ:* ${order.appliance || '—'}
@@ -8336,7 +8345,7 @@ ${locationLine}
                 <button class="btn btn-primary" onclick="printOrder('${orderId}')"><i class="fas fa-print"></i> ደረሰኝ</button>
             `;
 
-            openModal(`📋 ትዕዛዝ #${orderId.substring(0,8)}`, bodyHTML, footerHTML);
+            openModal(`📋 ትዕዛዝ #${heJobCode(orderId, 8)}`, bodyHTML, footerHTML);
         }
 
         // ============================================================
@@ -8361,8 +8370,8 @@ ${locationLine}
                         ? `<textarea id="oe_${f.k}" style="width:100%; min-height:80px; margin-top:4px;">${admEsc(o[f.k] || '')}</textarea>`
                         : `<input id="oe_${f.k}" type="${f.type === 'tel' ? 'tel' : 'text'}" value="${admEsc(o[f.k] || '')}" style="width:100%; margin-top:4px;" />`}
                 </label>`).join('');
-            openModal('✏️ ትዕዛዝ ማስተካከል #' + orderId.substring(0, 8),
-                `<div style="background:#ECFDF5; color:#065F46; border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:0.85rem; font-weight:700;">🆔 የስራ ኮድ፦ #${orderId.substring(0, 8)} — ማስተካከል የስራውን ኮድ አይቀይረውም</div><div style="background:#FEF3C7; color:#92400E; border-radius:8px; padding:8px 10px; margin-bottom:12px; font-size:0.82rem;">⚠️ የሚቀይሩት ነገር በስራ መስመር ውስጥ ይመዘገባል። ሁኔታው፣ ቴክኒሻኑ፣ ቀኑ እና ኮዱ እንደነበሩ ይቀራሉ።</div>${rows}`,
+            openModal('✏️ ትዕዛዝ ማስተካከል #' + heJobCode(orderId, 8),
+                `<div style="background:#ECFDF5; color:#065F46; border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:0.85rem; font-weight:700;">🆔 የስራ ኮድ፦ #${heJobCode(orderId, 8)} — ማስተካከል የስራውን ኮድ አይቀይረውም</div><div style="background:#FEF3C7; color:#92400E; border-radius:8px; padding:8px 10px; margin-bottom:12px; font-size:0.82rem;">⚠️ የሚቀይሩት ነገር በስራ መስመር ውስጥ ይመዘገባል። ሁኔታው፣ ቴክኒሻኑ፣ ቀኑ እና ኮዱ እንደነበሩ ይቀራሉ።</div>${rows}`,
                 `<button class="btn btn-secondary" onclick="viewOrder('${orderId}')">ተመለስ</button>
                  <button class="btn btn-success" id="oeSaveBtn" onclick="saveOrderEdit('${orderId}')"><i class="fas fa-save"></i> አስቀምጥ</button>`);
         }
@@ -8391,7 +8400,7 @@ ${locationLine}
                 upd.editedAt = new Date();
                 upd.editedBy = who;
                 await db.collection('orders').doc(orderId).update(upd);
-                db.collection('activity').add({ user: who, action: 'edit_order', details: `ትዕዛዝ #${orderId.substring(0, 8)} ተስተካክሏል: ${changes.join(' | ').slice(0, 300)}`, timestamp: new Date() }).catch(() => {});
+                db.collection('activity').add({ user: who, action: 'edit_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ተስተካክሏል: ${changes.join(' | ').slice(0, 300)}`, timestamp: new Date() }).catch(() => {});
                 const local = Object.assign({}, upd); delete local.history;
                 Object.assign(o, local);
                 showToast('✅ ትዕዛዙ ተስተካክሏል', 'success');
@@ -8441,7 +8450,7 @@ ${locationLine}
                 await sendTelegramToTechByName(order.technician, `
 💡 *አስተዳዳሪ ምክር!* 📝
 
-🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
 👨‍🔧 *ለቴክኒሻን:* ${order.technician || '—'}
 📝 *ምክር:* ${message}
 
@@ -8482,7 +8491,7 @@ ${locationLine}
                 await sendTelegramToTechByName(order.technician, `
 💬 *ከአስተዳዳሪ አስተያየት* 📝
 
-🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
 👨‍🔧 *ለ:* ${order.technician || '—'}
 📝 *መልእክት:* ${message}
 
@@ -8516,7 +8525,7 @@ ${locationLine}
                 });
 
                 await db.collection('transactions').add({
-                    description: `ክፍያ: ስራ #${orderId.substring(0,8)}`,
+                    description: `ክፍያ: ስራ #${heJobCode(orderId, 8)}`,
                     amount: parseFloat(price),
                     type: 'income',
                     staff: heActorName(),
@@ -8528,14 +8537,14 @@ ${locationLine}
                 await db.collection('activity').add({
                     user: heActorName(),
                     action: 'complete_order',
-                    details: `ትዕዛዝ #${orderId.substring(0,8)} ተጠናቋል, ${price} ብር`,
+                    details: `ትዕዛዝ #${heJobCode(orderId, 8)} ተጠናቋል, ${price} ብር`,
                     timestamp: new Date()
                 });
 
                 await tgMuted(`
 ✅ *ስራ ተጠናቋል!* 🎉
 
-🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
 💰 *ዋጋ:* ${price} ብር
 👨‍💼 *የጨረሰው:* አስተዳዳሪ
 
@@ -8566,7 +8575,7 @@ ${locationLine}
                 await db.collection('activity').add({
                     user: heActorName(),
                     action: 'delete_order',
-                    details: `ትዕዛዝ #${orderId.substring(0,8)} ተሰርዟል`,
+                    details: `ትዕዛዝ #${heJobCode(orderId, 8)} ተሰርዟል`,
                     timestamp: new Date()
                 });
                 showToast('✅ ትዕዛዝ ተሰርዟል', 'success');
@@ -8768,7 +8777,7 @@ ${locationLine}
             const r4 = [['ቀን', 'ትዕዛዝ #', 'ደንበኛ', 'ስልክ', 'መሳሪያ', 'መንገድ', 'ያስገባው', 'ቴክኒሻን', 'ሁኔታ', 'የተጠናቀቀ?', 'ዋጋ']];
             st.list.forEach(o => {
                 const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : new Date(o.createdAt);
-                r4.push([getDateKey(d), o.id.substring(0, 8), o.fullName || '', o.phone || '', o.appliance || '', SRC_META[orderSource(o)].short, o.createdByName || '', o.technician || '', o.status || 'Pending', o.status === 'Completed' ? 'አዎ' : 'አይ', o.price || '']);
+                r4.push([getDateKey(d), heJobCode(o.id, 8), o.fullName || '', o.phone || '', o.appliance || '', SRC_META[orderSource(o)].short, o.createdByName || '', o.technician || '', o.status || 'Pending', o.status === 'Completed' ? 'አዎ' : 'አይ', o.price || '']);
             });
             add('ዝርዝር', r4, [12, 10, 22, 14, 18, 12, 16, 18, 14, 10, 10]);
             XLSX.writeFile(wb, `halal-source-report-${period}-${getDateKey(new Date())}.xlsx`);
@@ -10973,12 +10982,12 @@ ${locationLine}
                     const t = (allStaff || []).find(x => x.name === o.technician) || (typeof allTechnicians !== 'undefined' ? allTechnicians : []).find(x => x.name === o.technician);
                     if (t && t.id) { try { await callWorker('pushNotify', { audience: ['staff:' + t.id], title, body, url: new URL('technician.html', location.href).href }); delivered = true; } catch (e) { console.warn('tech push failed', e); } }
                     if (t && t.chatId) {
-                        try { await callWorker('sendTelegramMessage', { bot: 'tech', targetChatId: t.chatId, text: `📞 *ደንበኛ ደውሏል*\n🆔 #${orderId.substring(0, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}\n🔌 ${o.appliance || '—'}\n📌 ደረጃ: ${admStage(o)}\n💬 ${text.replace('📞 ', '')}` }); delivered = true; } catch (e) { console.warn('tech telegram failed', e); }
+                        try { await callWorker('sendTelegramMessage', { bot: 'tech', targetChatId: t.chatId, text: `📞 *ደንበኛ ደውሏል*\n🆔 #${heJobCode(orderId, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}\n🔌 ${o.appliance || '—'}\n📌 ደረጃ: ${admStage(o)}\n💬 ${text.replace('📞 ', '')}` }); delivered = true; } catch (e) { console.warn('tech telegram failed', e); }
                     }
                 } else {
                     try { await callWorker('pushNotify', { audience: ['newOrders'], title, body, url: new URL('new-orders.html', location.href).href }); delivered = true; } catch (e) { console.warn('dispatcher push failed', e); }
                 }
-                try { await db.collection('activity').add({ user: heActorName(), action: 'customer_called_again', details: `📞 ደንበኛ ደውሏል — ስራ #${orderId.substring(0, 8)} (${o.fullName || ''}) → ${dest.label}: ${text}`, timestamp: new Date() }); } catch (e) {}
+                try { await db.collection('activity').add({ user: heActorName(), action: 'customer_called_again', details: `📞 ደንበኛ ደውሏል — ስራ #${heJobCode(orderId, 8)} (${o.fullName || ''}) → ${dest.label}: ${text}`, timestamp: new Date() }); } catch (e) {}
                 if (delivered) { showToast('✅ መልእክቱ ተልኳል (አዲስ ትዕዛዝ አልተፈጠረም)', 'success'); if (btn) btn.textContent = '✅ ተልኳል'; }
                 else { showToast('❌ መልእክት መላክ አልተቻለም', 'error'); if (btn) btn.disabled = false; }
             } catch (ex) { showToast('❌ ' + ex.message, 'error'); if (btn) btn.disabled = false; }
@@ -13073,7 +13082,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const win = window.open('', '_blank');
             win.document.write(`
                 <html>
-                <head><title>ደረሰኝ #${orderId.substring(0,8)}</title>
+                <head><title>ደረሰኝ #${heJobCode(orderId, 8)}</title>
                 <style>
                     body { font-family: 'Noto Sans Ethiopic', sans-serif; padding:40px; max-width:600px; margin:auto; }
                     .header { text-align:center; border-bottom:2px solid #0F4C81; padding-bottom:20px; margin-bottom:20px; }
@@ -13089,7 +13098,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     <div class="header">
                         <h1>ሀላል <span>ኤሌክትሮኒክስ</span></h1>
                         <p>እና ጥገና</p>
-                        <p style="color:#64748B;">ደረሰኝ #${orderId.substring(0,8)}</p>
+                        <p style="color:#64748B;">ደረሰኝ #${heJobCode(orderId, 8)}</p>
                     </div>
                     <div class="info">
                         <div><span class="label">👤 ደንበኛ</span><br/><strong>${order.fullName || '—'}</strong></div>
@@ -14274,7 +14283,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 html += `
                     <div class="job-card">
                         <div class="top">
-                            <span class="id">🆔 #${order.id.substring(0,8)}</span>
+                            <span class="id">🆔 #${heJobCode(order.id, 8)}</span>
                             <span class="status-badge ${order.status === 'Assigned' ? 'status-assigned' : 'status-pending'}">${order.status || 'Pending'}</span>
                         </div>
                         <div class="customer">👤 ${order.fullName || '—'} <span>📱 ${order.phone || '—'}${order.altPhone ? ' · ☎️ ' + order.altPhone : ''}</span></div>
@@ -14321,7 +14330,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 html += `
                     <div class="job-card">
                         <div class="top">
-                            <span class="id">🆔 #${order.id.substring(0,8)}</span>
+                            <span class="id">🆔 #${heJobCode(order.id, 8)}</span>
                             <span class="status-badge ${statusClass}">${order.status || 'Pending'}</span>
                         </div>
                         <div class="customer">👤 ${order.fullName || '—'} <span>📱 ${order.phone || '—'}${order.altPhone ? ' · ☎️ ' + order.altPhone : ''}</span></div>
@@ -14471,7 +14480,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     technicianNotes: notes || ''
                 });
                 const txAdd = db.collection('transactions').add({
-                    description: `ክፍያ: ስራ #${orderId.substring(0,8)}`,
+                    description: `ክፍያ: ስራ #${heJobCode(orderId, 8)}`,
                     amount: priceNum,
                     type: 'income',
                     staff: technicianName,
@@ -14489,12 +14498,12 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 db.collection('activity').add({
                     user: technicianName,
                     action: 'complete_job',
-                    details: `ስራ #${orderId.substring(0,8)} ተጠናቋል, ${price} ብር`,
+                    details: `ስራ #${heJobCode(orderId, 8)} ተጠናቋል, ${price} ብር`,
                     timestamp: new Date()
                 }).catch(() => {});
                 Promise.resolve(tgMuted(`
                 ✅ *ስራ ተጠናቋል!* 🎉
-                🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+                🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
                 💰 *ዋጋ:* ${price} ብር
                 👨‍🔧 *ቴክኒሻን:* ${technicianName}
                 📸 ዋራንቲ: ${warrantyPhoto ? '✅ ተጨምሯል' : '—'}
@@ -14544,7 +14553,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 });
                 await tgMuted(`
                 💰 *ዋጋ አልተስማሙም!* 💬
-                🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+                🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
                 👨‍🔧 *ቴክኒሻን:* ${technicianName}
                 📞 *ቢሮ ተደውሏል:* ${called === 'yes' ? '✅ አዎ' : '❌ አይ'}
                 📅 ${formatEthDateTime(new Date())}
@@ -14580,7 +14589,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         createdById: cur.createdById || '',
                         createdByName: cur.createdByName || '',
                         technician: technicianName,
-                        rescheduledFrom: orderId,
+                        rescheduledFrom: orderId, rootId: (cur.rootId || orderId), jobCode: heJobCode(cur.rootId || orderId, 8),
                         rescheduledDate: newDate,
                         createdAt: new Date()
                     });
@@ -14598,7 +14607,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 📅 *ለሌላ ቀን ተዘጋጅቷል!*
                 🔴 *የስራ ሁኔታ:* አልተሰራም - ለሌላ ቀን ተላልፏል
 
-                🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+                🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
                 👤 *ደንበኛ:* ${orderData.fullName || '—'}
                 📞 *ስልክ:* ${orderData.phone || '—'}
                 📍 *አድራሻ:* ${orderData.address || '—'}
@@ -14629,7 +14638,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 });
                 await tgMuted(`
                 📝 *ዛሬ አይመቻቸውም!*
-                🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+                🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
                 👨‍🔧 *ቴክኒሻን:* ${technicianName}
                 📝 *ምክንያት:* ${reason}
                 📅 ${formatEthDateTime(new Date())}
@@ -14653,7 +14662,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 });
                 await tgMuted(`
                 📌 *ሌላ ምክንያት!*
-                🆔 *ትዕዛዝ:* #${orderId.substring(0,8)}
+                🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
                 👨‍🔧 *ቴክኒሻን:* ${technicianName}
                 📝 *ማብራሪያ:* ${reason}
                 📅 ${formatEthDateTime(new Date())}
@@ -16793,7 +16802,7 @@ function chatBubblesHTML(items, mineFrom) {
         if (day !== lastDay) { html += `<div class="chat-day">${chatEsc(day)}</div>`; lastDay = day; }
         const mine = c.from === mineFrom;
         const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const tag = c.orderId ? `<div class="tag">📋 ትዕዛዝ #${chatEsc(String(c.orderId).substring(0, 8))}</div>` : '';
+        const tag = c.orderId ? `<div class="tag">📋 ትዕዛዝ #${chatEsc(heJobCode(c.orderId, 8))}</div>` : '';
         html += `<div class="chat-msg ${mine ? 'mine' : 'theirs'}">${tag}${chatEsc(c.message)}<div class="meta">${chatEsc(time)}</div></div>`;
     });
     return html;
