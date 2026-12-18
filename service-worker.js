@@ -44,7 +44,7 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-const CACHE_NAME = 'halal-report-v1.6.10-tech-req-btn';
+const CACHE_NAME = 'halal-report-v1.6.11-fs-assert';
 const CORE_ASSETS = [
   './index.html', './admin.html', './technician.html', './customer.html', './manifest.json', './admin-manifest.json', './operator.html', './finance.html', './new-orders.html', './new-entry.html', './he-common.js', './he-common.css', './he-extras.js', './operator-manifest.json', './customer-manifest.json',
   './icon-192.png', './icon-512.png', './hero-bg.jpg', './offline.html'
