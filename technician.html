@@ -13175,7 +13175,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         : open ? ((o.technician && !mine) ? 'አሁን ከ ' + techEsc(o.technician) + ' ጋር ነው' : (mine ? 'ከእርስዎ ጋር ክፍት ነው' : 'ገና ያልተመደበ')) : '';
                     const req = o.workRequest && o.workRequest.techId === technicianId ? o.workRequest : null;
                     let act = '';
-                    if (open && !mine) {
+                    if (open) {   // ለሁሉም ክፍት (❌) ስራ ይታያል
                         if (req && req.status === 'pending') act = '<span style="font-size:0.75rem; color:#B45309; font-weight:700;">⏳ ጥያቄ ለአድሚን ተልኳል</span>';
                         else act = `<button class="btn btn-sm btn-primary" onclick="techRequestJob('${o.id}')">🙋 ልስራው</button>` + (req && req.status === 'rejected' ? ' <span style="font-size:0.72rem; color:#991B1B;">(ቀዳሚ ጥያቄ ውድቅ ተደርጓል)</span>' : '');
                     }
@@ -13196,8 +13196,15 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         }
         // 🙋 «ልስራው» — ክፍት ስራ ለሌላ ሰው ተመድቦ ሳለ (ወይም ሳይመደብ) ቴክኒሻኑ መስራት ቢፈልግ ለአድሚን ጥያቄ ይልካል፤ አድሚን/መዳቢ ሲፈቅድ ለእሱ ይመደባል
         async function techRequestJob(orderId) {
-            const o = _techHistRows.find(x => x.id === orderId);
+            let o = _techHistRows.find(x => x.id === orderId);
             if (!o) return;
+            // 🔗 የተዘጋ («ለሌላ ቀን» የተላለፈ) ጉብኝት ከሆነ ጥያቄው ወደ ቀጣዩ (ክፍት) ትዕዛዝ ይሄዳል — ተመሳሳዩን ስራ ድርብ እንዳይመድብ
+            if (o.status === 'Rescheduled') {
+                try {
+                    const cs = await db.collection('orders').where('rescheduledFrom', '==', orderId).limit(1).get();
+                    if (!cs.empty) { const c = cs.docs[0].data(); c.id = cs.docs[0].id; if (c.status === 'Completed') { showToast('ℹ️ ይህ ስራ ቀድሞ ተጠናቋል', 'info'); return; } o = c; orderId = c.id; }
+                } catch (e) { console.warn('child lookup failed', e); }
+            }
             if (!confirm(`🙋 «${o.fullName || '—'} • ${o.appliance || '—'}» ስራውን መስራት ይፈልጋሉ?\n\nጥያቄው ለአድሚን ይላካል፤ ሲፈቅዱ ስራው ለእርስዎ ይመደባል።`)) return;
             try {
                 await db.collection('orders').doc(orderId).update({
