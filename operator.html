@@ -198,6 +198,10 @@ h3.phone{color:var(--phone)}h3.shop{color:var(--shop)}
 .jf button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .job{border:1.5px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;background:#fff}
 .job.bad{border-color:#FCA5A5;background:#FFF7F7}
+.job.urgent{border-color:#DC2626;border-left-width:6px;background:#FEE2E2}
+.job .ubtn{margin-top:8px;border:1.5px solid #DC2626;color:#fff;background:#DC2626;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer;width:100%}
+.job .ubtn.on{background:#fff;color:#B91C1C}
+.job .utag{display:inline-block;background:#DC2626;color:#fff;border-radius:6px;padding:1px 8px;font-size:.74rem;font-weight:800;margin-left:4px}
 .job .h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .job .nm{font-weight:800}
 .job .meta{font-size:.8rem;color:var(--muted);margin-top:4px;line-height:1.7}
@@ -975,7 +979,7 @@ async function submitOrder(pfx) {
     toggleFoundOther(pfx);
     resetPicker(pfx);
     phoneInfoReset(pfx);
-    toast(workType === 'correction' ? '✅ ወደ አድሚን ተልኳል — እርማት ስለሆነ አድሚን ይመድባል' : '✅ ወደ አድሚን ተልኳል');
+    toast(workType === 'correction' ? '✅ ወደ አድሚን ተልኳል — እርማት ስለሆነ አድሚን ይመድባል' : '✅ ወደ አድሚን ተልኳል — አስቸኳይ ከሆነ ከታች ባለው ዝርዝር «🚨 አስቸኳይ» ይጫኑ');
   } catch (ex) { toast('❌ ' + ex.message); }
   btn.disabled = false;
 }
@@ -1021,8 +1025,10 @@ function renderJobs() {
     const reason = jobReason(o);
     const notes = Array.isArray(o.operatorNotes) ? o.operatorNotes : [];
     const src = o.source === 'shop_admin' ? '<span class="tag shop">🏪 ሾፕ</span>' : '<span class="tag phone">📞 ስልክ</span>';
-    return `<div class="job ${isBad ? 'bad' : ''}">
-      <div class="h"><div><span class="nm">${esc(o.fullName || '—')}</span> ${src}</div><span class="st ${cls}">${esc(lab)}</span></div>
+    const isUrg = o.urgent === true;
+    const canUrg = st === 'Pending';   // 🚨 አስቸኳይ ምልክት ያልተመደበ ስራ ላይ ብቻ (ከተመደበ በኋላ ማሳወቅ ከፈለጉ መልእክት ይጻፉ)
+    return `<div class="job ${isBad ? 'bad' : ''}${isUrg ? ' urgent' : ''}">
+      <div class="h"><div><span class="nm">${esc(o.fullName || '—')}</span> ${src}${isUrg ? '<span class="utag">🚨 አስቸኳይ</span>' : ''}</div><span class="st ${cls}">${esc(lab)}</span></div>
       <div class="meta">
         📞 <a href="tel:${esc(o.phone)}">${esc(o.phone || '—')}</a>${o.altPhone ? ' · ☎️ <a href="tel:' + esc(o.altPhone) + '">' + esc(o.altPhone) + '</a>' : ''}<br>
         🔌 ${esc(o.appliance || '—')} · 📍 ${esc(o.address || '—')}<br>
@@ -1031,6 +1037,7 @@ function renderJobs() {
       </div>
       ${isBad && reason ? `<div class="why">ምክንያት (ከቴክኒሻን)፦ ${esc(reason)}</div>` : ''}
       ${notes.length ? `<div class="notes">${notes.map(n => { const nd = toDate(n.at); return `<div class="note">${esc(n.text)}<small>✍️ ${esc(n.by || '')} ${nd ? '· ' + esc(ethText(nd)) + ' ' + esc(fmtTime(nd)) : ''}</small></div>`; }).join('')}</div>` : ''}
+      ${canUrg ? `<button class="ubtn ${isUrg ? 'on' : ''}" id="urgBtn_${o.id}" onclick="markUrgent('${o.id}', ${isUrg ? 'false' : 'true'})">${isUrg ? '✖ አስቸኳይ ምልክት አንሳ' : '🚨 አስቸኳይ ነው — ምልክት አድርግ'}</button>` : ''}
       ${canNote ? (openNoteId === o.id
         ? `<div class="nbox"><textarea id="noteTxt_${o.id}" placeholder="${o.technician ? 'ለተመደበው ቴክኒሻን' : 'ለአድሚን'} መልእክት ይጻፉ (ለምሳሌ፦ ደንበኛው ደውሎ ነበር፣ ዛሬ ይሂዱ...)"></textarea>
              <div class="row" style="margin-top:8px"><button class="btn btn-ghost" onclick="closeNote()">ተው</button><button class="btn btn-primary" id="noteBtn_${o.id}" onclick="saveNote('${o.id}')"><i class="fas fa-paper-plane"></i> ላክ</button></div></div>`
@@ -1038,6 +1045,24 @@ function renderJobs() {
     </div>`;
   }).join('');
   if (_keep) { const t2 = $('noteTxt_' + openNoteId); if (t2) t2.value = _keep; }
+}
+// 🚨 አስቸኳይ — በስልክም ሆነ ከሾፕ የገባ ስራ አስቸኳይ ከሆነ ምልክት ይደረግበታል፤ በተለየ ቀለም ወደ አዲስ ትዕዛዞች (ስራ መዳቢ + አድሚን) አናት ይገባል
+async function markUrgent(id, on) {
+  const o = myOrders.find(x => x.id === id); if (!o) return;
+  const btn = $('urgBtn_' + id); if (btn) btn.disabled = true;
+  try {
+    await authReady;
+    await db.collection('orders').doc(id).update(on
+      ? { urgent: true, urgentAt: new Date(), urgentBy: me.name + ' (ኦፕሬተር)', urgentById: me.id, history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: me.name, text: '🚨 አስቸኳይ ተብሎ ምልክት ተደርጓል (ኦፕሬተር)', st: 'urgent' }) }
+      : { urgent: false, urgentClearedAt: new Date(), history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: me.name, text: '✖ አስቸኳይ ምልክት ተነስቷል (ኦፕሬተር)', st: 'urgent' }) });
+    try { await db.collection('activity').add({ user: me.name, action: on ? 'mark_urgent' : 'unmark_urgent', details: `${on ? '🚨 አስቸኳይ' : '✖ አስቸኳይ ተነሳ'} — ስራ #${id.substring(0, 8)} (${o.fullName || ''})`, timestamp: new Date() }); } catch (e) {}
+    if (on) {
+      const title = '🚨 አስቸኳይ ትዕዛዝ — ' + (o.fullName || ''), body = `${o.appliance || ''} (${me.name}) #${id.substring(0, 8)}`;
+      try { if (window.hePushNotify) hePushNotify(['newOrders', 'admins'], title, body, 'new-orders.html'); else await callWorker('pushNotify', { audience: ['newOrders', 'admins'], title, body, url: new URL('new-orders.html', location.href).href }); } catch (e) { console.warn('urgent push failed', e); }
+      try { await callWorker('sendTelegramMessage', { bot: 'admin', text: `🚨 *አስቸኳይ ትዕዛዝ*\n🎧 ኦፕሬተር: ${me.name}\n🆔 #${id.substring(0, 8)}\n👤 ${o.fullName || '—'}\n📞 ${o.phone || '—'}\n🔌 ${o.appliance || '—'}` }); } catch (e) { console.warn('urgent telegram failed', e); }
+    }
+    toast(on ? '🚨 አስቸኳይ ተብሎ ወደ አዲስ ትዕዛዞች (መዳቢ + አድሚን) ተልኳል' : 'የአስቸኳይ ምልክት ተነስቷል');
+  } catch (e) { toast('❌ ' + (e && e.message ? e.message : 'አልተቻለም')); if (btn) btn.disabled = false; }
 }
 function openNote(id) { openNoteId = id; renderJobs(); const t = $('noteTxt_' + id); if (t) t.focus(); }
 function closeNote() { openNoteId = null; renderJobs(); }
