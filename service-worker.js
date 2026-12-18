@@ -44,7 +44,7 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-const CACHE_NAME = 'halal-report-v1.6.2-warn-edit-search';
+const CACHE_NAME = 'halal-report-v1.6.4-search-eye';
 const CORE_ASSETS = [
   './index.html', './admin.html', './technician.html', './customer.html', './manifest.json', './admin-manifest.json', './operator.html', './finance.html', './new-orders.html', './new-entry.html', './he-common.js', './he-common.css', './he-extras.js', './operator-manifest.json', './customer-manifest.json',
   './icon-192.png', './icon-512.png', './hero-bg.jpg', './offline.html'
