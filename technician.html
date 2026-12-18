@@ -13142,15 +13142,30 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         const TECH_HIST_OPEN = ['Pending', 'Assigned', 'NotToday', 'PriceNotAgreed', 'Other', 'PhoneNoAnswer'];
         const TECH_HIST_LABEL = { Pending: '⏳ ያልተመደበ', Assigned: '📋 ተመድቧል', NotToday: '⚠️ ዛሬ አይመቸኝም', PriceNotAgreed: '💰 ዋጋ አልተስማሙም', Other: '📦 ሌላ', PhoneNoAnswer: '📵 ስልክ አይነሳም', Completed: '✅ ተጠናቋል' };
         let _techHistRows = [];
+        // 🛡️ Firestore SDK «INTERNAL ASSERTION FAILED: Unexpected state» — ብዙ ጥያቄዎች በአንድ ጊዜ ሲሄዱ የሚከሰት የ SDK ችግር፦
+        //    ጥያቄዎቹ አንድ በአንድ ይሄዳሉ፣ ሁለት ጭነት በአንድ ጊዜ አይሮጥም፣ ሲወድቅም አንድ ጊዜ እንደገና ይሞከራል።
+        let _techHistBusy = false;
+        async function _techSafeGet(q) {
+            for (let i = 0; i < 2; i++) {
+                try { return await q.get(); }
+                catch (e) { if (i === 0) await new Promise(r => setTimeout(r, 600)); else { console.warn('history query failed', e); return null; } }
+            }
+            return null;
+        }
         async function techLoadAssignHistory(force) {
             const box = document.getElementById('techAssignHistory');
             if (!box || !technicianId) return;
             if (!force && box.dataset.loaded === '1') return;
+            if (_techHistBusy) return;
+            _techHistBusy = true;
+            try { await _techLoadAssignHistoryInner(box); } finally { _techHistBusy = false; }
+        }
+        async function _techLoadAssignHistoryInner(box) {
             box.innerHTML = '<p class="text-center text-muted">⏳ በመጫን ላይ...</p>';
             try {
-                const jobs = [db.collection('orders').where('assignedToIds', 'array-contains', technicianId).limit(150).get().catch(() => null)];
-                if (technicianName) jobs.push(db.collection('orders').where('technician', '==', technicianName).limit(150).get().catch(() => null));
-                const snaps = await Promise.all(jobs);
+                const snaps = [];
+                snaps.push(await _techSafeGet(db.collection('orders').where('assignedToIds', 'array-contains', technicianId).limit(150)));
+                if (technicianName) snaps.push(await _techSafeGet(db.collection('orders').where('technician', '==', technicianName).limit(150)));
                 const map = new Map();
                 snaps.forEach(sn => { if (sn) sn.forEach(d => { const o = d.data(); o.id = d.id; map.set(d.id, o); }); });
                 const ms = v => { try { return v && v.toDate ? v.toDate().getTime() : (v && v.seconds ? v.seconds * 1000 : (v ? new Date(v).getTime() || 0 : 0)); } catch (e) { return 0; } };
@@ -13158,7 +13173,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 try {
                     const _rs = [...map.values()].filter(o => o.status === 'Rescheduled').map(o => o.id);
                     for (let i = 0; i < _rs.length; i += 30) {
-                        const sn = await db.collection('orders').where('rescheduledFrom', 'in', _rs.slice(i, i + 30)).get().catch(() => null);
+                        const sn = await _techSafeGet(db.collection('orders').where('rescheduledFrom', 'in', _rs.slice(i, i + 30)));
                         if (sn) sn.forEach(d => { const c = d.data(); c.id = d.id; map.set(d.id, c); map.delete(c.rescheduledFrom); });
                     }
                 } catch (e) {}
