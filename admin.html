@@ -2954,6 +2954,15 @@ document.addEventListener('click', function (e) {
                             <div class="field">
                                 <label>🏦 9️⃣ ወደ ድርጅቱ የገባ ገንዘብ</label>
                                 <input type="text" inputmode="decimal" id="reportDeposited" placeholder="0" />
+                                <div id="depositDebtBadge" style="display:none; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; padding:6px 10px; border-radius:8px; background:#FEF3C7; color:#92400E; font-weight:700; font-size:0.85rem;">
+                                    <span>⏳ እስኪከፈል — ቀሪ እዳ: <span id="depositDebtBadgeAmt">0</span> ብር</span>
+                                    <button type="button" class="btn btn-sm btn-success" onclick="techPayDepositDebt()" style="margin-left:auto;">💳 ክፈል</button>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label>📌 ቀሪ (ብር) <span style="color:var(--text-muted,#8a8f98); font-size:0.75rem;">ወደ ድርጅቱ ያልገባ ቀሪ እዳ</span></label>
+                                <input type="text" inputmode="decimal" id="reportDepositDebt" placeholder="0" />
+                                <small id="depositDebtHint" style="color:var(--text-muted,#8a8f98); display:block; margin-top:2px;">ሁሉንም ካስገቡ ባዶ ይተዉ። ዛሬ ያላስገቡት ካለ እዚህ ይጻፉ — በኋላ «ክፈል» ሲነኩ ወደ «ወደ ድርጅቱ የገባ» ላይ ይደመራል።</small>
                             </div>
                         </div>
 
@@ -6989,7 +6998,7 @@ function techUniqueByName(list) {
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
                         <div style="flex:1; min-width:150px;">
                             <strong>👤 ${escHtml(r.technicianName || r.technician || '—')}</strong>${admReportBadges(r)}
-                            <div style="font-size:0.8rem; color:var(--text-muted);">📅 ${escHtml(ethReportLabel(r))} · 💰 ${escHtml(income)} ብር${photos ? ' · 📸 ' + photos : ''}</div>
+                            <div style="font-size:0.8rem; color:var(--text-muted);">📅 ${escHtml(ethReportLabel(r))} · 💰 ${escHtml(income)} ብር${Number(r.depositDebt) > 0 ? ' · <b style="color:#b45309;">+ እዳ ' + escHtml(r.depositDebt) + ' ብር</b>' : ''}${photos ? ' · 📸 ' + photos : ''}</div>
                             ${admHasCorrection(r) ? `<div style="font-size:0.8rem; color:#DC2626; margin-top:4px; white-space:pre-wrap;">✍️ ${escHtml(r.correctionRequest.text)}</div>` : ''}
                             <details style="margin-top:6px;"><summary style="cursor:pointer; font-size:0.8rem; color:var(--primary);">📜 የስራ ታሪክ እና 🧾 የወጪ ዝርዝር</summary>${admReportExtraHtml(r)}</details>
                         </div>
@@ -7074,6 +7083,88 @@ function techUniqueByName(list) {
                 return (sent > listed || done > listedDone) ? { sent, listed, done, listedDone } : null;
             } catch (e) { return null; }
         }
+
+        // 🛒 የወጪ መስመር እቃው ከየት እንደተገዛ (ከሃላል ሱቅ / ከሌላ ሱቅ + ምክንያት) — ከሪፖርቱ መስመር ወይም ከትዕዛዙ (purchases)
+        function admExpPurchList(x) {
+            try {
+                let list = Array.isArray(x && x.purchases) ? x.purchases : [];
+                if (!list.length) {
+                    let o = null;
+                    if (x && x.orderId) o = (allOrders || []).find(a => a.id === x.orderId);
+                    if (!o) {
+                        const m = /ስራ #([A-Za-z0-9]+)/.exec(String((x && x.location) || ''));
+                        if (m) o = (allOrders || []).find(a => Array.isArray(a.purchases) && a.purchases.length && String(heJobCode(a.id, 8)) === m[1]);
+                    }
+                    list = (o && Array.isArray(o.purchases)) ? o.purchases : [];
+                }
+                return list;
+            } catch (e) { return []; }
+        }
+        function admExpPurchHtml(x) {
+            const list = admExpPurchList(x);
+            if (!list.length) return '';
+            return list.map(p => {
+                const q = Number(p.qty) || 1, tot = Number(p.total != null ? p.total : p.price) || 0;
+                const nm = escHtml(String(p.name || '—')) + (q > 1 ? ' × ' + q : '');
+                return p.source === 'halal'
+                    ? `<div style="font-size:0.76rem; color:#15803d; padding-left:14px;">🏪 ከሃላል ሱቅ: ${nm} — ${escHtml(tot)} ብር</div>`
+                    : `<div style="font-size:0.76rem; color:#b45309; padding-left:14px;">🛍️ ከሌላ ሱቅ: ${nm} — ${escHtml(tot)} ብር${p.reason ? ' <i>(ምክንያት: ' + escHtml(p.reason) + ')</i>' : ''}</div>`;
+            }).join('');
+        }
+        function admExpLocText(x) {
+            const loc = String((x && x.location) || '');
+            if (!admExpPurchList(x).length) return loc;
+            return loc.split(' | ').filter(s => !/^(🏪 ከሃላል ሱቅ|🛍️ ከሌላ ሱቅ)/.test(s.trim())).join(' | ') || loc;
+        }
+
+        // 💳 የቴክኒሻን እዳ (ሪፖርት ላይ «ያልገባ ቀሪ») ↔ ዕዳ መዝገብ (debts) ማመሳሰያ — ሪፖርቱ ሲጸድቅ (እና ከጸደቀ በኋላ ሲስተካከል) ይሰራል፤ ደጋግሞ ቢሰራ አይደገምም (አንድ ሪፖርት = አንድ መዝገብ «td_<ሪፖርት>»)።
+        //   • ያልገባ ቀሪ → «የሚከፍለን» (receivable) መዝገብ፣ kind:'tech-deposit'
+        //   • በቀጣይ ሪፖርት «ክፈል» ተደርጎ ከተጸደቀ → ያ መዝገብ «ተከፍሏል» (paidVia:'report' — ገንዘቡ ቀድሞ በዚያ ሪፖርት «ወደ ድርጅት የገባ» ውስጥ ስለተካተተ በፋይናንስ ድምር እንደገና አይደመርም)
+        function admKeyDate(k) { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(k || '')); return m ? new Date(m[1] + 'T12:00:00+03:00') : new Date(); }
+        async function admEnsureTechDebtDoc(rep) {
+            const ref = db.collection('debts').doc('td_' + rep.id);
+            const cur = await ref.get();
+            const amt = Math.round((Number(rep.depositDebt) || 0) * 100) / 100;
+            if (!(amt > 0) || rep.depositDebtPaidBy === 'cancelled') return { ref, snap: cur, amt: 0 };
+            if (!cur.exists) {
+                await ref.set({
+                    person: rep.technicianName || rep.technician || '—', phone: '', amount: amt, type: 'receivable', kind: 'tech-deposit',
+                    reportId: rep.id, technicianId: rep.technicianId || '', technicianName: rep.technicianName || '',
+                    note: `💳 ቴክኒሻን እዳ — ያልገባ ቀሪ (ሪፖርት ${typeof ethReportLabel === 'function' ? ethReportLabel(rep) : (rep.dateKey || '')})`,
+                    status: 'unpaid', staff: 'ሲስተም (ሪፖርት)', createdAt: admKeyDate(rep.dateKey)
+                });
+                return { ref, snap: await ref.get(), amt };
+            }
+            const d = cur.data() || {};
+            if (d.status !== 'paid' && Math.abs((Number(d.amount) || 0) - amt) > 0.001) await ref.update({ amount: amt });
+            return { ref, snap: cur, amt };
+        }
+        async function admSyncTechDebt(reportId) {
+            const snap = await db.collection('dailyReports').doc(reportId).get();
+            if (!snap.exists) return;
+            const r = snap.data(); r.id = reportId;
+            if (r.approved !== true) return;
+            // 1) ይህ ሪፖርት ያስቀረው ቀሪ
+            const amt = Math.round((Number(r.depositDebt) || 0) * 100) / 100;
+            if (amt > 0) await admEnsureTechDebtDoc(r);
+            else {
+                const ref = db.collection('debts').doc('td_' + reportId), cur = await ref.get();
+                if (cur.exists && (cur.data() || {}).kind === 'tech-deposit' && (cur.data() || {}).status !== 'paid') await ref.delete();
+            }
+            // 2) በዚህ ሪፖርት የተከፈሉ የቀድሞ እዳዎች
+            for (const pf of (Array.isArray(r.depositDebtPaidFrom) ? r.depositDebtPaidFrom : [])) {
+                try {
+                    const os = await db.collection('dailyReports').doc(pf.reportId).get();
+                    if (!os.exists) continue;
+                    const old = os.data(); old.id = pf.reportId;
+                    const { ref, snap: ds, amt: oa } = await admEnsureTechDebtDoc(old);
+                    if (!(oa > 0) || !ds || !ds.exists) continue;
+                    if ((ds.data() || {}).status === 'paid') continue;   // ቀድሞ ተከፍሏል — አይደገምም
+                    await ref.update({ status: 'paid', paidAt: admKeyDate(r.dateKey), paidVia: 'report', paidInReportId: r.id, paidBy: 'ሲስተም (ሪፖርት)' });
+                } catch (e) { console.warn('tech debt pay sync failed', pf, e); }
+            }
+            try { await db.collection('dailyReports').doc(reportId).update({ sheetDirtyAt: new Date() }); } catch (e) {}   // ሉሁ ከመዝገቡ ጋር እንዲታደስ
+        }
         function admReportExtraHtml(r) {
             try {
                 const jobs = Array.isArray(r.jobStatuses) ? r.jobStatuses : [];
@@ -7090,7 +7181,7 @@ function techUniqueByName(list) {
                     return `<details style="margin:4px 0;"><summary style="cursor:pointer; font-size:0.83rem;">${i + 1}. ${escHtml(j.customer || '—')}${j.appliance ? ' · ' + escHtml(j.appliance) : ''} — ${done ? '✅' : '❌'} ታሪክ</summary><div style="padding:4px 0 4px 10px;">${lines}</div></details>`;
                 }).join('');
                 const exp = (Array.isArray(r.expenseItems) ? r.expenseItems : []).filter(x => x && (x.location || x.amount));
-                const expRows = exp.map(x => `<div style="font-size:0.82rem; display:flex; justify-content:space-between; gap:8px; padding:2px 0; border-bottom:1px dashed var(--border-light);"><span>• ${escHtml(x.location || '—')}</span><strong>${escHtml(x.amount != null ? x.amount : '')} ብር</strong></div>`).join('');
+                const expRows = exp.map(x => `<div style="padding:2px 0; border-bottom:1px dashed var(--border-light);"><div style="font-size:0.82rem; display:flex; justify-content:space-between; gap:8px;"><span>• ${escHtml(admExpLocText(x) || '—')}</span><strong>${escHtml(x.amount != null ? x.amount : '')} ብር</strong></div>${admExpPurchHtml(x)}</div>`).join('');
                 const expTotal = r.totalExpense != null ? r.totalExpense : r.expense;
                 const expBlock = `<div style="margin-top:8px;"><div style="font-weight:700; font-size:0.83rem;">🧾 የወጪ ዝርዝር${expTotal != null && expTotal !== '' ? ` — ጠቅላላ ${escHtml(expTotal)} ብር` : ''}</div>${expRows || '<div style="font-size:0.8rem; color:var(--text-muted);">የወጪ ዝርዝር አልተመዘገበም</div>'}${r.expenseDetails ? `<div style="font-size:0.8rem; margin-top:3px;">📝 ${escHtml(r.expenseDetails)}</div>` : ''}</div>`;
                 const _mm = admReportMismatch(r);
@@ -7141,6 +7232,7 @@ function techUniqueByName(list) {
                 </div>
                 <div class="form-row">
                     <div class="form-group"><label>🏦 ወደ ድርጅት የገባ (ብር)</label><input type="number" id="admE_deposited" step="0.01" value="${v(r.deposited)}" /></div>
+                    <div class="form-group"><label>💳 + እዳ (ያልገባ ቀሪ)</label><input type="number" id="admE_debt" step="0.01" value="${v(r.depositDebt)}" /></div>
                     <div class="form-group"><label>🚶 ለነገ ስራ ይወጣል</label><select id="admE_ready"><option value="" ${!r.readyTomorrow ? 'selected' : ''}>—</option><option value="yes" ${r.readyTomorrow === 'yes' ? 'selected' : ''}>አዎ</option><option value="no" ${r.readyTomorrow === 'no' ? 'selected' : ''}>አይ</option></select></div>
                 </div>
                 <div class="form-group"><label>🧾 የወጪ ማብራሪያ</label><textarea id="admE_expd" rows="2">${v(r.expenseDetails)}</textarea></div>
@@ -7182,6 +7274,8 @@ function techUniqueByName(list) {
                 if (rep.approved) { showToast('⚠️ ሪፖርቱ ጸድቋል — መሰረዝ አይቻልም', 'error'); return; }
                 if (!confirm(`የ ${rep.technicianName || rep.technician || ''} ሪፖርት (${rep.date || rep.dateKey || ''}) ይሰረዝ?\n\nከተሰረዘ በኋላ ቴክኒሻኑ ስራዎቹን እንደገና ሪፖርት ማድረግ ይችላል። ይህ ሊመለስ አይችልም።`)) return;
                 await ref.delete();
+                // 💳 ይህ (ያልጸደቀ) ሪፖርት የቀድሞ እዳ ከፍሎ ከነበረ እዳዎቹ እንደገና «ያልተከፈሉ» ይሆናሉ
+                try { for (const pf of (Array.isArray(rep.depositDebtPaidFrom) ? rep.depositDebtPaidFrom : [])) await db.collection('dailyReports').doc(pf.reportId).update({ depositDebtPaidBy: firebase.firestore.FieldValue.delete(), depositDebtPaidAt: firebase.firestore.FieldValue.delete() }); } catch (e) { console.warn('revert paid debts failed', e); }
                 try { db.collection('activity').add({ user: heActorName(), action: 'delete_daily_report', details: `የ ${rep.technicianName || ''} ያልጸደቀ ሪፖርት ተሰረዘ (${rep.dateKey || ''}, ገቢ: ${rep.totalIncome != null ? rep.totalIncome : (rep.income || 0)})`, timestamp: new Date() }); } catch (e) {}
                 showToast('🗑️ ሪፖርቱ ተሰርዟል', 'success');
                 closeModal();
@@ -7221,7 +7315,7 @@ function techUniqueByName(list) {
                     completedCount: num('admE_done'), notCompletedCount: num('admE_notdone'),
                     totalIncome: income, income: income, totalExpense: expense,
                     techSharePercent: pct, profit: profit, techShareAmount: techShare, companyAmount: company,
-                    deposited: num('admE_deposited'), readyTomorrow: document.getElementById('admE_ready').value,
+                    deposited: num('admE_deposited'), depositDebt: num('admE_debt'), readyTomorrow: document.getElementById('admE_ready').value,
                     expenseDetails: document.getElementById('admE_expd').value.trim(),
                     remarks: remarks, notes: remarks,
                     correctionRequest: cr, hasCorrectionRequest: !!cr,
@@ -7229,6 +7323,7 @@ function techUniqueByName(list) {
                 });
                 try { db.collection('activity').add({ user: heActorName(), action: 'edit_daily_report', details: `ሪፖርት #${reportId.substring(0, 8)} በእርማት ጥያቄ ተስተካክሏል (ገቢ:${income}, ወጪ:${expense})`, timestamp: new Date() }); } catch (e) {}
                 showToast('✅ ሪፖርቱ ተስተካክሏል', 'success');
+                if (rep.approved) { try { await admSyncTechDebt(reportId); } catch (e) { console.warn(e); } }
                 if (thenApprove) { await approveReport(reportId, rep.technicianId || '', true); }
             } catch (e) { showToast('❌ ' + e.message, 'error'); }
         }
@@ -7248,7 +7343,8 @@ function techUniqueByName(list) {
                     ${jobs ? `<div style="margin:8px 0; padding:8px; background:var(--bg); border-radius:8px;">${jobs}</div>` : ''}
                     <div>💰 ገቢ: ${n(r.totalIncome != null ? r.totalIncome : r.income)} ብር | ወጪ: ${n(r.totalExpense)} ብር | ትርፍ: ${n(r.profit)} ብር</div>
                     <div>📊 ድርሻ: ${n(r.techSharePercent)}% (ባለሙያ ${n(r.techShareAmount)} | ድርጅት ${n(r.companyAmount)})</div>
-                    <div>🏦 ወደ ድርጅት የገባ: ${n(r.deposited)} ብር</div>
+                    <div>🏦 ወደ ድርጅት የገባ: ${n(r.deposited)} ብር${Number(r.depositDebt) > 0 ? ` <b style="color:${r.depositDebtPaidBy ? '#15803d' : '#b45309'};">+ እዳ ${n(r.depositDebt)} ብር ${r.depositDebtPaidBy ? '✅ ተከፍሏል' : '⏳ እስኪከፈል'}</b>` : ''}</div>
+                    ${(Array.isArray(r.depositDebtPaidFrom) && r.depositDebtPaidFrom.length) ? `<div style="color:#15803d;">💳 ከቀድሞ እዳ የተከፈለ (በ«ወደ ድርጅት የገባ» ውስጥ ተካቷል): ${n(r.depositDebtPaidFrom.reduce((t, x) => t + (Number(x.amount) || 0), 0))} ብር</div>` : ''}
                     ${r.receiptCheckText ? `<div style="margin:4px 0; padding:6px 8px; border-radius:8px; font-weight:600; background:${r.receiptCheckStatus === 'warn' ? 'rgba(220,38,38,.08)' : 'rgba(22,163,74,.10)'}; color:${r.receiptCheckStatus === 'warn' ? '#dc2626' : '#15803d'};">${n(r.receiptCheckText)}</div>` : ''}
                     ${admReportExtraHtml(r)}
                     <div>📝 ${n(r.remarks || r.notes)}</div>
@@ -9531,6 +9627,7 @@ ${locationLine}
                     `💵 7️⃣ ጠቅላላ ትርፍ: ${num(r.profit)} ብር`,
                     `📊 8️⃣ የባለሙያ ድርሻ (%): ${num(r.techSharePercent)}%`,
                     `🏦 9️⃣ ወደ ድርጅቱ የገባ ገንዘብ: ${num(r.deposited)} ብር`,
+                    (Number(r.depositDebt) > 0 ? `💳 + እዳ (ያልገባ ቀሪ): ${num(r.depositDebt)} ብር` : ''),
                     '🎤 🔟 ተጨማሪ ማብራሪያ / አስተያየት:'
                 ),
                 tgEsc([r.expenseDetails, r.remarks].filter(Boolean).join(' — ') || '—'),
@@ -9653,6 +9750,7 @@ ${locationLine}
                     });
                 }
                 try { if (report) await heTransferApprovedJobs(report); } catch (trErr) { console.warn(trErr); }
+                try { await admSyncTechDebt(reportId); } catch (dbtErr) { console.warn('tech debt sync failed', dbtErr); showToast('⚠️ ሪፖርቱ ጸድቋል፣ ነገር ግን የእዳ መዝገብ ማስገባት አልተቻለም', 'error'); }
                 try { await releaseTechTransactions(report); }
                 catch (relErr) { console.error('release transactions failed', relErr); showToast('⚠️ ሪፖርቱ ጸድቋል፣ ነገር ግን ገቢ/ወጪ ወደ ዝርዝሩ ማስገባት አልተቻለም: ' + (relErr && relErr.message ? relErr.message : relErr), 'error'); }
                 await db.collection('activity').add({
@@ -11741,7 +11839,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const txIncome = sum(txs.filter(t => t.type === 'income'), t => t.amount);
             const txExpense = sum(txs.filter(t => t.type === 'expense'), t => t.amount);
             // 💳 የተከፈለ ብድር፦ ደንበኛ የከፈለን (ወደ ድርጅቱ የገባ) እና እኛ የከፈልነው (የወጣ) — በተከፈለበት ቀን
-            const paidDebts = allDebts.filter(d => d.status === 'paid' && inR(finToKey(d.paidAt) || finToKey(d.createdAt)));
+            const paidDebts = allDebts.filter(d => d.kind !== 'tech-deposit' && d.status === 'paid' && inR(finToKey(d.paidAt) || finToKey(d.createdAt)));
             const collected = sum(paidDebts.filter(d => d.type !== 'payable'), d => d.amount);
             const paidOut = sum(paidDebts.filter(d => d.type === 'payable'), d => d.amount);
             // 👷 ለሰራተኛ የተሰጠ ድርሻ ወደ ድርጅቱ የገባ አይደለም → ከተጣራ ትርፍ ይቀነሳል (የጸደቁ ሪፖርቶች ብቻ፣ በሪፖርቱ ቀን)
@@ -12151,7 +12249,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             csv += finCsvLine(['', 'ጠቅላላ', '', rInc.toFixed(2), rExp.toFixed(2), rCo.toFixed(2), rTech.toFixed(2), '']);
 
             // 4) 💰 ማጠቃለያ — የተከፈለ ብድርን ጨምሮ፤ ወደ ድርጅቱ የገባ ትርፍ ብቻ
-            const paidInRange = debts.filter(d => d.status === 'paid' && finInRange(finToKey(d.paidAt), startDate, endDate));
+            const paidInRange = debts.filter(d => d.kind !== 'tech-deposit' && d.status === 'paid' && finInRange(finToKey(d.paidAt), startDate, endDate));   // 🧑‍🔧 የቴክኒሻን እዳ ገቢው ሪፖርቱ ሲጸድቅ ቀድሞ ተቆጥሯል → እንደገና አይደመርም
             const collected = paidInRange.filter(d => d.type !== 'payable').reduce((s, d) => s + finNum(d.amount), 0);
             const paidOut = paidInRange.filter(d => d.type === 'payable').reduce((s, d) => s + finNum(d.amount), 0);
             const allIn = totalIncome + collected, allOut = totalExpense + paidOut;
@@ -12387,7 +12485,11 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
 
         async function markDebtPaid(id) {
             try {
-                await db.collection('debts').doc(id).update({ status: 'paid', paidAt: new Date() });
+                const _d = (allDebts || []).find(x => x.id === id);
+                const _upd = { status: 'paid', paidAt: new Date() };
+                if (_d && _d.kind === 'tech-deposit') { _upd.paidVia = 'manual'; _upd.paidBy = heActorName(); }   // በቀጥታ (ቢሮ) የተከፈለ
+                await db.collection('debts').doc(id).update(_upd);
+                if (_d && _d.kind === 'tech-deposit' && _d.reportId) { try { await db.collection('dailyReports').doc(_d.reportId).update({ depositDebtPaidBy: 'manual', depositDebtPaidAt: new Date(), sheetDirtyAt: new Date() }); } catch (e) {} }
                 showToast('✅ እንደተከፈለ ተመዝግቧል', 'success');
             } catch (error) {
                 showToast('❌ ' + error.message, 'error');
@@ -12397,7 +12499,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         async function deleteDebt(id) {
             if (!confirm('እርግጠኛ ነዎት ይህን ግቤት መሰረዝ ይፈልጋሉ?')) return;
             try {
+                const _d = (allDebts || []).find(x => x.id === id);
                 await db.collection('debts').doc(id).delete();
+                if (_d && _d.kind === 'tech-deposit' && _d.reportId && _d.status !== 'paid') { try { await db.collection('dailyReports').doc(_d.reportId).update({ depositDebtPaidBy: 'cancelled', depositDebtPaidAt: new Date(), sheetDirtyAt: new Date() }); } catch (e) {} }
                 showToast('✅ ተሰርዟል', 'success');
             } catch (error) {
                 showToast('❌ ' + error.message, 'error');
@@ -12440,7 +12544,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 .reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
 
             // 💳 በወቅቱ የተከፈለ ብድር — ደንበኛ የከፈለን (ወደ ድርጅቱ የገባ) እና እኛ የከፈልነው (የወጣ)
-            const _paidIn = allDebts.filter(d => d.status === 'paid' && d.paidAt && (d.paidAt.toDate ? d.paidAt.toDate() : new Date(d.paidAt)) >= startDate);
+            const _paidIn = allDebts.filter(d => d.kind !== 'tech-deposit' && d.status === 'paid' && d.paidAt && (d.paidAt.toDate ? d.paidAt.toDate() : new Date(d.paidAt)) >= startDate);
             const debtCollected = _paidIn.filter(d => d.type !== 'payable').reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
             const debtPaidOut = _paidIn.filter(d => d.type === 'payable').reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
 
@@ -13548,6 +13652,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 bindDecimalField(_pc);
             }, 'bindDecimalField reportTechSharePercent');
             safe(() => { bindDecimalField(document.getElementById('reportDeposited')); }, 'bindDecimalField reportDeposited');
+            safe(() => { bindDecimalField(document.getElementById('reportDepositDebt')); techUpdateDepositDebtUI(); }, 'bindDecimalField reportDepositDebt');
 
             // ✅ NEW: "የተላኩ ስራዎች ብዛት" ሲፃፍ/ሲቀየር በራሱ በቁጥሩ ልክ "የስራ አይነት" ማስገቢያዎች ይከፈታሉ
             safe(() => {
@@ -13657,6 +13762,50 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 try { el.setSelectionRange(pos, pos); } catch (e) {}
             }
         }
+
+
+        // ============================================================
+        // 💳 ቀሪ (እዳ) — «ወደ ድርጅቱ የገባ» አጠገብ ያልገባ ቀሪ ብር። «ክፈል» ሲነካ ቀሪው ወደ ዛሬው «ወደ ድርጅቱ የገባ» ላይ በራሱ ይደመራል።
+        //   ሪፖርቱ ላይ depositDebt (ያልተከፈለ ቀሪ) እና depositDebtPaid (በ«ክፈል» የተደመረ) ይመዘገባሉ፤ አድሚን «+ እዳ» ብሎ ያያል።
+        // ============================================================
+        window._depDebtPaid = 0;
+        function techDebtVal() { const e = document.getElementById('reportDepositDebt'); return Math.max(0, parseFloat(String((e && e.value) || '').replace(',', '.')) || 0); }
+        function techUpdateDepositDebtUI() {
+            const b = document.getElementById('depositDebtBadge');
+            if (!b) return;
+            const fm = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+            const d = techDebtVal();
+            const amt = document.getElementById('depositDebtBadgeAmt');
+            if (amt) amt.textContent = fm(d);
+            b.style.display = d > 0 ? 'flex' : 'none';
+            const hint = document.getElementById('depositDebtHint');
+            if (hint) {
+                const company = parseFloat((document.getElementById('reportCompanyAmount') || {}).value) || 0;
+                const dep = parseFloat(String((document.getElementById('reportDeposited') || {}).value || '').replace(',', '.')) || 0;
+                const left = Math.round((company - dep - d) * 100) / 100;
+                hint.textContent = (company > 0 && left > 1)
+                    ? `ለድርጅቱ መግባት ያለበት ${fm(company)} ብር — ገና ${fm(left)} ብር በ«ገባ» ወይም በ«ቀሪ» አልተመዘገበም።`
+                    : 'ሁሉንም ካስገቡ ባዶ ይተዉ። ዛሬ ያላስገቡት ካለ እዚህ ይጻፉ — በኋላ «ክፈል» ሲነኩ ወደ «ወደ ድርጅቱ የገባ» ላይ ይደመራል።';
+            }
+        }
+        function techPayDepositDebt() {
+            const d = techDebtVal();
+            if (!(d > 0)) return;
+            const depEl = document.getElementById('reportDeposited'), debtEl = document.getElementById('reportDepositDebt');
+            const dep = parseFloat(String((depEl && depEl.value) || '').replace(',', '.')) || 0;
+            if (!confirm(`💳 ${d} ብር ክፈል?\n\nወደ «ወደ ድርጅቱ የገባ» ላይ ይደመራል (${dep} + ${d} = ${Math.round((dep + d) * 100) / 100} ብር)፤ ቀሪው ይጠፋል።`)) return;
+            if (depEl) depEl.value = String(Math.round((dep + d) * 100) / 100);
+            if (debtEl) debtEl.value = '';
+            window._depDebtPaid = Math.round(((window._depDebtPaid || 0) + d) * 100) / 100;
+            techUpdateDepositDebtUI();
+            try { calcProfit(); } catch (e) {}
+            try { showToast('✅ ' + d + ' ብር ወደ «ወደ ድርጅቱ የገባ» ላይ ተደምሯል', 'success'); } catch (e) {}
+        }
+        document.addEventListener('input', function (ev) {
+            const id = ev && ev.target && ev.target.id;
+            if (id === 'reportDepositDebt' && typeof sanitizeDecimalInput === 'function') { try { sanitizeDecimalInput(ev.target); } catch (e) {} }
+            if (['reportDeposited', 'reportDepositDebt', 'reportTotalIncome', 'reportTechSharePercent', 'reportTechShareAmount'].indexOf(id) >= 0) setTimeout(techUpdateDepositDebtUI, 30);
+        });
 
         function addExpenseItemRow(location, amount) {
             const container = document.getElementById('reportExpenseItemsContainer');
@@ -15315,6 +15464,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const techShareAmount = parseFloat(document.getElementById('reportTechShareAmount').value) || 0;
             const companyAmount = parseFloat(document.getElementById('reportCompanyAmount').value) || 0;
             const deposited = parseFloat(document.getElementById('reportDeposited').value) || 0;
+            const depositDebt = Math.round(techDebtVal() * 100) / 100;
             const expenseDetails = document.getElementById('reportExpenseDetails').value.trim();
             const remarks = document.getElementById('reportRemarks').value.trim();
             const readyTomorrow = document.querySelector('input[name="readyTomorrow"]:checked')?.value || '';
@@ -15416,6 +15566,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 techShareAmount: techShareAmount,
                 companyAmount: companyAmount,
                 deposited: deposited,
+                depositDebt: depositDebt,
+                depositDebtPaid: Math.round((window._depDebtPaid || 0) * 100) / 100,
                 expenseDetails: expenseDetails,
                 remarks: remarks,
                 readyTomorrow: readyTomorrow,
