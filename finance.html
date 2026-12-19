@@ -762,7 +762,7 @@ function updateFinanceStats() {
     const txIncome = sum(txs.filter(t => t.type === 'income'), t => t.amount);
     const txExpense = sum(txs.filter(t => t.type === 'expense'), t => t.amount);
     // 💳 የተከፈለ ብድር፦ ደንበኛ የከፈለን (ወደ ድርጅቱ የገባ) እና እኛ የከፈልነው (የወጣ) — በተከፈለበት ቀን
-    const paidDebts = allDebts.filter(d => d.status === 'paid' && inR(finToKey(d.paidAt) || finToKey(d.createdAt)));
+    const paidDebts = allDebts.filter(d => d.kind !== 'tech-deposit' && d.status === 'paid' && inR(finToKey(d.paidAt) || finToKey(d.createdAt)));
     const collected = sum(paidDebts.filter(d => d.type !== 'payable'), d => d.amount);
     const paidOut = sum(paidDebts.filter(d => d.type === 'payable'), d => d.amount);
     // 👷 ለሰራተኛ የተሰጠ ድርሻ ወደ ድርጅቱ የገባ አይደለም → ከተጣራ ትርፍ ይቀነሳል (የጸደቁ ሪፖርቶች ብቻ፣ በሪፖርቱ ቀን)
@@ -1018,7 +1018,7 @@ function exportFinanceCSV() {
     csv += finCsvLine(['', 'ጠቅላላ', '', rInc.toFixed(2), rExp.toFixed(2), rCo.toFixed(2), rTech.toFixed(2), '']);
 
     // 4) 💰 ማጠቃለያ — የተከፈለ ብድርን ጨምሮ፤ ወደ ድርጅቱ የገባ ትርፍ ብቻ
-    const paidInRange = debts.filter(d => d.status === 'paid' && finInRange(finToKey(d.paidAt), startDate, endDate));
+    const paidInRange = debts.filter(d => d.kind !== 'tech-deposit' && d.status === 'paid' && finInRange(finToKey(d.paidAt), startDate, endDate));   // 🧑‍🔧 የቴክኒሻን እዳ እንደገና አይደመርም
     const collected = paidInRange.filter(d => d.type !== 'payable').reduce((s, d) => s + finNum(d.amount), 0);
     const paidOut = paidInRange.filter(d => d.type === 'payable').reduce((s, d) => s + finNum(d.amount), 0);
     const allIn = totalIncome + collected, allOut = totalExpense + paidOut;
@@ -1254,7 +1254,11 @@ async function addDebt() {
 
 async function markDebtPaid(id) {
     try {
-        await db.collection('debts').doc(id).update({ status: 'paid', paidAt: new Date() });
+        const _d = (allDebts || []).find(x => x.id === id);
+        const _upd = { status: 'paid', paidAt: new Date() };
+        if (_d && _d.kind === 'tech-deposit') { _upd.paidVia = 'manual'; _upd.paidBy = (typeof heActorName === 'function' ? heActorName() : ''); }   // በቀጥታ (ቢሮ) የተከፈለ
+        await db.collection('debts').doc(id).update(_upd);
+        if (_d && _d.kind === 'tech-deposit' && _d.reportId) { try { await db.collection('dailyReports').doc(_d.reportId).update({ depositDebtPaidBy: 'manual', depositDebtPaidAt: new Date(), sheetDirtyAt: new Date() }); } catch (e) {} }
         showToast('✅ እንደተከፈለ ተመዝግቧል', 'success');
     } catch (error) {
         showToast('❌ ' + error.message, 'error');
@@ -1264,7 +1268,9 @@ async function markDebtPaid(id) {
 async function deleteDebt(id) {
     if (!confirm('እርግጠኛ ነዎት ይህን ግቤት መሰረዝ ይፈልጋሉ?')) return;
     try {
+        const _d = (allDebts || []).find(x => x.id === id);
         await db.collection('debts').doc(id).delete();
+        if (_d && _d.kind === 'tech-deposit' && _d.reportId && _d.status !== 'paid') { try { await db.collection('dailyReports').doc(_d.reportId).update({ depositDebtPaidBy: 'cancelled', depositDebtPaidAt: new Date(), sheetDirtyAt: new Date() }); } catch (e) {} }
         showToast('✅ ተሰርዟል', 'success');
     } catch (error) {
         showToast('❌ ' + error.message, 'error');
