@@ -2623,9 +2623,12 @@ document.addEventListener('click', function (e) {
                                 <input type="time" id="anotherDayTime" style="display:none;" />
                             </div>
                             <div id="anotherDayStepDest" style="display:none;">
-                                <label style="font-weight:600; display:block; margin:6px 0; font-size:0.85rem;">ቀጠሮው ሲደርስ ስራው ወዴት ይሂድ? (አንዱን ይንኩ)</label>
-                                <button id="anotherDayToOffice" type="button" class="btn btn-secondary btn-block" style="margin-bottom:6px;"><i class="fas fa-building"></i> 🏢 ቀጠሮ ሲደርስ ወደ ቢሮ ይመለስ</button>
-                                <button id="submitAnotherDay" type="button" class="btn btn-success btn-block"><i class="fas fa-user-check"></i> 👷 ቀጠሮ ሲደርስ ወደ እኔ ይመለስ</button>
+                                <div class="sub-row">
+                                    <label>📝 ለምን ዛሬ አልተሰራም? (ምክንያት) *</label>
+                                    <textarea id="anotherDayReason" placeholder="ምክንያቱን ይጻፉ..." maxlength="400"></textarea>
+                                </div>
+                                <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-bottom:6px;">👷 አድሚን ምክንያቱን አይቶ ሲያጸድቅ፣ ቀኑና ሰዓቱ ሲደርስ ይህ ስራ በራሱ ወደ እርስዎ ይመለሳል።</small>
+                                <button id="submitAnotherDay" type="button" class="btn btn-success btn-block"><i class="fas fa-check"></i> አስገባ</button>
                             </div>
                         </div>
 
@@ -11268,7 +11271,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             try {
                 // የአሳሹ HTTP cache ውስጥ ያሉ ዋና ፋይሎችን በአዲስ መተካት
                 const page = location.pathname.split('/').pop() || 'technician.html';
-                const files = [page, 'he-common.js', 'he-update.js', 'he-guard.js', 'he-common.css', 'manifest.json'];
+                const files = [page, 'he-common.js', 'he-update.js', 'he-guard.js', 'he-agree.js', 'he-common.css', 'manifest.json'];
                 await Promise.all(files.map(f => fetch(f, { cache: 'reload' }).catch(() => null)));
             } catch (e) {}
             try { showToast('✅ ተጠርጓል — በማደስ ላይ…', 'success'); } catch (e) {}
@@ -11588,8 +11591,14 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     const _dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(o.scheduledReleaseDate));
                     if (_tm && _dm) { if (new Date(+_dm[1], +_dm[2] - 1, +_dm[3], +_tm[1], +_tm[2], 0, 0).getTime() > Date.now()) continue; }
                     else if (String(o.scheduledReleaseDate) > todayKey) continue;
-                    await d.ref.update({ status: 'Assigned', technician: technicianName, assignedAt: new Date(), assignedBy: 'appointment', scheduledTechnician: null, scheduledTechnicianId: null, scheduledReleaseDate: null, scheduledReleaseTime: null });
-                    n++;
+                    // 🔒 በ transaction — Worker ቀድሞ መድቦት ከሆነ እንደገና አይነካም (ድርብ ምደባ/ድርብ ስራ የለም፤ ተመሳሳዩ ስራ ብቻ ይዘመናል)
+                    const did = await db.runTransaction(async (tx) => {
+                        const cur = await tx.get(d.ref); const c = cur.exists ? (cur.data() || {}) : null;
+                        if (!c || c.status !== 'Pending' || c.technician || !c.scheduledReleaseDate) return false;
+                        tx.update(d.ref, { status: 'Assigned', technician: technicianName, technicianId: technicianId || '', assignedAt: new Date(), assignedBy: 'appointment', scheduledTechnician: null, scheduledTechnicianId: null, scheduledReleaseDate: null, scheduledReleaseTime: null });
+                        return true;
+                    });
+                    if (did) n++;
                 }
                 if (n) {
                     try { techFreeLockClear(); } catch (e) {}
@@ -11899,9 +11908,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             updateDoneAutoIncome();
             document.getElementById('submitPriceNotAgreed').addEventListener('click', submitPriceNotAgreed);
             document.getElementById('submitAnotherDay').addEventListener('click', () => submitAnotherDay('me'));
-            document.getElementById('anotherDayToOffice').addEventListener('click', () => submitAnotherDay('office'));
             // ቀን እና ሰዓት ከተሞላ በኋላ ብቻ ሁለቱ ምርጫዎች ይታያሉ
             ['anotherDayTime', 'anotherDayDate'].forEach(id => { const el = document.getElementById(id); if (el) { el.addEventListener('input', anotherDayUpdateSteps); el.addEventListener('change', anotherDayUpdateSteps); } });
+            { const _r = document.getElementById('anotherDayReason'); if (_r) { _r.addEventListener('input', anotherDayReasonGate); anotherDayReasonGate(); } }
             const _adc = document.getElementById('anotherDayDateEthContainer'); if (_adc) _adc.addEventListener('change', () => setTimeout(anotherDayUpdateSteps, 0));
             // መ: ዋጋ ተስማምተናል — ደረጃ በደረጃ (ዋጋ → ቀን/ሰዓት → ምክንያት → ወዴት ይሂድ)
             ['pagPrice', 'pagTime', 'pagReason'].forEach(id => { const el = document.getElementById(id); if (el) { el.addEventListener('input', pagUpdateSteps); el.addEventListener('change', pagUpdateSteps); } });
@@ -12452,14 +12461,34 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
 
                 // ኔትወርክ ከሌለ ገጹ እንዳይቆም ከ15 ሰከንድ በኋላ ወደ ቀጣዩ ይሄዳል
                 let queued = false;
-                const extraPromises = activeExtras.flatMap(x => techExtraWrites(x, today));
-                // 🛠️ ለቴክኒሻኑ የተመደበ የእርማት/ሪፈራል ስራ (orderType) በራሱ እርማት/ሪፈራል ክፍል ከተመዘገበ ስራው ይዘጋል (ገቢው በተጨማሪ ስራው መዝገብ ይቆጠራል — በዋናው ላይ ድርብ አይቆጠርም)
+                // 🔒 የተመደበው እርማት/ሪፖርት ስራ ቀድሞ ከተዘጋ (ሌላ መሳሪያ/ድርብ ንካ) ገቢው እንደገና አይመዘገብም — መጀመሪያ ስራው በ transaction ይዘጋል
+                const _closePatch = _closeAssignedExtra ? {
+                    status: 'Completed', completedAt: new Date(), completionOption: 'done', onHold: false, jobDateKey: today,
+                    technicianNotes: notes || '', recordedAsExtra: _closeAssignedExtra, convertedInReportId: 'extra:' + _closeAssignedExtra
+                } : null;
+                let _closeViaTx = false;
                 if (_closeAssignedExtra) {
-                    extraPromises.push(db.collection('orders').doc(orderId).update({
-                        status: 'Completed', completedAt: new Date(), completionOption: 'done', onHold: false, jobDateKey: today,
-                        technicianNotes: notes || '', recordedAsExtra: _closeAssignedExtra, convertedInReportId: 'extra:' + _closeAssignedExtra
-                    }));
+                    const _cref = db.collection('orders').doc(orderId);
+                    try {
+                        const _closedNow = await db.runTransaction(async (tx) => {
+                            const cs = await tx.get(_cref); const c = cs.exists ? (cs.data() || {}) : null;
+                            if (!c || TECH_CLOSED_STATUSES.includes(c.status)) return false;
+                            tx.update(_cref, _closePatch);
+                            return true;
+                        });
+                        if (!_closedNow) {
+                            showToast('ℹ️ ይህ ስራ ቀድሞ ተጠናቋል — ድርብ አልተመዘገበም', 'info');
+                            document.getElementById('completeOrderId').value = '';
+                            const _pk = document.getElementById('completeJobPicker'); if (_pk) _pk.value = '';
+                            try { techDoneSetType(''); renderMyJobs(); } catch (e) {}
+                            return;
+                        }
+                        _closeViaTx = true;
+                    } catch (e) { console.warn('close tx failed, falling back to queued update', e); }
                 }
+                const extraPromises = activeExtras.flatMap(x => techExtraWrites(x, today));
+                // ኔትወርክ ከሌለ transaction አይሰራም → እንደ ቀድሞው በወረፋ ይጻፋል
+                if (_closeAssignedExtra && !_closeViaTx) extraPromises.push(db.collection('orders').doc(orderId).update(_closePatch));
                 try { await withTimeout(Promise.all([orderUpdate, txIncome, txExpense, ...extraPromises]), 15000, 'SAVE_TIMEOUT'); }
                 catch (e) { if (e.message === 'SAVE_TIMEOUT') queued = true; else throw e; }
 
@@ -12836,14 +12865,21 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const box = g('anotherDayStepDest'); if (!box) return;
             box.style.display = (g('anotherDayDate').value && (g('anotherDayTime').value || '').trim()) ? '' : 'none';
         }
+        // ምክንያት ከመጻፉ በፊት ቁልፉ ዝግ ነው
+        function anotherDayReasonGate() {
+            const b = document.getElementById('submitAnotherDay'), r = document.getElementById('anotherDayReason');
+            if (b && r && !anotherDayBusy) b.disabled = (r.value || '').trim().length < 3;
+        }
         let anotherDayBusy = false;
         async function submitAnotherDay(dest) {
             if (anotherDayBusy) return;
-            if (dest !== 'me' && dest !== 'office') return;
+            dest = 'me'; // ሁልጊዜ ቀጠሮው ሲደርስ ወደ ቴክኒሻኑ ራሱ ይመለሳል
             const newDate = document.getElementById('anotherDayDate').value;
+            const reason = ((document.getElementById('anotherDayReason') || {}).value || '').trim();
             const newTime = (document.getElementById('anotherDayTime').value || '').trim();
             if (!newDate || !newTime) { showToast('እባክዎ ቀን እና ሰዓት ይምረጡ', 'error'); return; }
             if (newDate < getBizDateKey()) { showToast('ያለፈ ቀን መምረጥ አይቻልም', 'error'); return; }
+            if (reason.length < 3) { showToast('እባክዎ ለምን ዛሬ እንዳልተሰራ ምክንያቱን ይጻፉ', 'error'); return; }
             const orderId = await validateCompleteOrderId(document.getElementById('completeOrderId').value);
             if (!orderId) return;
             if (techCompPendingGuard(orderId)) return;
@@ -12852,7 +12888,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 if (!confirm(`📅 ${_dd ? formatEthDate(_dd, true) : newDate} · ⏰ ${heEthClockHM(newTime)}\n\n` + (dest === 'me' ? '👷 ቀጠሮው ሲደርስ ስራው ወደ እርስዎ ይመለሳል።' : '🏢 ቀጠሮው ሲደርስ ስራው ወደ ቢሮ (አድሚን) ይመለሳል።') + '\n\nይቀጥል?')) return;
             }
             anotherDayBusy = true;
-            const btns = [document.getElementById('submitAnotherDay'), document.getElementById('anotherDayToOffice')];
+            const btns = [document.getElementById('submitAnotherDay')];
             btns.forEach(b => { if (b) b.disabled = true; });
             try {
                 const orderRef = db.collection('orders').doc(orderId);
@@ -12889,6 +12925,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     appointmentDest: dest,
                     appointmentDate: newDate,
                     appointmentTime: newTime,
+                    notDoneReason: reason,
                     previousTechnician: technicianName,
                     isAppointment: true,
                     rescheduledFrom: orderId,
@@ -12899,13 +12936,14 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 batch.update(orderRef, {
                     status: 'Rescheduled',
                     completionOption: 'another-day',
+                    notDoneReason: reason,
                     appointmentDest: dest,
                     rescheduledDate: newDate,
                     rescheduledTime: newTime,
                     completedAt: new Date(),
                     technician: technicianName
                 });
-                await techRequestCompletion(orderId, 'another-day', `📆 ${heEthDay(newDate)} ⏰ ${heEthClockHM(newTime)} · ${dest === 'me' ? '👷 ወደ ቴክኒሻኑ ይመለስ' : '🏢 ወደ ቢሮ'}`, {
+                await techRequestCompletion(orderId, 'another-day', `📆 ${heEthDay(newDate)} ⏰ ${heEthClockHM(newTime)} · 👷 ወደ ቴክኒሻኑ ይመለስ · 📝 ${reason}`, {
                     newOrder: _plan.newOrder, orderUpdate: _plan.orderUpdate,
                     sms: await techPrepCustomerSms('another-day', orderData, { date: formatEthDate(newDate), time: custSmsTime(newTime) })
                 });
@@ -12922,6 +12960,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 🛠️ *ችግር:* ${orderData.problem || '—'}
 
                 📆 *አዲስ ቀን:* ${heEthDay(newDate)}
+                📝 *ምክንያት:* ${reason}
                 ⏰ *ሰዓት:* ${heEthClockHM(newTime)}
                 👨‍🔧 *ቴክኒሻን:* ${technicianName}
                 ➡️ *ቀጠሮ ሲደርስ:* ${dest === 'me' ? '👷 ወደ ቴክኒሻኑ ይመለሳል' : '🏢 ወደ ቢሮ (አድሚን) ይመለሳል'}
@@ -13085,6 +13124,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const _od0 = document.getElementById('otherDisposition'); if (_od0) _od0.value = '';
             const _t = document.getElementById('anotherDayTime'); if (_t) _t.value = ''; heEthTimeReset('anotherDayTime');
             const _ads = document.getElementById('anotherDayStepDest'); if (_ads) _ads.style.display = 'none';
+            const _adr = document.getElementById('anotherDayReason'); if (_adr) { _adr.value = ''; try { anotherDayReasonGate(); } catch (e) {} }
             const _pna = document.getElementById('priceNotAgreedCalled'); if (_pna) { _pna.value = ''; updatePriceNotAgreedGate(); }
             const _rj = document.getElementById('returnJobReason'); if (_rj) _rj.value = '';
             const _na = document.getElementById('noAnswerOfficeCalled'); if (_na) _na.value = '';
@@ -16273,5 +16313,6 @@ document.addEventListener('visibilitychange', function () {
 <script src="he-update.js" defer></script>
 <script src="he-guard.js" defer></script>
 <script src="he-once.js"></script>
+<script src="he-agree.js" defer></script>
 </body>
 </html>
