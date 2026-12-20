@@ -2409,6 +2409,35 @@ document.addEventListener('click', function (e) {
                     <p class="text-muted" style="margin-bottom:12px; font-size:0.88rem;">ትዕዛዞች፣ ደንበኞች፣ ቴክኒሻኖች፣ እቃዎች፣ ፋይናንስ እና ዋራንቲዎችን በአንድ JSON ፋይል ያወርዳል።</p>
                     <button class="btn btn-outline" onclick="exportAllData()"><i class="fas fa-download"></i> ውሂብ አውርድ</button>
                 </div>
+                <div class="card" id="conductCard">
+                    <div class="card-header"><h3><i class="fas fa-handshake"></i> 📜 የሥራ መመሪያና ስምምነት (ለሁሉም ሰራተኛ)</h3></div>
+                    <p class="text-muted" style="margin-bottom:12px; font-size:0.88rem; line-height:1.6;">
+                        ሲበራ (ከአድሚን በስተቀር) ሁሉም ሰራተኛ ገጹን ሲከፍት ይህ ጽሁፍ ሙሉ ማያ ይታያል። እያንዳንዱ አንቀጽ ከታች የራሱ «✅» አለው፤ ሁሉንም ✅ ካደረጉ በኋላ ብቻ በመጨረሻ ያለው «🤝» ይከፈታል። አንዴ 🤝 ያደረገ ሰራተኛ አድሚን እንደገና እስካላበራ አይታይበትም።<br>
+                        <b>➕ አዲስ ህግ ሲጨምሩ፦</b> መስመሩን በ <b>+</b> ይጀምሩ (ለምሳሌ <code>+ 1.13 አዲስ ህግ…</code>)። ከዚህ በፊት የተስማሙ ሰራተኞች የ + መስመሮችን ብቻ አይተው ✅ ያደርጋሉ፤ ሌሎች ሁሉንም ያያሉ። ከዚያ «🔔 ለሁሉም እንደገና አሳይ» ይንኩ። ጽሁፉ በማንኛውም ጊዜ ሊቀየር ይችላል።
+                    </p>
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:700; margin-bottom:10px;"><input type="checkbox" id="conductEnabled" style="width:auto;" /> ✅ ስምምነቱ ይታይ (አብራ)</label>
+                    <div class="form-group"><label>🏷️ ርዕስ</label><input type="text" id="conductTitle" maxlength="120" /></div>
+                    <div class="form-group">
+                        <label>⏰ መቼ ይታይ?</label>
+                        <label style="display:flex; align-items:center; gap:8px; margin-bottom:6px;"><input type="checkbox" id="conductAtTime" style="width:auto;" onchange="conductToggleTime()" /> በተወሰነ ቀንና ሰዓት ይታይ (ካልተመረጠ ወዲያውኑ ይታያል)</label>
+                        <div id="conductTimeBox" style="display:none;">
+                            <div id="conductShowEthContainer" style="margin-bottom:6px; max-width:420px;"></div>
+                            <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:6px; max-width:420px;">
+                                <select id="conductShowPer" onchange="conductFillHours()"><option value="6">ጠዋት</option><option value="0">ሌሊት</option><option value="12">ከሰዓት</option><option value="18">ማታ</option></select>
+                                <select id="conductShowH"></select>
+                                <select id="conductShowM"><option value="0">00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                            </div>
+                            <small class="text-muted" style="display:block; margin-top:4px;">🕒 የኢትዮጵያ ሰዓት አቆጣጠር (ጠዋት 1 ሰዓት = 7:00 AM)። ከዚህ ሰዓት በፊት ሰራተኞች አያዩትም።</small>
+                        </div>
+                    </div>
+                    <div class="form-group"><label>📝 የመመሪያው ጽሁፍ</label><textarea id="conductText" rows="14" style="white-space:pre-wrap;"></textarea></div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                        <button class="btn btn-primary" id="conductSaveBtn" onclick="saveConductSettings(false)"><i class="fas fa-save"></i> አስቀምጥ</button>
+                        <button class="btn btn-warning" id="conductReshowBtn" onclick="saveConductSettings(true)">🔔 ለሁሉም እንደገና አሳይ</button>
+                    </div>
+                    <div id="conductInfo" class="text-muted" style="font-size:0.82rem; margin-bottom:8px;"></div>
+                    <div id="conductStatus" style="max-height:320px; overflow-y:auto; font-size:0.85rem;"></div>
+                </div>
                 <div class="card" id="customerSmsCard">
                     <div class="card-header"><h3><i class="fas fa-sms"></i> 📱 ለደንበኛ ራስ-ሰር SMS (አጠናቅ ፊደሎች)</h3></div>
                     <p class="text-muted" style="margin-bottom:12px; font-size:0.88rem; line-height:1.6;">
@@ -5514,6 +5543,7 @@ function techUniqueByName(list) {
                     }
                 });
                 try { admRenderOffRequests(); } catch (e) { console.warn('off requests card failed', e); }
+                try { renderConductStatus(); } catch (e) {}
                 try { renderStaff(); } catch (e) {}   // 💰 «ሰራተኞች» ዝርዝር ከዚሁ ንባብ (ሁለተኛ listener የለም)
                 try { opsRefresh(); } catch (e) {}
                 renderTechnicians();
@@ -6018,6 +6048,7 @@ function techUniqueByName(list) {
         function loadDailyReports() {
             listenRankReset();
             listenCustomerSms();
+            try { listenConductSettings(); } catch (e) { console.warn(e); }
             db.collection('dailyReports').onSnapshot((snapshot) => {
                 admSnapOk('ሪፖርቶች');
                 allDailyReports = [];
@@ -6927,12 +6958,13 @@ function techUniqueByName(list) {
         async function admRunCompletionPlan(o, plan, c, who, now, entry) {
             const rev = (v) => v === '@now' ? new Date() : Array.isArray(v) ? v.map(rev) : (v && typeof v === 'object') ? Object.keys(v).reduce((m, k) => { m[k] = rev(v[k]); return m; }, {}) : v;
             const oref = db.collection('orders').doc(o.id);
-            const nref = plan.newOrder ? db.collection('orders').doc() : null;
+            const nref = plan.newOrder ? db.collection('orders').doc('rs_' + o.id) : null;   // 🔒 ቋሚ መለያ — አንድ ስራ አንድ የቀጠሮ ቅጂ ብቻ (ድርብ ፈጽሞ አይፈጠርም)
             // 🔒 አንድ ጥያቄ አንድ ጊዜ ብቻ ይፈጸማል — ሰርቨር ላይ «አሁንም pending ነው?» ይፈተሻል (ሁለት አድሚን/መሳሪያ ወይም የድሮ cache ድርብ ስራ እንዳይፈጥር)
             await db.runTransaction(async (tx) => {
                 const cur = await tx.get(oref);
                 const cr = cur.exists ? (cur.data() || {}).completionRequest : null;
                 if (!cr || cr.status !== 'pending') { const err = new Error('ALREADY_DECIDED'); err.code = 'already-decided'; throw err; }
+                if (nref) { const ex = await tx.get(nref); if (ex.exists) { const err = new Error('ALREADY_DECIDED'); err.code = 'already-decided'; throw err; } }
                 if (nref) {
                     tx.set(nref, Object.assign({}, rev(plan.newOrder), { rootId: (cur.data() || {}).rootId || o.id, jobCode: heJobCode((cur.data() || {}).rootId || o.id, 8), history: [{ t: Date.now(), by: who, text: `📦 ስራው ለሌላ ቀን ቀጥሏል — ተመሳሳይ የስራ ኮድ #${heJobCode(o.id, 8)} (በ ${who} ከጸደቀ «${c.label || ''}» የመጣ)`, st: 'created' }] }));
                 }
@@ -10546,6 +10578,264 @@ ${locationLine}
                 await db.collection('settings').doc('customer_sms').set({ officePhone: document.getElementById('custSmsOffice').value.trim(), items, updatedAt: new Date() }, { merge: true });
                 db.collection('activity').add({ user: heActorName(), action: 'customer_sms_settings', details: 'የደንበኛ ራስ-ሰር SMS ጽሁፎች ተስተካክለዋል', timestamp: new Date() }).catch(() => {});
                 showToast('✅ ተቀምጧል', 'success');
+            } catch (e) { showToast('❌ ' + (e.message || e), 'error'); }
+            finally { btn.disabled = false; }
+        }
+
+        // ============================================================
+        // 📜 የሥራ መመሪያና ስምምነት — settings/code_of_conduct ፤ ሰራተኛው 🤝 ሲነካ staff/<id>.conductAgreedVersion/At ይጻፋል (he-agree.js)
+        // ============================================================
+        const CONDUCT_DEFAULT_TEXT = `ሀላል ኤሌክትሮኒክስ
+
+የባለሙያዎች የሥራ መመሪያና የሥነ-ምግባር ደንብ
+
+(Version 1.0)
+
+መግቢያ
+
+ይህ የሥራ መመሪያና የሥነ-ምግባር ደንብ በሀላል ኤሌክትሮኒክስ ስር ለሚሰሩ ሁሉም ባለሙያዎችና ረዳት ባለሙያዎች የሚመለከት ሲሆን የድርጅቱን ጥራት፣ ተዓማኒነት፣ ሥነ-ምግባር እና የደንበኛ እርካታ ለማረጋገጥ ተዘጋጅቷል።
+
+ማንኛውም ባለሙያ በድርጅቱ ስር ከመስራቱ በፊት ይህንን መመሪያ አንብቦ በመረዳት ለመተግበር ይስማማል።
+
+1. የባለሙያ መመዘኛ መስፈርቶች
+
+1.1 እድሜው 18 (አስራ ስምንት) ዓመት ወይም ከዚያ በላይ መሆን አለበት።
+
+1.2 ቢያንስ 8ኛ ክፍል ያጠናቀቀ ወይም ከዚያ በላይ ትምህርት ያለው መሆን አለበት።
+
+1.3 በአእምሮ (Mentally) ጤናማ ሆኖ ለሥራ በቂ የአካል ብቃት ያለውና ከቦታ ወደ ቦታ መንቀሳቀስ የሚችል መሆን አለበት።
+
+1.4 ከማንኛውም ዓይነት ሱስ፣ ስርቆት፣ ማጭበርበር፣ ጥቃት እና የሕግ ጥሰት የፀዳ ሥነ-ምግባር ሊኖረው ይገባል።
+
+1.5 ለደንበኞች፣ ለባልደረቦች እና ለአመራሮች አክብሮት የሚሰጥ፣ ጥሩ የግንኙነት ክህሎት ያለው መሆን አለበት።
+
+1.6 በሀላል ኤሌክትሮኒክስ ከ2 እስከ 3 ወራት በረዳትነት ሰርቶ በቂ ልምድ ያካበተ መሆን አለበት።
+
+1.7 ድርጅቱ በሚያዘጋጃቸው ስልጠናዎችና ኮርሶች ላይ በንቃት በመሳተፍ እውቀቱን በተከታታይ የሚያሳድግ መሆን አለበት።
+
+1.8 የድርጅቱን የሙያ ምዘና ፈተና በተሳካ ሁኔታ ማለፍ አለበት።
+
+1.9 ወደ ሥራ በሚወጣበት ጊዜ በድርጅቱ የተፈቀደ ወይም በድርጅቱ ዕውቅና ያገኘ ረዳት ይዞ መሄድ አለበት።
+
+1.10 ለጥገና አስፈላጊ የሆኑ መሳሪያዎችና ጥሬ ዕቃዎችን በትክክል ማወቅ፣ መጠቀም እና ሁልጊዜ ዝግጁ ማድረግ አለበት።
+
+1.11 ድርጅቱ የሚያወጣቸውን የሥራ ሂደቶች፣ ፖሊሲዎችና ስትራቴጂዎች በወቅቱ ተቀብሎ በተግባር ማዋል አለበት።
+
+1.12 በሥራ ቦታ የድርጅቱን ስምና ክብር የሚጎዳ ማንኛውንም ባህሪ ወይም ተግባር ማስወገድ አለበት።
+
+2. የረዳት ባለሙያ መስፈርቶች
+
+ማንኛውም ባለሙያ ይዞ የሚወጣው ረዳት ከሚከተሉት መስፈርቶች ጋር መጣጣም አለበት።
+
+• እድሜው 15 ዓመት ወይም ከዚያ በላይ መሆን።
+• በአእምሮና በአካል ለሥራ ብቁ መሆን።
+• ከሱስ፣ ስርቆት፣ ጥቃት እና ሌሎች የሕግ ጥሰቶች የፀዳ መሆን።
+• ቢያንስ 8ኛ ክፍል ትምህርት ያጠናቀቀ መሆን።
+• የባለሙያውን መመሪያ በአግባቡ የሚከተል እና ለደንበኞች አክብሮት የሚሰጥ መሆን።
+
+3. የሥራ አፈፃፀም እና የደንበኛ አገልግሎት መመሪያ
+
+3.1 የሥራ ምላሽ ፍጥነት
+
+ባለሙያው ከድርጅቱ በስልክ፣ በመልዕክት፣ በኦንላይን ወይም በሌላ መንገድ የሚላክለትን የጥገና ሥራ በአፋጣኝ ተቀብሎ ከደንበኛው ጋር በመገናኘት በተሰጠው ጊዜ ቦታው መድረስ አለበት።
+
+3.2 የደንበኛ አያያዝ
+
+ባለሙያው ለሁሉም ደንበኞች በትህትና፣ በታማኝነት፣ በትዕግሥትና በአክብሮት ማገልገል አለበት። የድርጅቱን ስም የሚጎዳ ቃል ወይም ባህሪ መጠቀም ፈጽሞ አይፈቀድም።
+
+3.3 የጥገና ጥራት
+
+ጥገና ከመጀመሩ በፊት ችግሩን በትክክል መመርመር፣ አስፈላጊ ዕቃዎችን ማረጋገጥ እና ለደንበኛው ግልጽ ማብራሪያ መስጠት አለበት።
+
+3.4 የዋጋ አሰጣጥ
+
+የመጠገኛ ዋጋ የሚወሰነው ባለሙያው እራሱ ቢሆንም ግዴታ የስራውን አይነት ሁኔታ እና የ ደንበኛም አይነትም ጭምር ታሳቢ አድርጎ ተመጣጣኝ ዋጋ ማውጣት ይኖርበታል ነገር ግን በዚ መልኩም ሆኖ በማንኛውም ሁኔታ ዋጋ ሳይስማሙ መውጣትን ድርጅቱ ስለማይፈልገው እና ስለማይፈቅድ የግዴታ ወደ ቢሮ ማስደወል እና ለማስማማት መሞከር ይኖርበታል
+
+3.5 የዋስትና (Warranty) አሰጣጥ
+
+ሥራው እንደተጠናቀቀ የዋስትና ወረቀት፣ የክፍያ መረጃ እና አስፈላጊ መመሪያዎች ለደንበኛው መሰጠት አለባቸው።
+
+3.6 የክፍያ አያያዝ
+
+በጥሬ ገንዘብ የተቀበለው ክፍያ በድርጅቱ በተወሰነው ጊዜ ወደ ድርጅቱ የባንክ ሂሳብ ገቢ መደረግ አለበት። የደንበኛ ገንዘብ በግል ጥቅም መጠቀም በፍጹም የተከለከለ ነው።
+
+4. የሥራ ተጠያቂነት
+
+4.1 ሥራን ከተቀበለ በኋላ
+
+ማንኛውም ባለሙያ ሥራ ከተቀበለ በኋላ ለደንበኛው ደውሎ ከዚያ በኋላ ያለ በቂ ምክንያት ሥራውን መመለስ ወይም ለሌላ ማስተላለፍ አይፈቀድም።
+
+4.2 የሥራ መመለስ
+
+ሥራውን መስራት የማይቻል ከሆነ ከ30 ደቂቃ በፊት ለኦፕሬሽን ክፍል ማሳወቅ አለበት።
+
+4.3 የደንበኛ ግንኙነት
+
+ሥራ ከተመደበለት በኋላ በ10 ደቂቃ ውስጥ ለደንበኛው ደውሎ ራሱን ማስተዋወቅና የመድረሻ ጊዜውን ማሳወቅ አለበት።
+
+5. የመረጃ ሚስጥር ጥበቃ
+
+የደንበኛ መረጃ፣ ፎቶ፣ ቪዲዮ፣ አድራሻ፣ ስልክ ቁጥር ወይም ማንኛውም የሥራ መረጃ ያለ ድርጅቱ ፈቃድ መቅዳት፣ ማስቀመጥ ወይም ለሶስተኛ ወገን ማጋራት በፍጹም የተከለከለ ነው።
+
+6. የማህበራዊ ሚዲያ ፖሊሲ
+
+የደንበኛ ፎቶ፣ ቪዲዮ ወይም የጥገና ሥራ በድርጅቱ የተፈቀደ የማህበራዊ ሚዲያ ገጽ ብቻ ሊታተም ይችላል። በግል ገጽ ወይም በሌላ ማህበራዊ ሚዲያ ማጋራት የተከለከለ ነው።
+
+7. ከሥራ መልቀቅ
+
+ባለሙያው ውሉ ቢቋረጥም በቀድሞ ለሠራቸው የዋስትና ሥራዎች በውሉ መሠረት ከድርጅቱ ጋር በመተባበር ኃላፊነቱን መወጣት አለበት።
+
+8. ቅጣት እና እርምጃ
+
+ከዚህ መመሪያ ውጭ የሚፈጸም ማንኛውም ጥፋት እንደ ጥፋቱ ክብደት በሚከተሉት እርምጃዎች ሊያስከትል ይችላል፦
+
+• የቃል ማስጠንቀቂያ
+• የጽሑፍ ማስጠንቀቂያ
+• ለጊዜው ከሥራ ማገድ
+• የደንበኛ ሥራ አለመመደብ
+• የገንዘብ ካሳ (በሕግና በውል መሠረት)
+• የውል ማቋረጥ
+
+9. የሰራተኛ መብቶች
+
+ድርጅቱ ለእያንዳንዱ ባለሙያ የሚከተሉትን መብቶች ያከብራል፦
+
+9.1 በአክብሮትና በእኩልነት የመስተናገድ መብት።
+
+9.2 ከሥራው ጋር የተያያዙ ስልጠናዎችንና ሙያዊ ድጋፍ የማግኘት መብት።
+
+9.3 በድርጅቱ የተወሰነውን ክፍያ በወቅቱ የማግኘት መብት።
+
+9.4 ለሥራው አስፈላጊ የሆኑ መመሪያዎችና ድጋፎች የማግኘት መብት።
+
+9.5 ማንኛውንም ቅሬታ ወይም ጥቆማ ለአስተዳደሩ በነፃነት የማቅረብ መብት።
+
+10. የሰራተኛ ግዴታዎች
+
+ማንኛውም ባለሙያ፦
+
+• የድርጅቱን ስም እና ክብር ማስጠበቅ አለበት።
+• የደንበኞችን ንብረት እንደራሱ ንብረት በጥንቃቄ መጠበቅ አለበት።
+• ማንኛውንም የደህንነት መመሪያ መከተል አለበት።
+• የድርጅቱን ሚስጥራዊ መረጃዎች በጥብቅ መጠበቅ አለበት።
+• ከደንበኞች ጋር የግል የንግድ ግንኙነት መፍጠር አይፈቀድም።
+
+11. የዩኒፎርም እና የመሳሪያ አጠቃቀም
+
+11.1 ድርጅቱ የሚያቀርበው ዩኒፎርም ካለ በሥራ ሰዓት ውስጥ ሁልጊዜ መልበስ አለበት።
+
+11.2 የሥራ መሳሪያዎችን በጥንቃቄ መጠቀምና መጠበቅ አለበት።
+
+11.3 የድርጅቱ ንብረት በመበላሸቱ ወይም በመጥፋቱ ምክንያት የሚፈጠረው ጉዳት እንደሁኔታው በድርጅቱ ውሳኔ ይታያል።
+
+12. የደህንነት (Safety) መመሪያ
+
+• የኤሌክትሪክ ሥራ ከመጀመሩ በፊት የኃይል ምንጭ መቋረጡን ማረጋገጥ።
+• አስፈላጊ የመከላከያ ቁሳቁሶች (PPE) መጠቀም።
+• ለራስ ወይም ለደንበኛ አደጋ የሚያመጣ ማንኛውንም ሥራ አለመፈጸም።
+• ማንኛውም አደጋ ከተፈጠረ ወዲያውኑ ለአስተዳደሩ ማሳወቅ።
+
+13. የመመሪያው ማሻሻያ
+
+ድርጅቱ እንደ አስፈላጊነቱ ይህንን መመሪያ የማሻሻል፣ የማስተካከል ወይም አዳዲስ አንቀጾችን የመጨመር መብት አለው። ማንኛውም ለውጥ በይፋ ለሰራተኞች ይገለጻል።
+
+14. የመጨረሻ ድንጋጌ
+
+ይህንን የሥራ መመሪያ ያነበበ፣ የተረዳና ለመተግበር የተስማማ ማንኛውም ባለሙያ በፊርማው ያረጋግጣል።`;
+        let conductCfg = null;
+        function conductEnsureTimeUi() {
+            const h = document.getElementById('conductShowH');
+            if (h && !h.options.length) conductFillHours();
+            const c = document.getElementById('conductShowEthContainer');
+            if (c && !c.innerHTML.trim()) c.innerHTML = techBuildEthiopianPickerHTML('conductShowEth', '', new Date().toISOString().slice(0, 10));
+        }
+        // የኢትዮጵያ ሰዓት፦ ጠዋት/ማታ = 12,1-5 ፤ ሌሊት/ከሰዓት = 6-11
+        function conductFillHours(sel) {
+            const per = parseInt(document.getElementById('conductShowPer').value, 10) || 0;
+            const list = (per === 6 || per === 18) ? [12, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11];
+            const h = document.getElementById('conductShowH');
+            h.innerHTML = list.map(i => `<option value="${i}">${i}</option>`).join('');
+            if (sel && list.indexOf(sel) >= 0) h.value = String(sel);
+        }
+        function conductToggleTime() {
+            conductEnsureTimeUi();
+            document.getElementById('conductTimeBox').style.display = document.getElementById('conductAtTime').checked ? '' : 'none';
+        }
+        function conductFillTime(showAt) {
+            const cb = document.getElementById('conductAtTime'); if (!cb) return;
+            conductEnsureTimeUi();
+            const at = Number(showAt) || 0;
+            cb.checked = at > 0;
+            document.getElementById('conductTimeBox').style.display = at > 0 ? '' : 'none';
+            if (at > 0) {
+                const a = new Date(at + 3 * 3600 * 1000);                       // የአዲስ አበባ ሰዓት (UTC+3)
+                try { techSetEthPickerFromGregorian('conductShowEth', a.toISOString().slice(0, 10)); } catch (e) {}
+                const H = a.getUTCHours(), per = Math.floor(H / 6) * 6;
+                document.getElementById('conductShowPer').value = String(per);
+                conductFillHours(((H + 6) % 12) || 12);
+                const m = a.getUTCMinutes(); document.getElementById('conductShowM').value = String([0, 15, 30, 45].reduce((b, x) => Math.abs(x - m) < Math.abs(b - m) ? x : b, 0));
+            }
+        }
+        // የተመረጠውን ቀን + የኢትዮጵያ ሰዓት → ሚሊሰከንድ (0 = ወዲያው)
+        function conductReadShowAt() {
+            if (!document.getElementById('conductAtTime').checked) return 0;
+            const date = getEthPickerGregorianValue('conductShowEth');
+            const per = parseInt(document.getElementById('conductShowPer').value, 10) || 0;
+            const eh = parseInt(document.getElementById('conductShowH').value, 10) || 12;
+            const mi = parseInt(document.getElementById('conductShowM').value, 10) || 0;
+            const H = per + ((per === 6 || per === 18) ? (eh % 12) : ((eh + 6) % 12));   // ኢትዮጵያ ሰዓት → 24 ሰዓት (ጠዋት 1 = 7:00)
+            const t = Date.parse(`${date}T${String(H).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00+03:00`);
+            return isFinite(t) ? t : 0;
+        }
+        function renderConductForm(force) {
+            const ae = document.activeElement;
+            if (!force && ae && ae.closest && ae.closest('#conductCard') && /INPUT|TEXTAREA/.test(ae.tagName)) { renderConductStatus(); return; }   // እየጻፉ ሳለ አይተካም
+            const c = conductCfg || {};
+            const el = (id) => document.getElementById(id); if (!el('conductText')) return;
+            el('conductEnabled').checked = c.enabled === true;
+            el('conductTitle').value = c.title || 'የሥራ መመሪያና የሥነ-ምግባር ደንብ';
+            conductFillTime(c.showAt);
+            el('conductText').value = (typeof c.text === 'string' && c.text) ? c.text : CONDUCT_DEFAULT_TEXT;
+            renderConductStatus();
+        }
+        function renderConductStatus() {
+            const box = document.getElementById('conductStatus'), info = document.getElementById('conductInfo'); if (!box) return;
+            const v = Number(conductCfg && conductCfg.version) || 1;
+            const list = (allStaff || []).filter(s => s && s.role !== 'admin' && s.status !== 'rejected' && s.status !== 'pending');
+            const agreed = list.filter(s => (Number(s.conductAgreedVersion) || 0) >= v);
+            if (info) info.textContent = `ስሪት ${v} · ${conductCfg && conductCfg.enabled ? '🟢 በርቷል' : '⚪ ጠፍቷል'}${Number(conductCfg && conductCfg.showAt) > Date.now() ? ' · ⏰ ገና አልታየም (በተመረጠው ሰዓት ይታያል)' : ''} · የተስማሙ ${agreed.length}/${list.length}`;
+            const fmt = (t) => { try { return new Date(Number(t)).toLocaleString('am-ET'); } catch (e) { return ''; } };
+            box.innerHTML = list.slice().sort((a, b) => ((Number(b.conductAgreedVersion) || 0) >= v) - ((Number(a.conductAgreedVersion) || 0) >= v) || String(a.name || '').localeCompare(String(b.name || ''))).map(s => {
+                const ok = (Number(s.conductAgreedVersion) || 0) >= v;
+                return `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 2px; border-bottom:1px dashed var(--border-light);"><span>${ok ? '🤝' : '⏳'} ${escHtml(s.name || s.id)} <span class="text-muted">(${escHtml(s.role || '')})</span></span><span class="text-muted">${ok ? escHtml(fmt(s.conductAgreedAt)) : 'ገና አልተስማማም'}</span></div>`;
+            }).join('') || '<div class="text-muted">ሰራተኛ የለም</div>';
+        }
+        function listenConductSettings() {
+            try {
+                db.collection('settings').doc('code_of_conduct').onSnapshot((doc) => {
+                    conductCfg = doc.exists ? doc.data() : null;
+                    renderConductForm(false);
+                }, (e) => { console.warn('code_of_conduct listen failed', e); renderConductForm(true); });
+            } catch (e) { console.warn(e); renderConductForm(true); }
+        }
+        async function saveConductSettings(reshow) {
+            const btn = document.getElementById(reshow ? 'conductReshowBtn' : 'conductSaveBtn'); btn.disabled = true;
+            try {
+                await heEnsureAdminAuth();
+                const text = document.getElementById('conductText').value.trim();
+                if (!text) { showToast('⚠️ የመመሪያ ጽሁፍ ባዶ ነው', 'error'); return; }
+                const showAt = conductReadShowAt();
+                if (document.getElementById('conductAtTime').checked && !showAt) { showToast('⚠️ ቀን እና ሰዓት ይምረጡ', 'error'); return; }
+                const prevV = Number(conductCfg && conductCfg.version) || 1;
+                let enabled = document.getElementById('conductEnabled').checked;
+                let version = prevV;
+                if (reshow) {
+                    if (!confirm('🔔 ሁሉም ሰራተኛ (ከአድሚን በስተቀር) ገጹን ሲከፍት ጽሁፉን እንደገና አንብቦ ይስማማል። ይቀጥል?')) return;
+                    version = prevV + 1; enabled = true; document.getElementById('conductEnabled').checked = true;
+                }
+                await db.collection('settings').doc('code_of_conduct').set({ enabled, title: document.getElementById('conductTitle').value.trim(), text, showAt, minutes: 0, version, updatedAt: new Date(), updatedBy: heActorName() }, { merge: true });
+                db.collection('activity').add({ user: heActorName(), action: 'code_of_conduct', details: reshow ? 'የሥራ መመሪያ ለሁሉም እንደገና እንዲታይ ተደርጓል (ስሪት ' + version + ')' : 'የሥራ መመሪያ ቅንብር ተስተካክሏል', timestamp: new Date() }).catch(() => {});
+                showToast(reshow ? '✅ ለሁሉም እንደገና ይታያል' : '✅ ተቀምጧል', 'success');
             } catch (e) { showToast('❌ ' + (e.message || e), 'error'); }
             finally { btn.disabled = false; }
         }
