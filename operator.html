@@ -295,7 +295,8 @@ h3.phone{color:var(--phone)}h3.shop{color:var(--shop)}
         <input id="phFoundUsOther" placeholder="ከየት እንዳገኙን ይጻፉ" maxlength="80" style="display:none; margin-top:6px;" /></div>
       <div class="field"><label>የቀጠሮ ቀን</label>
         <div class="eth" id="phDateBox"></div></div>
-      <button class="btn phone" id="phBtn" onclick="submitOrder('ph')"><i class="fas fa-paper-plane"></i> ላክ</button>
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0;padding:10px;border:2px solid #7C3AED;border-radius:8px;font-weight:800;color:#7C3AED"><input type="checkbox" id="phVip" style="width:20px;height:20px;margin:0"> ⭐ VIP ደንበኛ</label>
+<button class="btn phone" id="phBtn" onclick="submitOrder('ph')"><i class="fas fa-paper-plane"></i> ላክ</button>
     </div>
     <div class="card form shop">
       <h3 class="shop"><i class="fas fa-store"></i> 🏪 ከሾፕ</h3>
@@ -914,6 +915,7 @@ async function submitOrder(pfx) {
       status: 'Pending',
       source: isPhone ? 'phone_admin' : 'shop_admin',
       createdBy: 'operator',
+    vip: isPhone && $('phVip').checked,
       createdById: me.id,
       createdByName: me.name,
       createdAt: new Date()
@@ -927,6 +929,7 @@ async function submitOrder(pfx) {
       if (_hist.done[0]) order.lastCompletedOrderId = _hist.done[0].id;
     }
     const ref = await db.collection('orders').add(order);
+    if (isPhone) $('phVip').checked = false;
     // 📁 ደንበኛው ቀድሞ ከተመዘገበ እንደ አዲስ አይመዘገብም — በስልኩ (ፋይሉ) ላይ ታሪክ ይጨመራል (ስራው በጠየቀበት ቀን በዝርዝር)
     try {
       const _d = String(phone).replace(/\D/g, ''), _key = _d.length >= 9 ? '0' + _d.slice(-9) : phone;
@@ -997,7 +1000,7 @@ function startListening() {
 }
 // ================= የስራዎቼ ሁኔታ =================
 const ST_AM = {
-  Pending: ['⏳ ቴክኒሻን አልተመደበም', 'wait'], Assigned: ['📋 ተመድቧል — በሂደት', 'as'], Completed: ['✅ ተጠናቋል', 'ok'],
+  Pending: ['⏳ ቴክኒሻን አልተመደበም', 'wait'], Assigned: ['📋 ተመድቧል — በሂደት', 'as'], Completed: ['✅ ተጠናቋል', 'ok'], CorrectionFailed: ['❌ እርማት አልተሰራም', 'wait'],
   PriceNotAgreed: ['💰 ዋጋ አልተስማሙም', 'no'], NotToday: ['📝 ዛሬ አይመቻቸውም', 'no'], PhoneNoAnswer: ['📵 ስልክ አይነሳም', 'no'],
   Other: ['📌 ሌላ ምክንያት', 'no'], Cancelled: ['🚫 ተሰርዟል', 'no'], Canceled: ['🚫 ተሰርዟል', 'no'], Rescheduled: ['📅 ለሌላ ቀን ተላልፏል', 'pur']
 };
@@ -1229,5 +1232,7 @@ Lock.init();
 })();
 </script>
 <script src="he-update.js" defer></script>
+<script src="he-agree.js" defer></script>
+<script src="he-correction.js"></script>
 </body>
 </html>
