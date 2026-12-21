@@ -24,6 +24,7 @@
     // ---- ኦፕሬተር: በፍለጋ ውጤት ላይ «እርማት ጠይቅ» ----
     if (typeof phoneLookupShow === 'function' && g('opSearch')) {
       const orig = phoneLookupShow;
+      if (typeof stageText === 'function') { const st = stageText; stageText = o => o.status === 'Completed' ? '✅ ተጠናቋል' : st(o); }
       let seq = 0;   // ተደራራቢ ፍለጋ በተኑን ደጋግሞ እንዳይጨምር
       phoneLookupShow = async function (fieldId, key) {
         if (fieldId !== 'opSearch') return orig.apply(this, arguments);
@@ -35,8 +36,35 @@
         if (my !== seq || !all.length) return;
         const picks = onePerItem(all);
         // ክፍት ስራ ካርድ ካለ → በተኑ በካርዱ ውስጥ ከ «ላክ» በታች
-        if (picks.length) (box.querySelector('.po') || box).appendChild(corOne(picks));
+        if (!picks.length) return;
+        const open = box.querySelector('.po');
+        if (open) { open.appendChild(corOne(picks)); return; }
+        // ክፍት ስራ ከሌለ → ለተጠናቀቀው ስራ ተመሳሳይ ካርድ
+        const card = document.createElement('div'); card.className = 'po';
+        const info = document.createElement('div');
+        const show = i => doneCard(info, picks[i].o, res);
+        card.append(info, corOne(picks, show));
+        box.appendChild(card); show(0);
       };
+    }
+    // የተጠናቀቀ ስራ ካርድ፦ መረጃ + ለደንበኛው የሚነገር + «ላክ»
+    function doneCard(el, o, res) {
+      const who = techOf(o), k = 'opSearch_' + o.id, d = ms(o.completedAt || o.heldCompletedAt || o.createdAt);
+      // «ላክ» (notifyTechForOpen) ስራውን ከ res.orders ያገኘዋል — በሪፖርት የተመዘገበም እዚህ ይጨመራል
+      const job = Object.assign({}, o, { technician: who });
+      const i = res.orders.findIndex(x => x.id === o.id);
+      if (i < 0) res.orders.push(job); else res.orders[i] = job;
+      const say = 'ስራዎ ተጠናቋል' + (who ? '፤ የሰራው ቴክኒሻን ' + who + ' ነው' : '') + '። ችግር ካለ እርማት እንጠይቃለን።';
+      el.innerHTML = `🔌 ${esc(o.appliance || '—')}${d ? ' · 📅 ' + esc(typeof ethText === 'function' ? ethText(new Date(d)) : new Date(d).toLocaleDateString('en-GB')) : ''}<br><span class="stg">✅ ተጠናቋል${who ? ' — ' + esc(who) : ''}</span>
+        <div style="margin-top:5px;padding:6px 8px;border-radius:8px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46">🗣️ <b>ለደንበኛው ይንገሩ፦</b> «${esc(say)}»</div>`
+        + (who ? `<select id="pr_${esc(k)}" style="margin-top:6px;padding:8px;font-size:.85rem;width:100%">
+          <option value="ደንበኛው ደውሎ እቃው ተመልሶ እንደተበላሸ ተናግሯል">🔁 ተመልሶ ተበላሽቷል</option>
+          <option value="ደንበኛው ደውሎ ስለ ተጠናቀቀው ስራ ቅሬታ አቅርቧል">🗣️ ቅሬታ አለው</option>
+          <option value="ደንበኛው ደውሎ ስለ ተጠናቀቀው ስራ ጠይቋል">❓ ስለ ስራው ጠየቀ</option></select>
+        <input id="pt_${esc(k)}" placeholder="ተጨማሪ መልእክት (አማራጭ)" style="margin-top:6px;padding:8px;font-size:.85rem;width:100%">
+        <button type="button" class="pbtn" id="pn_${esc(k)}">🔔 ለ${esc(who)} ላክ (አዲስ ትዕዛዝ አይፈጠርም)</button>` : '');
+      const send = el.querySelector('.pbtn');
+      if (send) send.onclick = () => notifyTechForOpen('opSearch', o.id);
     }
     // እርማት የሚጠየቀው ለተጠናቀቀ ስራ ብቻ፦ ለአንድ ዕቃ የቅርብ ጊዜው የተጠናቀቀ ስራ ይመረጣል
     function onePerItem(all) {
@@ -67,14 +95,14 @@
       return b;
     }
     // 🛠️ ሁልጊዜ አንድ በተን ብቻ፦ ከአንድ በላይ ዕቃ ካለ መጀመሪያ ዕቃው ይመረጣል
-    function corOne(picks) {
+    function corOne(picks, onPick) {
       const wrap = document.createElement('div');
       const btns = picks.map(p => corUnit(p.o, p.asked));
       if (picks.length === 1) { wrap.appendChild(btns[0]); return wrap; }
       const sel = document.createElement('select'); sel.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px';
       picks.forEach(({ o }, i) => sel.add(new Option(`${o.appliance || '—'} · ${techOf(o) || 'ያልተመደበ'}`, i)));
       const slot = document.createElement('div'); slot.appendChild(btns[0]);
-      sel.onchange = () => slot.replaceChildren(btns[sel.value]);
+      sel.onchange = () => { slot.replaceChildren(btns[sel.value]); if (onPick) onPick(+sel.value); };
       wrap.append(sel, slot);
       return wrap;
     }
