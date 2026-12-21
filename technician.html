@@ -2602,7 +2602,8 @@ document.addEventListener('click', function (e) {
                                 </select>
                             </div>
                             <small id="priceNotAgreedHint" style="display:none; color:var(--emergency); font-weight:600; margin-bottom:8px;">⚠️ ቢሮ ካላስደወሉ ማስገባት አይቻልም — መጀመሪያ ቢሮ ያስደውሉ፣ ከዚያ «አዎ» ይምረጡ።</small>
-                            <button id="submitPriceNotAgreed" class="btn btn-warning btn-block" style="background:var(--warning); color:#FFFFFF;" disabled><i class="fas fa-check"></i> አስገባ</button>
+                            <button id="submitPriceNotAgreed" class="btn btn-warning btn-block" style="background:var(--warning); color:#FFFFFF;" disabled><i class="fas fa-check"></i> ለቀጠሮ አስገባ (ወደ እኔ ይመለስ)</button>
+<button id="pagToAdmin" type="button" class="btn btn-outline btn-block" style="margin-top:6px;">↩️ ወደ አድሚን መልስ (ቀን አያስፈልግም)</button>
                         </div>
 
                         <!-- C: Another Day -->
@@ -5106,7 +5107,7 @@ document.addEventListener('click', function (e) {
             const activeTechs = fieldTechs().filter(t => t.status === 'active' || t.isOnline === true).length;
 
             // ✅ NEW: "ያደሩ ስራዎች" (overdue) - ገና ካልተጠናቀቁ status ውስጥ ካሉ እና ዛሬ ካልተፈጠሩ (ካደሩ) ብቻ
-            const finishedStatuses = ['Completed', 'PriceNotAgreed', 'Rescheduled', 'NotToday', 'Other', 'PhoneNoAnswer'];
+            const finishedStatuses = ['Completed', 'PriceNotAgreed', 'Rescheduled', 'NotToday', 'Other', 'PhoneNoAnswer', 'CorrectionFailed'];
             // ✅ «ያደረ» የሚሰላበት ቀን፦ ስራው የተፈጠረበት ቀን፤ ወደ አድሚን የተመለሰ (ረ. ስራ መልስ) ከሆነ ግን የተመለሰበት ቀን።
                 // (ቀድሞ ዛሬ የተመለሰ ሰራ በድሮ የፍጥረት ቀኑ ምክንያት ወዲያውኑ «ያደረ» ይሆን ነበር)
                 function overnightBaseMs(o) {
@@ -6344,7 +6345,6 @@ ${locationLine}
             const t = allTechnicians.find(x => x.id === id);
             if (!t) return;
             const makeOp = !t.isPhoneOperator;
-            if (makeOp && allTechnicians.filter(x => x.isPhoneOperator).length >= 2) { showToast('⚠️ ኦፕሬተር ቢበዛ 2 ሰው ብቻ ነው መሆን የሚችለው', 'error'); return; }
             if (!confirm(makeOp ? `${t.name} ን ስልክ/ሾፕ ኦፕሬተር ማድረግ ይፈልጋሉ?\n• ለስራ አይመደብም\n• በ operator.html ገጽ ይገባል` : `${t.name} ን ከኦፕሬተርነት ማስወገድ ይፈልጋሉ?`)) return;
             try {
                 await db.collection('staff').doc(id).update({ isPhoneOperator: makeOp });
@@ -11917,6 +11917,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const _pagP = document.getElementById('pagPrice');
             if (_pagP) _pagP.addEventListener('input', function () { const v = this.value.replace(/[^0-9]/g, ''); if (v !== this.value) this.value = v; });
             document.getElementById('pagToMe').addEventListener('click', () => submitPriceAgreed('me'));
+            document.getElementById('pagToAdmin').addEventListener('click', () => submitPriceAgreed('admin'));
             document.getElementById('submitOther').addEventListener('click', submitOther);
             document.getElementById('submitReturnJob').addEventListener('click', submitReturnJob);
             document.getElementById('submitNoAnswer').addEventListener('click', submitNoAnswer);
@@ -12724,8 +12725,8 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const hasTime = !!(g('pagTime') && g('pagTime').value);
             const hasReason = ((g('pagReason') && g('pagReason').value) || '').trim().length >= 3;
             g('pagStepDate').style.display = price > 0 ? '' : 'none';
-            g('pagStepReason').style.display = (price > 0 && hasTime) ? '' : 'none';
-            g('pagStepDest').style.display = (price > 0 && hasTime && hasReason) ? '' : 'none';
+            g('pagStepReason').style.display = (price > 0) ? '' : 'none';
+            g('pagStepDest').style.display = (price > 0 && hasReason) ? '' : 'none';
         }
         function pagKeyToLocalDate(k) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(k || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
         let priceAgreedBusy = false;
@@ -12736,18 +12737,19 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const newTime = (document.getElementById('pagTime').value || '').trim();
             const reason = (document.getElementById('pagReason').value || '').trim();
             if (!(price > 0)) { showToast('እባክዎ የተስማሙበትን ዋጋ ያስገቡ', 'error'); return; }
-            if (!newDate || !newTime) { showToast('እባክዎ ቀን እና ሰዓት ይምረጡ', 'error'); return; }
-            if (newDate < getBizDateKey()) { showToast('ያለፈ ቀን መምረጥ አይቻልም', 'error'); return; }
+            const toAdm = dest === 'admin';
+            if (!toAdm && (!newDate || !newTime)) { showToast('እባክዎ ቀን እና ሰዓት ይምረጡ', 'error'); return; }
+            if (!toAdm && newDate < getBizDateKey()) { showToast('ያለፈ ቀን መምረጥ አይቻልም', 'error'); return; }
             if (reason.length < 3) { showToast('እባክዎ ለምን ዛሬ እንዳልተሰራ ምክንያቱን ይጻፉ', 'error'); return; }
-            dest = 'me'; // ሁልጊዜ ቀጠሮው ሲደርስ ወደ ቴክኒሻኑ ይመለሳል (የ«ወዴት ይሂድ» ጥያቄ ተወግዷል)
+            // ሁልጊዜ ቀጠሮው ሲደርስ ወደ ቴክኒሻኑ ይመለሳል (የ«ወዴት ይሂድ» ጥያቄ ተወግዷል)
             const orderId = await validateCompleteOrderId(document.getElementById('completeOrderId').value);
             if (!orderId) return;
             if (techCompPendingGuard(orderId)) return;
             const dd = pagKeyToLocalDate(newDate);
             const dateLabel = dd ? formatEthDate(dd, true) : newDate;
-            if (!confirm(`💰 ${price} ብር\n📅 ${dateLabel} · ⏰ ${heEthClockHM(newTime)}\n\n` + '👷 ቀጠሮው ሲደርስ ስራው በራሱ ወደ እርስዎ ይመለሳል።' + '\n\nይቀጥል?')) return;
+            if (!confirm(toAdm ? `💰 ${price} ብር — ስራው ወደ አድሚን ይመለስ?` : `💰 ${price} ብር\n📅 ${dateLabel} · ⏰ ${heEthClockHM(newTime)}\n\n` + '👷 ቀጠሮው ሲደርስ ስራው በራሱ ወደ እርስዎ ይመለሳል።' + '\n\nይቀጥል?')) return;
             priceAgreedBusy = true;
-            const btns = [document.getElementById('pagToMe')];
+            const btns = [document.getElementById('pagToMe'), document.getElementById('pagToAdmin')];
             btns.forEach(b => { if (b) b.disabled = true; });
             try {
                 const orderRef = db.collection('orders').doc(orderId);
@@ -12785,23 +12787,25 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     appointmentDest: dest,
                     createdAt: new Date()
                 }, carry));
+                if (toAdm) {
+                    ['scheduledTechnician','scheduledTechnicianId','scheduledReleaseDate','scheduledReleaseTime','scheduledBy','scheduledAt','isAppointment','rescheduledDate','rescheduledTime','appointmentDate','appointmentTime','preferredDay'].forEach(k => delete _plan.newOrder[k]);
+                }
                 batch.update(orderRef, {
                     status: 'Rescheduled',
                     completionOption: 'price-agreed',
-                    rescheduledDate: newDate,
-                    rescheduledTime: newTime,
+                    ...(toAdm ? {} : { rescheduledDate: newDate, rescheduledTime: newTime }),
                     agreedPrice: price,
                     notDoneReason: reason,
                     appointmentDest: dest,
                     completedAt: new Date(),
                     technician: technicianName
                 });
-                await techRequestCompletion(orderId, 'price-agreed', `💰 ${price} ብር · 📆 ${dateLabel} ⏰ ${heEthClockHM(newTime)} · 👷 ወደ ቴክኒሻኑ ይመለስ · 📝 ${reason}`, {
+                await techRequestCompletion(orderId, 'price-agreed', toAdm ? `💰 ${price} ብር · ↩️ ወደ አድሚን ይመለስ · 📝 ${reason}` : `💰 ${price} ብር · 📆 ${dateLabel} ⏰ ${heEthClockHM(newTime)} · 👷 ወደ ቴክኒሻኑ ይመለስ · 📝 ${reason}`, {
                     newOrder: _plan.newOrder, orderUpdate: _plan.orderUpdate,
-                    sms: await techPrepCustomerSms('price-agreed', orderData, { date: dateLabel, time: custSmsTime(newTime), price: price })
+                    sms: toAdm ? null : await techPrepCustomerSms('price-agreed', orderData, { date: dateLabel, time: custSmsTime(newTime), price: price })
                 });
                 try {
-                    await tgMuted(`
+                    if (!toAdm) await tgMuted(`
                 🤝 *ዋጋ ተስማምተናል — ለሌላ ቀን ተይዟል!*
                 🆔 *ትዕዛዝ:* #${heJobCode(orderId, 8)}
                 👤 *ደንበኛ:* ${orderData.fullName || '—'}
@@ -14255,11 +14259,11 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 const _zIsPast = _zChosen < getBizDateKey();
                 // 🚫 ያልተጠናቀቀ ስራ ካለ (ዜሮም ሆነ ገቢ ያለው ሪፖርት) መጀመሪያ «አጠናቅ» — ሪፖርት አይላክም።
                 //    ከስራው ጋር ያለው ጥያቄ አድሚን ማጽደቅ እየጠበቀ ከሆነ (ቴክኒሻኑ የሚችለውን አድርጓል) አይከለክልም፤ ያለፈ ቀን ሪፖርትም አይከለከልም።
-                if (!_zIsPast) {
+                {
                     const _pendReq = (o) => ['completionRequest', 'holdRequest', 'returnRequest'].some(k => o && o[k] && o[k].status === 'pending');
                     let _open = [];
-                    try { _open = (techOpenJobs() || []).filter(o => o && !o.workTag && !techApprovedGone(o) && !_pendReq(o)); } catch (_) { _open = []; }
-                    try { _open = _open.concat((myOrders || []).filter(o => techIsHeld(o) && !techHeldApproved(o) && !_pendReq(o) && !_open.includes(o))); } catch (_) {}
+                    try { _open = (techOpenJobs() || []).filter(o => o && !o.workTag && !techApprovedGone(o)); } catch (_) { _open = []; }
+                    try { _open = _open.concat((myOrders || []).filter(o => techIsHeld(o) && !techHeldApproved(o) && !_open.includes(o))); } catch (_) {}
                     if (_open.length) {
                         const _names = _open.slice(0, 4).map(o => '• ' + (o.fullName || '—') + (o.appliance ? ' — ' + o.appliance : '')).join('\n');
                         showToast('🚫 ያልተጠናቀቀ ስራ (' + _open.length + ') አለዎት — መጀመሪያ ስራ «አጠናቅ»', 'error');
@@ -16331,5 +16335,6 @@ document.addEventListener('visibilitychange', function () {
 <script src="he-guard.js" defer></script>
 <script src="he-once.js"></script>
 <script src="he-agree.js" defer></script>
+<script src="he-correction.js"></script>
 </body>
 </html>
