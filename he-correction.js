@@ -149,7 +149,7 @@
         hist.push({ t: Date.now(), by: who.name, text: '🛠️ እርማት ተጠየቀ' });
         Object.assign(n, {
           orderType: 'correction', orderTypeLabel: '🛠️ እርማት', status: 'Pending', needsAdminAssign: true,
-          correctionOf: o.id, correctionTechnician: techOf(o), problem: 'እርማት ጥያቄ',
+          correctionOf: o.id, rootId: window.heJobRoot ? window.heJobRoot(o) : o.id, correctionTechnician: techOf(o), problem: 'እርማት ጥያቄ',
           source: 'phone_admin', createdBy: isOp ? 'operator' : 'admin', createdById: who.id || '', createdByName: who.name,
           createdAt: new Date(), history: hist.map(x => ({ t: x.t, by: x.by, text: x.text }))
         });
