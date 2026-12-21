@@ -1811,6 +1811,21 @@ document.addEventListener('click', function (e) {
                         <div class="number" id="statCorrectionJobs" style="color:#D97706;">0</div>
                         <div class="label">🛠️ የእርማት ስራዎች</div>
                     </div>
+                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('price')">
+                        <div class="icon"><i class="fas fa-handshake" style="color:#059669;"></i></div>
+                        <div class="number" id="statPrice" style="color:#059669;">0</div>
+                        <div class="label">🤝 ዋጋ ተስማምተናል</div>
+                    </div>
+                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('vip')" style="border:2px solid #7C3AED;">
+                        <div class="icon"><i class="fas fa-star" style="color:#7C3AED;"></i></div>
+                        <div class="number" id="statVip" style="color:#7C3AED;">0</div>
+                        <div class="label">⭐ VIP</div>
+                    </div>
+                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('correctionFailed')">
+                        <div class="icon"><i class="fas fa-times-circle" style="color:#DC2626;"></i></div>
+                        <div class="number" id="statCorrectionFailed" style="color:#DC2626;">0</div>
+                        <div class="label">❌ ያልተሰሩ የእርማት ትዕዛዞች</div>
+                    </div>
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('referral')" onkeydown="if(event.key==='Enter')openStatDetail('referral')" title="ዝርዝር ለማየት ይጫኑ">
                         <div class="icon"><i class="fas fa-link" style="color:#0D9488;"></i></div>
                         <div class="number" id="statReferralJobs" style="color:#0D9488;">0</div>
@@ -5631,7 +5646,6 @@ function techUniqueByName(list) {
         async function savePagePermissions(id) {
             const pick = (document.querySelector('input[name="sectorPick"]:checked') || {}).value || '';
             const t = staffById(id);
-            if (pick === 'operator' && !(t && t.isPhoneOperator) && allSectorStaff.filter(x => x.isPhoneOperator).length >= 2) { showToast('⚠️ ኦፕሬተር ቢበዛ 2 ሰው ብቻ ነው መሆን የሚችለው', 'error'); return; }
             const pages = (pick && pick !== 'operator') ? [pick] : [];
             try {
                 await heEnsureAdminAuth();
@@ -6264,7 +6278,7 @@ function techUniqueByName(list) {
         };
         // ✅ «አጠናቅ» ትር ላይ ከተነካ (ሀ–ሰ፦ ተጠናቋል፣ ዋጋ አልተስማሙም፣ ለሌላ ቀን፣ ዛሬ አይመቻቸውም፣ ስልክ አይነሳም፣ ሌላ) ያደረ ስራ ውስጥ አይገባም።
         // «ያደረ ስራ» = አጠናቅ ያልተነካ (ተመድቦ ያደረ) ወይም ሳይመደብ ያደረ (Pending) ብቻ።
-        const ADM_FINISHED_STATUSES = ['Completed', 'PriceNotAgreed', 'Rescheduled', 'NotToday', 'PhoneNoAnswer', 'Other'];
+        const ADM_FINISHED_STATUSES = ['Completed', 'PriceNotAgreed', 'Rescheduled', 'NotToday', 'PhoneNoAnswer', 'Other', 'CorrectionFailed'];
         // ✅ «ያደረ» የሚሰላበት ቀን፦ ስራው የተፈጠረበት ቀን፤ ወደ አድሚን የተመለሰ (ረ. ስራ መልስ) ከሆነ ግን የተመለሰበት ቀን።
         // (ቀድሞ ዛሬ የተመለሰ ሰራ በድሮ የፍጥረት ቀኑ ምክንያት ወዲያውኑ «ያደረ» ይሆን ነበር)
         function overnightBaseMs(o) {
@@ -6276,7 +6290,7 @@ function techUniqueByName(list) {
             return Math.max(f(o && o.createdAt), f(o && o.returnedAt), apMs);
         }
         // ↩️ ቴክኒሻን «ስራ መልስ» ብሎ ወደ አድሚን የመለሰው ገና ያልተመደበ ስራ (ዛሬ የተመለሰ)፤ ያደረ ከሆነ ወደ «ያደሩ ስራዎች» ብቻ ይገባል
-        const admIsUrgent = (o) => !!o && o.urgent === true && o.status === 'Pending';   // 🚨 አስቸኳይ — ሁልጊዜ ወደ «አዲስ ትዕዛዞች» ይገባል
+        const admIsUrgent = (o) => !admSp(o) && !!o && o.urgent === true && o.status === 'Pending' && !o.completionOption && !o.returnedAt && !o.returnReason;   // 🚨 አስቸኳይ — ሁልጊዜ ወደ «አዲስ ትዕዛዞች» ይገባል
         const admIsReturnedRaw = (o) => !!o && o.status === 'Pending' && !admIsUrgent(o) && !!(o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job');
         // ✅ FIX: ሁሉም ቴክኒሻን የመለሱት ስራ ይታያል — ያደረ ቢሆንም ከዝርዝሩ አይወጣም
         // ✅ ሲመደብ ከ«ያደሩ»/«የተመለሱ» ዝርዝር + ቆጣሪ ይወጣል፦ ዛሬ ለቴክኒሻን የተመደበ (Assigned + assignedAt ዛሬ) ወይም ለቀጠሮ የተያዘ (scheduledTechnician)
@@ -6286,15 +6300,18 @@ function techUniqueByName(list) {
             if (o.status === 'Assigned') { const a = toMs(o.assignedAt); const s = new Date(); s.setHours(0, 0, 0, 0); return a >= s.getTime(); }
             return false;
         }
-        const admIsReturnedJob = (o) => admIsReturnedRaw(o) && !admIsHandledNow(o);
+        const admIsReturnedJob = (o) => !admSp(o) && admIsReturnedRaw(o) && !admIsHandledNow(o);
         const isAdmOvernightJob = (o) => !!o && !o.workTag && !ADM_FINISHED_STATUSES.includes(o.status);
         // 🔢 የካርድ ቁጥሮች ከ new-orders.html ጋር አንድ ደንብ — ሁለቱም ገጾች ተመሳሳይ ቁጥር ያሳያሉ
         // ⏰ ያደረ (ያልተመደበ ወይም የተመደበ ክፍት) — ዛሬ የተመደበ/የተያዘ አይቆጠርም
-        const admIsOvernightOpen = (o) => isAdmOvernightJob(o) && !admIsUrgent(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
+        const admIsOvernightOpen = (o) => !admSp(o) && isAdmOvernightJob(o) && !admIsCor(o) && !admIsUrgent(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
         // 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው)
-        const admIsNewOpen = (o) => !!o && o.status === 'Pending' && !admIsFutureAppt(o) && !admIsReturnedRaw(o) && !admIsOvernightOpen(o);
+        function admIsPrice(o) { return !!o && !!o.priceAgreed && !o.vip && !['Completed', 'Rescheduled', 'Cancelled'].includes(o.status); }
+        function admSp(o) { return !!o && ((o.vip && o.status !== 'Completed') || admIsPrice(o)); }
+        const admIsCor = (o) => !!o && o.orderType === 'correction' && !o.workTag;
+        const admIsNewOpen = (o) => !admSp(o) && !!o && !admIsCor(o) && o.status === 'Pending' && !admIsFutureAppt(o) && !admIsReturnedRaw(o) && !admIsOvernightOpen(o);
         // 📋 የተመደበ ያልተጠናቀቀ = Assigned እና ቀጠሮው ያልራቀ — ሲጠናቀቅ/ሲመለስ/ሲቀጠር ከዚህ ይወጣል (ቁጥሩ ይቀንሳል)
-        const admIsAssignedOpen = (o) => !!o && o.status === 'Assigned' && !admIsFutureAppt(o);
+        const admIsAssignedOpen = (o) => !admSp(o) && !!o && o.status === 'Assigned' && !admIsFutureAppt(o);
         function orderReasonText(o) {
             return o.notTodayReason || o.returnReason || o.otherReason || o.priceNotAgreedReason || o.phoneNoAnswerNote || o.reason || '';
         }
@@ -6513,7 +6530,7 @@ function techUniqueByName(list) {
                 ${_sel ? `<span class="admBinChk" role="checkbox" aria-checked="false" data-on="0" data-id="${o.id}" onclick="admBinToggle(this)" title="ምረጥ" style="position:absolute; top:8px; right:10px; width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:2px solid #DC2626; background:#fff; color:#fff; font:700 15px/20px system-ui,sans-serif; text-align:center; cursor:pointer; user-select:none; -webkit-user-select:none;"></span>` : ''}
                 <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;${_sel ? ' padding-right:32px;' : ''}">
                     <strong>👤 ${escHtml(o.fullName || '—')}</strong>
-                    <span>${orderCompletionBadge(o)} <span class="status-badge ${getStatusClass(o.status)}">${escHtml(ADM_STATUS_AM[o.status] || o.status || 'Pending')}</span></span>
+                    <span>${orderCompletionBadge(o)} <span class="status-badge ${getStatusClass(o.status)}">${escHtml((o.status === 'CorrectionFailed' ? 'እርማት አልተሰራም' : ADM_STATUS_AM[o.status]) || o.status || 'Pending')}</span></span>
                 </div>
                 <div style="font-size:0.85rem; margin-top:4px; display:grid; gap:2px;">
                     <div>📱 ${phone ? `<a href="tel:${escHtml(phone)}" style="color:var(--secondary); font-weight:600;">${escHtml(phone)}</a>` : '—'}</div>
@@ -6522,7 +6539,8 @@ function techUniqueByName(list) {
                     ${o.foundUsText ? `<div>📣 ${escHtml(o.foundUsText)}</div>` : ''}
                     ${o.correctionTechnician ? `<div>🛠️ እርማት የሚጠየቅበት ቴክኒሻን: <strong>${escHtml(o.correctionTechnician)}</strong>${o.correctionDate ? ' · 📅 ' + escHtml(o.correctionDate) : ''}</div>` : ''}
                     ${o.referredBy ? `<div>🔗 ሪፈራል ከ: <strong>${escHtml(o.referredBy)}</strong></div>` : ''}
-                    ${schedHoldTag(o)}${heDupBadge(o)}
+                    ${admPriceTag(o)}${schedHoldTag(o)}${heDupBadge(o)}
+                    ${o.correctionFailReason ? `<div style="color:#B91C1C;">❌ ያልተሰራበት፦ ${escHtml(o.correctionFailReason)}</div>` : ''}${window.heHistoryHtml ? heHistoryHtml(o) : ''}
                     ${(o.status === 'Pending' && admIsReturnedRaw(o)) ? `<div>↩️ የመለሰው ቴክኒሻን: <strong>${escHtml(o.returnedFrom || '—')}</strong>${toMs(o.returnedAt) ? ` &nbsp;•&nbsp; 🕒 ${formatEthDateTime(new Date(toMs(o.returnedAt)))}` : ''}</div>` : ''}
                     <div class="text-muted">📅 ${d ? formatEthDate(d) : '—'}${opts.showAge && days > 0 ? ` &nbsp;•&nbsp; <strong style="color:#DC2626;">⏰ ${days} ቀን አድሯል</strong>` : ''}${o.price ? ` &nbsp;•&nbsp; 💰 ${escHtml(o.price)} ብር` : ''}</div>
                     ${!done && reason ? `<div style="color:#B91C1C;">📝 ምክንያት: ${escHtml(reason)}</div>` : ''}
@@ -6580,7 +6598,7 @@ function techUniqueByName(list) {
                 summary = `${list.length} ለቴክኒሻን የተመደቡ ገና ያልተዘጉ ስራዎች — ሲጠናቀቁ ወደ «ተጠናቋል»፣ ሲመለሱ ወደ «የተመለሱ»፣ ሲቀጠሩ ወደ «ቀጠሮ» ይገባሉ፤ ቁጥሩም ይቀንሳል`;
                 rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'today' || kind === 'completed') {
-                let list = allOrders.filter(isToday);
+                let list = allOrders.filter(o => isToday(o) || (kind === 'correction' && admIsCor(o) && (o.status === 'Pending' || o.status === 'Assigned')));
                 title = '📋 የዛሬ ጠቅላላ ትዕዛዞች';
                 if (kind === 'completed') { list = list.filter(admIsClosedJob); title = '✅ የዛሬ የተጠናቀቁ (በአጠናቅ የተዘጉ)'; }
                 const done = list.filter(o => o.status === 'Completed').length;
@@ -6591,13 +6609,29 @@ function techUniqueByName(list) {
                 title = '❌ ያልተጠናቀቁ ስራዎች (የተመደቡ)';
                 summary = `${list.length} ለቴክኒሻን የተመደቡ ገና ያልተዘጉ ስራዎች`;
                 rows = list.map(o => orderDetailRowHTML(o));
+            } else if (kind === 'price') {
+                const list = allOrders.filter(admIsPrice);
+                title = '🤝 ዋጋ ተስማምተናል';
+                summary = `ጠቅላላ ${list.length}`;
+                rows = list.map(o => orderDetailRowHTML(o, o.status !== 'Assigned' ? { assignable: 'price' } : {}));
+            } else if (kind === 'vip') {
+                const list = allOrders.filter(o => o.vip && o.status !== 'Completed');
+                title = '⭐ VIP ደንበኞች';
+                summary = `ጠቅላላ ${list.length}`;
+                rows = list.map(o => orderDetailRowHTML(o, o.status !== 'Assigned' ? { assignable: 'vip' } : {}));
+            } else if (kind === 'correctionFailed') {
+                const list = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed');
+                title = '❌ ያልተሰሩ የእርማት ትዕዛዞች';
+                summary = `ጠቅላላ ${list.length}`;
+                rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'correction' || kind === 'referral') {
                 let list = allOrders.filter(isToday);
+                list = list.filter(o => !admSp(o));
                 if (kind === 'correction') { list = list.filter(o => admWorkKind(o) === 'correction'); title = '🛠️ የዛሬ የእርማት ስራዎች'; }
                 else { list = list.filter(o => admWorkKind(o) === 'referral'); title = '🔗 የዛሬ የሪፈራል ስራዎች'; }
                 const done = list.filter(o => o.status === 'Completed').length;
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
-                rows = list.map(o => orderDetailRowHTML(o));
+                rows = list.map(o => orderDetailRowHTML(o, (kind === 'correction' && o.status === 'Pending') ? { assignable: 'correction' } : {}));
             } else if (kind === 'overdue') {
                 const list = allOrders.filter(admIsOvernightOpen)
                     .sort((a, b) => overnightBaseMs(b) - overnightBaseMs(a));
@@ -6647,7 +6681,7 @@ function techUniqueByName(list) {
         //    ✅ ተጠናቋል = በ«አጠናቅ» ሀ–ረ ውጤት የተዘጋ ስራ (ተሰራ፣ ዋጋ አልተስማሙም፣ ለሌላ ቀን፣ ሌላ፣ ዛሬ አይመቻቸውም፣ ስልክ አይነሳም…)
         //    ከቴክኒሻኑ ጋር የተያዘ ስራ (ዋጋ አልተስማሙም/ስልክ አይነሳም/ሌላ + onHold) ለቴክኒሻኑ ክፍት ስራ ነው (ቴክኒሻን ገጽ techIsHeld ጋር አንድ ትርጉም) — «ያልተጠናቀቁ» ውስጥ ይቆጠራል እንጂ «ተጠናቋል» ውስጥ አይደለም
         const admIsHeldJob = (o) => !!o && o.onHold === true && ['PriceNotAgreed', 'Other', 'PhoneNoAnswer'].includes(o.status) && !o.workTag;
-        const admIsInProgress = (o) => !!o && ((o.status === 'Assigned' && !admIsFutureAppt(o)) || admIsHeldJob(o));
+        const admIsInProgress = (o) => !admSp(o) && !!o && ((o.status === 'Assigned' && !admIsFutureAppt(o)) || admIsHeldJob(o));
         const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) && !admIsHeldJob(o);
         const admWorkKind = (o) => (o && (o.workTag || o.orderType)) || '';
         function updateStats() {
@@ -6690,6 +6724,9 @@ function techUniqueByName(list) {
             document.getElementById('statActiveTechs').textContent = activeTechs;
             document.getElementById('statOverdueJobs').textContent = overdueJobs;
             document.getElementById('statUnfinishedJobs').textContent = allOrders.filter(admIsInProgress).length;
+            const _pr = document.getElementById('statPrice'); if (_pr) _pr.textContent = allOrders.filter(admIsPrice).length;
+            const _vp = document.getElementById('statVip'); if (_vp) _vp.textContent = allOrders.filter(o => o.vip && o.status !== 'Completed').length;
+            const _cf = document.getElementById('statCorrectionFailed'); if (_cf) _cf.textContent = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed').length;
             document.getElementById('statCorrectionJobs').textContent = todayOrders.filter(o => admWorkKind(o) === 'correction').length;
             document.getElementById('statReferralJobs').textContent = todayOrders.filter(o => admWorkKind(o) === 'referral').length;
             const _sr = document.getElementById('statReturnedJobs'); if (_sr) _sr.textContent = allOrders.filter(admIsReturnedJob).length;
@@ -8916,7 +8953,6 @@ ${locationLine}
             const t = staffById(id);
             if (!t) return;
             const makeOp = !t.isPhoneOperator;
-            if (makeOp && allSectorStaff.filter(x => x.isPhoneOperator).length >= 2) { showToast('⚠️ ኦፕሬተር ቢበዛ 2 ሰው ብቻ ነው መሆን የሚችለው', 'error'); return; }
             if (!confirm(makeOp ? `${t.name} ን ስልክ/ሾፕ ኦፕሬተር ማድረግ ይፈልጋሉ?\n• ለስራ አይመደብም\n• በ operator.html ገጽ ይገባል` : `${t.name} ን ከኦፕሬተርነት ማስወገድ ይፈልጋሉ?`)) return;
             try {
                 await heEnsureAdminAuth();
@@ -11138,7 +11174,8 @@ ${locationLine}
                         ${techOptions}
                     </select>
                 </div>
-                <button class="btn btn-success" onclick="submitPhoneOrder()"><i class="fas fa-save"></i> ትዕዛዝ አስገባ</button>
+                <label style="display:flex;gap:8px;align-items:center;margin:10px 0;padding:10px;border:2px solid #7C3AED;border-radius:8px;font-weight:800;color:#7C3AED"><input type="checkbox" id="admVip" style="width:20px;height:20px;margin:0"> ⭐ VIP ደንበኛ</label>
+<button class="btn btn-success" onclick="submitPhoneOrder()"><i class="fas fa-save"></i> ትዕዛዝ አስገባ</button>
             `;
             openModal('📞 በስልክ የተደወለ ስራ ጨምር', bodyHTML);
         }
@@ -11462,6 +11499,7 @@ ${locationLine}
                     status: 'Pending',
                     source: (document.getElementById('phoneOrderChannel') || {}).value || 'phone_admin', // ✅ NEW: ከድህረ ገጽ ሳይሆን አድሚን በእጅ የመዘገበው ስራ መሆኑን ለመለየት
                     createdBy: 'admin',
+                    vip: !!document.getElementById('admVip')?.checked,
                     createdByName: heActorName(),
                     createdAt: new Date()
                 };
@@ -17310,5 +17348,6 @@ document.addEventListener('visibilitychange', function () {
 
 <script src="he-update.js" defer></script>
 <script src="he-once.js"></script>
+<script src="he-correction.js"></script>
 </body>
 </html>
