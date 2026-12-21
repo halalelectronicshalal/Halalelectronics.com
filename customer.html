@@ -3009,7 +3009,8 @@ ${stars} (${fRating}/5)
                 const statusMap = {
                     'Pending': { label: 'በመጠባበቅ ላይ', class: 'status-pending', icon: '⏳' },
                     'Assigned': { label: 'ተመድቧል', class: 'status-assigned', icon: '📋' },
-                    'Completed': { label: 'ተጠናቋል', class: 'status-completed', icon: '✅' }
+                    'Completed': { label: 'ተጠናቋል', class: 'status-completed', icon: '✅' },
+                    'CorrectionFailed': { label: 'እርማቱ አልተሰራም', class: 'status-pending', icon: '❌' }
                 };
                 const status = statusMap[order.status] || statusMap['Pending'];
                 const date = order.createdAt?.toDate?.() || new Date();
