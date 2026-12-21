@@ -6307,7 +6307,8 @@ function techUniqueByName(list) {
         const admIsOvernightOpen = (o) => !admSp(o) && isAdmOvernightJob(o) && !admIsCor(o) && !admIsUrgent(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
         // 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው)
         function admIsPrice(o) { return !!o && !!o.priceAgreed && !o.vip && !['Completed', 'Rescheduled', 'Cancelled'].includes(o.status); }
-        function admSp(o) { return !!o && ((o.vip && o.status !== 'Completed') || admIsPrice(o)); }
+        function admCorOpen(o) { return !!o && o.orderType === 'correction' && !o.workTag && !['Completed', 'CorrectionFailed', 'Rescheduled', 'Cancelled'].includes(o.status); }
+        function admSp(o) { return !!o && (admCorOpen(o) || (o.vip && o.status !== 'Completed') || admIsPrice(o)); }
         const admIsCor = (o) => !!o && o.orderType === 'correction' && !o.workTag;
         const admIsNewOpen = (o) => !admSp(o) && !!o && !admIsCor(o) && o.status === 'Pending' && !admIsFutureAppt(o) && !admIsReturnedRaw(o) && !admIsOvernightOpen(o);
         // 📋 የተመደበ ያልተጠናቀቀ = Assigned እና ቀጠሮው ያልራቀ — ሲጠናቀቅ/ሲመለስ/ሲቀጠር ከዚህ ይወጣል (ቁጥሩ ይቀንሳል)
@@ -6626,7 +6627,7 @@ function techUniqueByName(list) {
                 rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'correction' || kind === 'referral') {
                 let list = allOrders.filter(isToday);
-                list = list.filter(o => !admSp(o));
+                list = list.filter(o => !((o.vip && o.status !== 'Completed') || admIsPrice(o)));
                 if (kind === 'correction') { list = list.filter(o => admWorkKind(o) === 'correction'); title = '🛠️ የዛሬ የእርማት ስራዎች'; }
                 else { list = list.filter(o => admWorkKind(o) === 'referral'); title = '🔗 የዛሬ የሪፈራል ስራዎች'; }
                 const done = list.filter(o => o.status === 'Completed').length;
