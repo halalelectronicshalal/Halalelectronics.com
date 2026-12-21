@@ -30,7 +30,7 @@
         if (p.rootId) { rid = p.rootId; break; }
         cur = p; rid = p.rescheduledFrom ? '' : p.id;
       }
-      return String(rid || id || '');
+      return String(rid || id || '').replace(/^(corr_)+/, '');   // 🛠️ እርማት የመጀመሪያውን ኮድ ይይዛል
     } catch (e) { return String((x && x.id) || x || ''); }
   };
   window.heJobCode = function (x, n) { return window.heJobRoot(x).substring(0, n || 8); };
