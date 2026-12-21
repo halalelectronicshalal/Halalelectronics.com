@@ -13,6 +13,7 @@
   'use strict';
   var curId = null, unsubStaff = null, unsubCfg = null, cfg = undefined, me = undefined;
   var overlay = null, shownKey = '', ticker = null, busy = false;
+  var MIN_GAP_MS = 3000;   // በእያንዳንዱ ✅ መካከል ዝቅተኛ የንባብ ጊዜ (3 ሰከንድ)
 
   function sessionId() {
     try {
@@ -27,6 +28,7 @@
     } catch (e) {}
     return null;
   }
+  function hash(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
   function hide() {
     if (ticker) { clearInterval(ticker); ticker = null; }
@@ -84,7 +86,7 @@
     var items = parse(cfg.text);
     var partial = (Number(me.conductAgreedVersion) || 0) > 0 && hasNew(items);
     if (partial) items = onlyNew(items);
-    var key = curId + '|' + v + '|' + String(cfg.text).length + '|' + (partial ? 'p' : 'f');
+    var key = curId + '|' + v + '|' + String(cfg.text).length + '|' + hash(String(cfg.text)) + '|' + (partial ? 'p' : 'f');
     if (overlay && shownKey === key) return;
     hide(); shownKey = key;
     var total = items.filter(function (it) { return it.k === 'clause'; }).length, done = 0, n = 0;
@@ -125,7 +127,23 @@
       if (done < total) { btn.disabled = true; btn.style.background = '#475569'; btn.textContent = '✅ ' + done + ' / ' + total + ' — ሁሉንም ✅ ያድርጉ'; }
       else { btn.disabled = false; btn.style.background = '#16A34A'; btn.textContent = '🤝 ተስማምቻለሁ — ወደ ስራ ግባ'; msg.textContent = ''; }
     }
-    for (var c = 0; c < chks.length; c++) chks[c].addEventListener('change', paint);
+    // ⏱️ ቶሎ ቶሎ ✅ እንዳይደረግ — በእያንዳንዱ ✅ መካከል ቢያንስ MIN_GAP_MS ማንበቢያ ጊዜ (የመጀመሪያው ከማያው መታየት ጀምሮ)
+    var lastTick = Date.now(), warnT = null;
+    function warn(waitMs) {
+      msg.style.color = '#fbbf24';
+      msg.textContent = '📖 በቅድሚያ አንቀጹን በደንብ ያንብቡ';
+      if (warnT) clearTimeout(warnT);
+      warnT = setTimeout(function () { if (msg.style.color === 'rgb(251, 191, 36)') msg.textContent = ''; }, 2500);
+    }
+    for (var c = 0; c < chks.length; c++) chks[c].addEventListener('change', function (ev) {
+      var el = ev.target;
+      if (el.checked) {
+        var wait = MIN_GAP_MS - (Date.now() - lastTick);
+        if (wait > 0) { el.checked = false; warn(wait); paint(); return; }   // ቶሎ ነክቷል → አይቆጠርም
+        lastTick = Date.now();
+      }
+      paint();
+    });
     paint();
     btn.onclick = function () {
       if (busy || btn.disabled || done < total) return;
