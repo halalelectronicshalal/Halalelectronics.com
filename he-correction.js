@@ -24,20 +24,23 @@
     // ---- ኦፕሬተር: በፍለጋ ውጤት ላይ «እርማት ጠይቅ» ----
     if (typeof phoneLookupShow === 'function' && g('opSearch')) {
       const orig = phoneLookupShow;
+      let seq = 0;   // ተደራራቢ ፍለጋ በተኑን ደጋግሞ እንዳይጨምር
       phoneLookupShow = async function (fieldId, key) {
+        if (fieldId !== 'opSearch') return orig.apply(this, arguments);
+        const my = ++seq;
         await orig.apply(this, arguments);
-        if (fieldId !== 'opSearch') return;
         const box = g('opSearchInfo'); const res = await lookupPhoneHistory(key);
         if (!box) return;
         const all = await findByPhone(key);
-        if (!all.length) return;
+        if (my !== seq || !all.length) return;
         all.filter(o => !res.open.some(x => x.id === o.id)).forEach(o => {   // ክፍት ስራዎች ከላይ በካርድ ይታያሉ
           const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:6px 0';
           row.textContent = `${o.status === 'Completed' ? '✅' : '⏳'} ${o.appliance || '—'} · ${techOf(o) || '—'}`;
           box.appendChild(row);
         });
         const picks = onePerItem(all);
-        if (picks.length) box.appendChild(corOne(picks));
+        // ክፍት ስራ ካርድ ካለ → በተኑ በካርዱ ውስጥ ከ «ላክ» በታች
+        if (picks.length) (box.querySelector('.po') || box).appendChild(corOne(picks));
       };
     }
     // እርማት የሚጠየቀው ለተጠናቀቀ ስራ ብቻ፦ ለአንድ ዕቃ የቅርብ ጊዜው የተጠናቀቀ ስራ ይመረጣል
