@@ -12308,6 +12308,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 jobCount: x.count,
                 workTag: x.def.tag,
                 workTagLabel: label,
+                ...(x.rootId ? { rootId: x.rootId, jobCode: x.rootId.substring(0, 8) } : {}),
                 completionOption: 'done',
                 source: 'technician_extra',
                 createdByName: technicianName,
@@ -12487,7 +12488,14 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         _closeViaTx = true;
                     } catch (e) { console.warn('close tx failed, falling back to queued update', e); }
                 }
+                // 🛠️ እርማት፦ የሪፖርት መዝገቡ የመጀመሪያውን የስራ ኮድ ይወርሳል
+                if (_closeAssignedExtra === 'correction') activeExtras.forEach(x => { if (x.def.tag === 'correction') x.rootId = heJobRoot(_jobOrder); });
                 const extraPromises = activeExtras.flatMap(x => techExtraWrites(x, today));
+                // 🔄 የመጀመሪያው ስራ ራሱ ይታደሳል (ዋጋው እና የተጠናቀቀበት ቀን አይነኩም)
+                if (_closeAssignedExtra === 'correction' && _jobOrder.correctionOf) db.collection('orders').doc(_jobOrder.correctionOf).update({
+                    correctedAt: new Date(), correctedBy: technicianName,
+                    history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: technicianName, text: '✅ እርማት ተጠናቋል' })
+                }).catch(e => console.warn('original job refresh failed', e));
                 // ኔትወርክ ከሌለ transaction አይሰራም → እንደ ቀድሞው በወረፋ ይጻፋል
                 if (_closeAssignedExtra && !_closeViaTx) extraPromises.push(db.collection('orders').doc(orderId).update(_closePatch));
                 try { await withTimeout(Promise.all([orderUpdate, txIncome, txExpense, ...extraPromises]), 15000, 'SAVE_TIMEOUT'); }
