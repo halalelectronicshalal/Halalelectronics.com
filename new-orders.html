@@ -220,7 +220,7 @@ let allOrders = [];
    ለዝርዝር/ቆጠራ የሚውለው visibleOrders() ነው) */
 function isAdminUser() { try { const s = heGetSession(); return !!(s && s.staff && s.staff.role === 'admin'); } catch (e) { return false; } }
 function hiddenFromDispatcher(o) { return !!o && !isAdminUser() && (o.orderType === 'referral' || (o.orderType === 'correction' && o.needsAdminAssign === true && (o.status || 'Pending') === 'Pending')); } // 🔗 ሪፈራል እና ከኦፕሬተር የመጣ ያልተመደበ 🛠️ እርማት → አድሚን ብቻ
-function visibleOrders() { return allOrders.filter(o => !hiddenFromDispatcher(o)); }
+function visibleOrders() { return allOrders.filter(o => !ordSp(o) && !hiddenFromDispatcher(o)); }
 let allTechnicians = [];
 let allDailyReports = [];
 let allDailyReportsLoaded = false;
@@ -1075,7 +1075,7 @@ function orderHasFutureAppt(o) {
     return !!d && daysUntil(d) > 0;
 }
 /** ↩️ ቴክኒሻን «ስራ መልስ» ብሎ የመለሰው (ያልተመደበ) ስራ */
-function orderIsUrgent(o) { return !!o && o.urgent === true && o.status === 'Pending'; }   // 🚨 አስቸኳይ — ሁልጊዜ ወደ «አዲስ ትዕዛዞች» ይገባል (ቀጠሮ/ያደረ/የተመለሰ ቢሆንም)
+function orderIsUrgent(o) { return !!o && o.urgent === true && o.status === 'Pending' && !o.completionOption && !o.returnedAt && !o.returnReason; }   // 🚨 አስቸኳይ — ሁልጊዜ ወደ «አዲስ ትዕዛዞች» ይገባል (ቀጠሮ/ያደረ/የተመለሰ ቢሆንም)
 function orderIsReturned(o) {
     if (orderIsUrgent(o)) return false;
     return !!(o.returnReason || o.returnedAt || o.returnedFrom || o.returnedFromId || o.completionOption === 'return-job');
@@ -1157,12 +1157,14 @@ function orderHandledNow(o) {
     if (o.status === 'Assigned') return toMs(o.assignedAt) >= startOfTodayMs();
     return false;
 }
-const orderIsOvernightOpen = (o) => orderIsOvernight(o) && !orderHandledNow(o);
+function ordSp(o) { return !!o && ((o.vip && o.status !== 'Completed') || (!!o.priceAgreed && !['Completed', 'Rescheduled', 'Cancelled'].includes(o.status))); }
+const orderIsCor = (o) => !!o && (ordSp(o) || (o.orderType === 'correction' && !o.workTag) || o.status === 'CorrectionFailed');
+const orderIsOvernightOpen = (o) => !orderIsCor(o) && orderIsOvernight(o) && !orderHandledNow(o);
 /* 🔢 የካርድ ቁጥሮች ከአድሚን ገጽ (admin.html) ጋር አንድ ደንብ — ሁለቱም ገጾች ተመሳሳይ ቁጥር ያሳያሉ */
 /** 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው) */
-const orderIsNewOpen = (o) => !!o && o.status === 'Pending' && !orderIsReturned(o) && !orderIsOvernight(o) && !orderApptWaiting(o);
+const orderIsNewOpen = (o) => !!o && !orderIsCor(o) && o.status === 'Pending' && !orderIsReturned(o) && !orderIsOvernight(o) && !orderApptWaiting(o);
 /** 📋 የተመደበ ያልተጠናቀቀ = ለቴክኒሻን የተመደበ (Assigned) እና ቀጠሮው ያልራቀ — ሲጠናቀቅ/ሲመለስ/ሲቀጠር ከዚህ ይወጣል (ቁጥሩ ይቀንሳል) */
-const orderIsAssignedOpen = (o) => !!o && o.status === 'Assigned' && !orderHasFutureAppt(o);
+const orderIsAssignedOpen = (o) => !ordSp(o) && !!o && o.status === 'Assigned' && !orderHasFutureAppt(o);
 const orderIsReturnedOpen = (o) => o.status === 'Pending' && orderIsReturned(o) && !orderHandledNow(o);
 function overnightDays(o) {
     const a = new Date(overnightBaseMs(o)); a.setHours(0, 0, 0, 0);
@@ -1573,5 +1575,7 @@ HE.boot(() => {
 </script>
 <script src="he-update.js" defer></script>
 <script src="he-guard.js" defer></script>
+<script src="he-agree.js" defer></script>
+<script src="he-correction.js"></script>
 </body>
 </html>
