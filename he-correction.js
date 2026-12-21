@@ -41,6 +41,8 @@
     }
     async function ask(o, btn) {
       btn.disabled = true;
+      const isOp = !!g('opSearch');
+      const who = isOp ? me : { name: typeof admWho === 'function' ? admWho() : 'አድሚን', id: '' };
       try {
         const id = 'corr_' + o.id, ref = db.collection('orders').doc(id);   // አንድ ስራ = አንድ እርማት (ድርብ አይፈጠርም)
         const old = await ref.get();
@@ -48,17 +50,51 @@
         const n = {};
         ['fullName', 'phone', 'altPhone', 'address', 'appliance'].forEach(k => { if (o[k]) n[k] = o[k]; });
         const hist = window.heHistory(o);
-        hist.push({ t: Date.now(), by: me.name, text: '🛠️ እርማት ተጠየቀ' });
+        hist.push({ t: Date.now(), by: who.name, text: '🛠️ እርማት ተጠየቀ' });
         Object.assign(n, {
           orderType: 'correction', orderTypeLabel: '🛠️ እርማት', status: 'Pending', needsAdminAssign: true,
           correctionOf: o.id, correctionTechnician: o.technician || '', problem: 'እርማት ጥያቄ',
-          source: 'phone_admin', createdBy: 'operator', createdById: me.id, createdByName: me.name,
+          source: 'phone_admin', createdBy: isOp ? 'operator' : 'admin', createdById: who.id || '', createdByName: who.name,
           createdAt: new Date(), history: hist.map(x => ({ t: x.t, by: x.by, text: x.text }))
         });
         await ref.set(n);
         btn.textContent = '✅ ወደ አድሚን ተልኳል';
         try { hePushNotify(['admins'], '🛠️ እርማት ጥያቄ', n.fullName + ' — ' + n.appliance); } catch (e) {}
       } catch (e) { console.warn(e); btn.disabled = false; alert('አልተላከም — እንደገና ይሞክሩ'); }
+    }
+
+    // ---- አድሚን: በስልክ ፈልጎ «እርማት ጠይቅ» ----
+    if (g('statCorrectionJobs')) {
+      const grid = g('statCorrectionJobs').closest('.stat-card').parentElement;
+      const card = document.createElement('div');
+      card.className = 'card'; card.style.marginBottom = '12px';
+      card.innerHTML = `<b>🛠️ እርማት ለመጠየቅ — ስራውን በስልክ ፈልግ</b>
+        <div style="display:flex;gap:6px;margin-top:6px"><input id="admCorPhone" type="tel" inputmode="tel" placeholder="09XXXXXXXX" style="flex:1;min-width:0;padding:8px">
+        <button type="button" class="btn btn-primary" id="admCorFind">ፈልግ</button></div><div id="admCorRes"></div>`;
+      grid.before(card);
+      g('admCorFind').onclick = async () => {
+        const res = g('admCorRes'), d = g('admCorPhone').value.replace(/\D/g, '').slice(-9);
+        if (d.length < 9) { res.textContent = '⚠️ ሙሉ ስልክ ቁጥር ያስገቡ'; return; }
+        res.textContent = '⏳ እየፈለገ...';
+        const found = {};
+        try {
+          const vars = ['0' + d, '+251' + d, '251' + d, d];
+          for (const field of ['phone', 'altPhone']) {
+            (await db.collection('orders').where(field, 'in', vars).get()).forEach(x => { found[x.id] = Object.assign({ id: x.id }, x.data()); });
+          }
+        } catch (e) { console.warn(e); res.textContent = '❌ ፍለጋው አልተሳካም — እንደገና ይሞክሩ'; return; }
+        const all = Object.values(found);
+        const done = all.filter(o => o.status === 'Completed' && !o.workTag && o.orderType !== 'correction' && o.orderType !== 'referral');
+        res.textContent = done.length ? '' : 'የተጠናቀቀ ስራ አልተገኘም';
+        done.forEach(o => {
+          const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:8px 0';
+          row.innerHTML = `✅ ${esc(o.fullName || '—')} · ${esc(o.appliance || '—')} · ${esc(o.technician || '—')} ${window.heHistoryHtml(o)}`;
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary';
+          b.disabled = !!found['corr_' + o.id]; b.textContent = b.disabled ? 'እርማት ተጠይቋል' : '🛠️ እርማት ጠይቅ';
+          b.onclick = () => ask(o, b);
+          row.appendChild(b); res.appendChild(row);
+        });
+      };
     }
 
     // ---- ቴክኒሻን: እርማት ስራ በሀ ሥር ብቻ ይጠናቀቃል ----
