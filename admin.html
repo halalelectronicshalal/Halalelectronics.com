@@ -7379,7 +7379,7 @@ function techUniqueByName(list) {
                     ${(Array.isArray(r.depositDebtPaidFrom) && r.depositDebtPaidFrom.length) ? `<div style="color:#15803d;">💳 ከቀድሞ እዳ የተከፈለ (በ«ወደ ድርጅት የገባ» ውስጥ ተካቷል): ${n(r.depositDebtPaidFrom.reduce((t, x) => t + (Number(x.amount) || 0), 0))} ብር</div>` : ''}
                     ${r.receiptCheckText ? `<div style="margin:4px 0; padding:6px 8px; border-radius:8px; font-weight:600; background:${r.receiptCheckStatus === 'warn' ? 'rgba(220,38,38,.08)' : 'rgba(22,163,74,.10)'}; color:${r.receiptCheckStatus === 'warn' ? '#dc2626' : '#15803d'};">${n(r.receiptCheckText)}</div>` : ''}
                     ${admReportExtraHtml(r)}
-                    <div>📝 ${n(r.remarks || r.notes)}</div>
+                    ${String(r.remarks || r.notes || '').trim() === String(r.expenseDetails || '').trim() && r.expenseDetails ? '' : `<div>📝 ${n(r.remarks || r.notes)}</div>`}
                     ${r.readyTomorrow ? `<div>🚶 ለነገ ስራ ይወጣል: ${r.readyTomorrow === 'yes' ? 'አዎ' : 'አይ'}</div>` : ''}
                     ${(r.photosPending && !phRc(r).length && !phWr(r).length) ? '<div style="color:#b45309;">⏳ ፎቶዎች አሁንም እየተጫኑ ሊሆን ይችላል</div>' : ''}
                     ${gallery(phWr(r), '📸 ዋራንቲ ካርድ')}
