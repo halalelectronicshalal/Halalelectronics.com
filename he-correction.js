@@ -25,30 +25,65 @@
         await orig.apply(this, arguments);
         if (fieldId !== 'opSearch') return;
         const box = g('opSearchInfo'); const res = await lookupPhoneHistory(key);
-        if (!box || !res.done.length) return;
-        const wrap = document.createElement('div');
-        res.done.filter(o => o.orderType !== 'correction').forEach(o => {
-          const openOne = res.open.some(x => x.correctionOf === o.id);
+        if (!box) return;
+        const blocks = box.querySelectorAll('.po');
+        // ያልተጠናቀቁ ስራዎች — በተኑ በስራው ካርድ ውስጥ
+        res.open.slice(0, 5).forEach((o, n) => { if (blocks[n]) blocks[n].appendChild(corBtn(o)); });
+        // የተጠናቀቁ ሁሉ (በአጠናቅ የተመዘገቡ እርማት/ተጨማሪ ስራዎችም ጭምር)
+        const all = await findByPhone(key);
+        all.filter(o => o.status === 'Completed').forEach(o => {
           const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:6px 0';
           row.innerHTML = `✅ ${esc(o.appliance || '—')} · ${esc(o.technician || '—')} `;
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary';
-          b.textContent = openOne ? 'እርማት ተጠይቋል' : '🛠️ እርማት ጠይቅ'; b.disabled = openOne;
-          b.onclick = () => ask(o, b);
-          row.appendChild(b); wrap.appendChild(row);
+          row.appendChild(corBtn(o, all.some(x => x.id === 'corr_' + o.id))); box.appendChild(row);
         });
-        box.appendChild(wrap); box.style.display = 'block';
       };
+    }
+    async function findByPhone(raw) {
+      const d = String(raw).replace(/\D/g, '').slice(-9), found = {};
+      if (d.length < 9) return [];
+      for (const field of ['phone', 'altPhone']) {
+        (await db.collection('orders').where(field, 'in', ['0' + d, '+251' + d, '251' + d, d]).get()).forEach(x => { found[x.id] = Object.assign({ id: x.id }, x.data()); });
+      }
+      return Object.values(found).filter(o => o.orderType !== 'referral' && o.workTag !== 'referral' && !['Cancelled', 'Canceled', 'Rescheduled'].includes(o.status));
+    }
+    function corBtn(o, asked) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary';
+      b.style.cssText = 'display:block;width:100%;margin-top:8px;padding:10px;background:#D97706;color:#fff';
+      b.disabled = !!asked || (o.orderType === 'correction' && o.status !== 'Completed');
+      b.textContent = b.disabled ? 'እርማት ተጠይቋል' : '🛠️ እርማት ጠይቅ';
+      b.onclick = () => ask(o, b);
+      return b;
     }
     async function ask(o, btn) {
       btn.disabled = true;
       const isOp = !!g('opSearch');
       const who = isOp ? me : { name: typeof admWho === 'function' ? admWho() : 'አድሚን', id: '' };
       try {
+        if (o.status !== 'Completed') {   // ያልተጠናቀቀ ስራ → ራሱ ወደ እርማት ይቀየራል (አዲስ አይፈጠርም)
+          const patch = {
+            orderType: 'correction', orderTypeLabel: '🛠️ እርማት', needsAdminAssign: o.status !== 'Assigned', urgent: false,
+            correctionTechnician: o.technician || o.previousTechnician || '',
+            history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who.name, text: '🛠️ እርማት ተጠየቀ' })
+          };
+          if (!['Pending', 'Assigned'].includes(o.status)) { patch.status = 'Pending'; patch.onHold = false; }
+          await db.collection('orders').doc(o.id).update(patch);
+          o.orderType = 'correction';
+          btn.textContent = '✅ ወደ እርማት ካርድ ገብቷል';
+          try { hePushNotify(['admins'], '🛠️ እርማት ጥያቄ', (o.fullName || '') + ' — ' + (o.appliance || '')); } catch (e) {}
+          return;
+        }
         const id = 'corr_' + o.id, ref = db.collection('orders').doc(id);   // አንድ ስራ = አንድ እርማት (ድርብ አይፈጠርም)
         const old = await ref.get();
         if (old.exists) { btn.textContent = 'እርማት ቀድሞ ተጠይቋል'; return; }
         const n = {};
         ['fullName', 'phone', 'altPhone', 'address', 'appliance'].forEach(k => { if (o[k]) n[k] = o[k]; });
+        if (!n.fullName || o.workTag) {
+          try {
+            const c = (await db.collection('customers').doc('0' + String(o.phone || '').replace(/\D/g, '').slice(-9)).get()).data();
+            if (c && c.name) n.fullName = c.name;
+            if (c && c.address && !n.address) n.address = c.address;
+          } catch (e) {}
+        }
         const hist = window.heHistory(o);
         hist.push({ t: Date.now(), by: who.name, text: '🛠️ እርማት ተጠየቀ' });
         Object.assign(n, {
@@ -76,23 +111,14 @@
         const res = g('admCorRes'), d = g('admCorPhone').value.replace(/\D/g, '').slice(-9);
         if (d.length < 9) { res.textContent = '⚠️ ሙሉ ስልክ ቁጥር ያስገቡ'; return; }
         res.textContent = '⏳ እየፈለገ...';
-        const found = {};
-        try {
-          const vars = ['0' + d, '+251' + d, '251' + d, d];
-          for (const field of ['phone', 'altPhone']) {
-            (await db.collection('orders').where(field, 'in', vars).get()).forEach(x => { found[x.id] = Object.assign({ id: x.id }, x.data()); });
-          }
-        } catch (e) { console.warn(e); res.textContent = '❌ ፍለጋው አልተሳካም — እንደገና ይሞክሩ'; return; }
-        const all = Object.values(found);
-        const done = all.filter(o => o.status === 'Completed' && !o.workTag && o.orderType !== 'correction' && o.orderType !== 'referral');
-        res.textContent = done.length ? '' : 'የተጠናቀቀ ስራ አልተገኘም';
+        let done;
+        try { done = await findByPhone(d); }
+        catch (e) { console.warn(e); res.textContent = '❌ ፍለጋው አልተሳካም — እንደገና ይሞክሩ'; return; }
+        res.textContent = done.length ? '' : 'ስራ አልተገኘም';
         done.forEach(o => {
           const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:8px 0';
-          row.innerHTML = `✅ ${esc(o.fullName || '—')} · ${esc(o.appliance || '—')} · ${esc(o.technician || '—')} ${window.heHistoryHtml(o)}`;
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary';
-          b.disabled = !!found['corr_' + o.id]; b.textContent = b.disabled ? 'እርማት ተጠይቋል' : '🛠️ እርማት ጠይቅ';
-          b.onclick = () => ask(o, b);
-          row.appendChild(b); res.appendChild(row);
+          row.innerHTML = `${o.status === 'Completed' ? '✅' : '⏳'} ${esc(o.fullName || '—')} · ${esc(o.appliance || '—')} · ${esc(o.technician || 'ያልተመደበ')} ${window.heHistoryHtml(o)}`;
+          row.appendChild(corBtn(o, done.some(x => x.id === 'corr_' + o.id))); res.appendChild(row);
         });
       };
     }
