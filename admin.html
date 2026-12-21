@@ -6599,7 +6599,7 @@ function techUniqueByName(list) {
                 summary = `${list.length} ለቴክኒሻን የተመደቡ ገና ያልተዘጉ ስራዎች — ሲጠናቀቁ ወደ «ተጠናቋል»፣ ሲመለሱ ወደ «የተመለሱ»፣ ሲቀጠሩ ወደ «ቀጠሮ» ይገባሉ፤ ቁጥሩም ይቀንሳል`;
                 rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'today' || kind === 'completed') {
-                let list = allOrders.filter(o => isToday(o) || (kind === 'correction' && admIsCor(o) && (o.status === 'Pending' || o.status === 'Assigned')));
+                let list = allOrders.filter(o => isToday(o) || (kind === 'completed' && admCorDoneToday(o)));
                 title = '📋 የዛሬ ጠቅላላ ትዕዛዞች';
                 if (kind === 'completed') { list = list.filter(admIsClosedJob); title = '✅ የዛሬ የተጠናቀቁ (በአጠናቅ የተዘጉ)'; }
                 const done = list.filter(o => o.status === 'Completed').length;
@@ -6626,9 +6626,9 @@ function techUniqueByName(list) {
                 summary = `ጠቅላላ ${list.length}`;
                 rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'correction' || kind === 'referral') {
-                let list = allOrders.filter(isToday);
-                list = list.filter(o => !((o.vip && o.status !== 'Completed') || admIsPrice(o)));
-                if (kind === 'correction') { list = list.filter(o => admWorkKind(o) === 'correction'); title = '🛠️ የዛሬ የእርማት ስራዎች'; }
+                let list = kind === 'correction' ? allOrders.filter(admCorOpen) : allOrders.filter(isToday);
+                if (kind === 'referral') list = list.filter(o => !((o.vip && o.status !== 'Completed') || admIsPrice(o)));
+                if (kind === 'correction') { title = '🛠️ ያልተጠናቀቁ የእርማት ስራዎች'; }
                 else { list = list.filter(o => admWorkKind(o) === 'referral'); title = '🔗 የዛሬ የሪፈራል ስራዎች'; }
                 const done = list.filter(o => o.status === 'Completed').length;
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
@@ -6683,7 +6683,9 @@ function techUniqueByName(list) {
         //    ከቴክኒሻኑ ጋር የተያዘ ስራ (ዋጋ አልተስማሙም/ስልክ አይነሳም/ሌላ + onHold) ለቴክኒሻኑ ክፍት ስራ ነው (ቴክኒሻን ገጽ techIsHeld ጋር አንድ ትርጉም) — «ያልተጠናቀቁ» ውስጥ ይቆጠራል እንጂ «ተጠናቋል» ውስጥ አይደለም
         const admIsHeldJob = (o) => !!o && o.onHold === true && ['PriceNotAgreed', 'Other', 'PhoneNoAnswer'].includes(o.status) && !o.workTag;
         const admIsInProgress = (o) => !admSp(o) && !!o && ((o.status === 'Assigned' && !admIsFutureAppt(o)) || admIsHeldJob(o));
-        const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) && !admIsHeldJob(o);
+        // 🛠️ ቀድሞ ተጠይቆ ዛሬ የተጠናቀቀ እርማትም በ«ተጠናቋል» ካርድ ይገባል
+const admCorDoneToday = (o) => !!o && o.orderType === 'correction' && !o.workTag && o.status === 'Completed' && new Date(toMs(o.completedAt)).toDateString() === new Date().toDateString();
+const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) && !admIsHeldJob(o);
         const admWorkKind = (o) => (o && (o.workTag || o.orderType)) || '';
         function updateStats() {
             // ✅ FIX: Dashboard Today-scoping - "ጠቅላላ ትዕዛዝ"/"በመጠባበቅ ላይ"/"ተጠናቋል" ከዚህ በፊት
@@ -6696,7 +6698,7 @@ function techUniqueByName(list) {
                 return d.toDateString() === todayStr;
             });
             const total = todayOrders.length;
-            const completed = todayOrders.filter(admIsClosedJob).length;
+            const completed = allOrders.filter(o => admIsClosedJob(o) && (todayOrders.includes(o) || admCorDoneToday(o))).length;
             const today = todayStr;
             const todayTx = allTransactions.filter(t => {
                 const d = t.date ? new Date(t.date) : (t.createdAt?.toDate?.() || new Date(0));
@@ -6728,7 +6730,7 @@ function techUniqueByName(list) {
             const _pr = document.getElementById('statPrice'); if (_pr) _pr.textContent = allOrders.filter(admIsPrice).length;
             const _vp = document.getElementById('statVip'); if (_vp) _vp.textContent = allOrders.filter(o => o.vip && o.status !== 'Completed').length;
             const _cf = document.getElementById('statCorrectionFailed'); if (_cf) _cf.textContent = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed').length;
-            document.getElementById('statCorrectionJobs').textContent = todayOrders.filter(o => admWorkKind(o) === 'correction').length;
+            document.getElementById('statCorrectionJobs').textContent = allOrders.filter(admCorOpen).length; // 🛠️ ያልተጠናቀቀ እርማት ብቻ
             document.getElementById('statReferralJobs').textContent = todayOrders.filter(o => admWorkKind(o) === 'referral').length;
             const _sr = document.getElementById('statReturnedJobs'); if (_sr) _sr.textContent = allOrders.filter(admIsReturnedJob).length;
             try { admUpdateCompanyIncomeCards(); } catch (e) {}
