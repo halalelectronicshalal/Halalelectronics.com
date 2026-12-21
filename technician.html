@@ -14333,6 +14333,19 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     if (_de) { if (_de.scrollIntoView) _de.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { _de.focus(); } catch (e) {} }
                     return;
                 }
+                // 💳 ቀሪ እዳ ከተጻፈ «ገባ + ቀሪ» ከ«ለድርጅቱ የሚደርስ» ጋር እኩል መሆን አለበት — ከበለጠ/ካነሰ እዳው በስህተት ይመዘገባል
+                if (depositDebt > 0 && Math.abs((deposited - _paidOld) + depositDebt - companyAmount) > 1) {
+                    const _fm2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US');
+                    alert('⚠️ «ገባ» + «ቀሪ (እዳ)» ከ«ለድርጅቱ የሚደርስ» ጋር አይመጣጠንም\n\n' +
+                        '🏦 ዛሬ የገባ: ' + _fm2(deposited - _paidOld) + ' ብር\n' +
+                        '💳 ቀሪ (እዳ): ' + _fm2(depositDebt) + ' ብር\n' +
+                        '➕ ድምር: ' + _fm2((deposited - _paidOld) + depositDebt) + ' ብር\n' +
+                        '🏢 ለድርጅቱ መግባት ያለበት: ' + _fm2(companyAmount) + ' ብር\n\n' +
+                        'ቀሪው = ለድርጅቱ መግባት ያለበት − ዛሬ የገባ መሆን አለበት። እባክዎ ያስተካክሉ።');
+                    const _dd2 = document.getElementById('reportDepositDebt');
+                    if (_dd2) { if (_dd2.scrollIntoView) _dd2.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { _dd2.focus(); } catch (e) {} }
+                    return;
+                }
                 // 🏦 ገቢ ካለ የባንክ ደረሰኝ ፎቶ ግዴታ ነው
                 if ((deposited > 0 || !(depositDebt > 0)) && !(reportPhotoSel.receiptPreview && reportPhotoSel.receiptPreview.length)) {
                     showToast('⚠️ ገቢ ስላለ የባንክ ደረሰኝ ፎቶ ማያያዝ ግዴታ ነው', 'error');
@@ -14352,7 +14365,11 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     '📈 ትርፍ: ' + _f(profit) + ' ብር\n' +
                     '📊 የእርስዎ ድርሻ: ' + _f(techSharePercent) + '%\n\n' +
                     '👷 ለእርስዎ: ' + _f(techShareAmount) + ' ብር\n' +
-                    '🏢 ለድርጅት: ' + _f(companyAmount) + ' ብር\n\n' +
+                    '🏢 ለድርጅት: ' + _f(companyAmount) + ' ብር\n' +
+                    '🏦 ዛሬ ወደ ድርጅት የገባ: ' + _f(deposited - _paidOld) + ' ብር' + (_paidOld > 0 ? ' (+ ' + _f(_paidOld) + ' ብር የቀድሞ እዳ ክፍያ)' : '') + '\n' +
+                    (depositDebt > 0 ? '💳 ዛሬ ያልገባ ቀሪ (እዳ ይሆናል): ' + _f(depositDebt) + ' ብር\n' : '') +
+                    (() => { try { const _o = techOutstandingDebts(); const _t = _o.reduce((t, r) => t + (Number(r.depositDebt) || 0), 0); return _t > 0 ? '⏳ ከዚህ በፊት ያልተከፈለ እዳ: ' + _f(_t) + ' ብር (' + _o.length + ' ሪፖርት)\n' : ''; } catch (e) { return ''; } })() +
+                    '\n' +
                     '✅ ልክ ከሆነ «እሺ» ይበሉ — ሪፖርቱ ይላካል\n' +
                     '🔙 ልክ ካልሆነ «ተመለስ/Cancel» ይበሉ — ድርሻውን አስተካክለው እንደገና ይላኩ'
                 );
