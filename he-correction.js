@@ -33,11 +33,6 @@
         if (!box) return;
         const all = await findByPhone(key);
         if (my !== seq || !all.length) return;
-        all.filter(o => !res.open.some(x => x.id === o.id)).forEach(o => {   // ክፍት ስራዎች ከላይ በካርድ ይታያሉ
-          const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:6px 0';
-          row.textContent = `${o.status === 'Completed' ? '✅' : '⏳'} ${o.appliance || '—'} · ${techOf(o) || '—'}`;
-          box.appendChild(row);
-        });
         const picks = onePerItem(all);
         // ክፍት ስራ ካርድ ካለ → በተኑ በካርዱ ውስጥ ከ «ላክ» በታች
         if (picks.length) (box.querySelector('.po') || box).appendChild(corOne(picks));
@@ -96,7 +91,7 @@
       } else {
         label.textContent = '👷 የሚመደብ ሰራተኛ' + (last ? ' (የመጨረሻ ያጠናቀቀው፦ ' + last + ')' : '');
         const sel = document.createElement('select'); sel.style.cssText = 'display:block;width:100%;padding:8px';
-        sel.innerHTML = '<option value="">— አሁን አልመድብም —</option>' + techOptionsHtml();
+        sel.innerHTML = '<option value="">— ወደ እርማት ካርድ (በኋላ ይመደብ) —</option>' + techOptionsHtml();
         if (Array.from(sel.options).some(x => x.value === last)) sel.value = last;
         b.onclick = () => ask(o, b, sel.value);
         box.appendChild(sel);
@@ -160,14 +155,9 @@
         try { done = await findByPhone(d); }
         catch (e) { console.warn(e); res.textContent = '❌ ፍለጋው አልተሳካም — እንደገና ይሞክሩ'; return; }
         res.textContent = done.length ? '' : 'ስራ አልተገኘም';
-        if (!done.length) return;
-        done.forEach(o => {
-          const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:8px 0';
-          row.innerHTML = `${o.status === 'Completed' ? '✅' : '⏳'} ${esc(o.fullName || '—')} · ${esc(o.appliance || '—')} · ${esc(techOf(o) || 'ያልተመደበ')} ${window.heHistoryHtml(o)}`;
-          res.appendChild(row);
-        });
         const picks = onePerItem(done);
         if (picks.length) res.appendChild(corOne(picks));
+        else res.textContent = done.length ? 'እርማት የሚጠየቅበት የተጠናቀቀ ስራ (' + CORRECTION_MONTHS + ' ወር ውስጥ) የለም' : 'ስራ አልተገኘም';
       };
     }
 
