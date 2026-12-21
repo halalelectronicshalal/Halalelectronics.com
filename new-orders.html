@@ -1157,7 +1157,7 @@ function orderHandledNow(o) {
     if (o.status === 'Assigned') return toMs(o.assignedAt) >= startOfTodayMs();
     return false;
 }
-function ordSp(o) { return !!o && ((o.vip && o.status !== 'Completed') || (!!o.priceAgreed && !['Completed', 'Rescheduled', 'Cancelled'].includes(o.status))); }
+function ordSp(o) { return !!o && ((o.orderType === 'correction' && !o.workTag && !['Completed', 'Rescheduled', 'Cancelled'].includes(o.status)) || (o.vip && o.status !== 'Completed') || (!!o.priceAgreed && !['Completed', 'Rescheduled', 'Cancelled'].includes(o.status))); }
 const orderIsCor = (o) => !!o && (ordSp(o) || (o.orderType === 'correction' && !o.workTag) || o.status === 'CorrectionFailed');
 const orderIsOvernightOpen = (o) => !orderIsCor(o) && orderIsOvernight(o) && !orderHandledNow(o);
 /* 🔢 የካርድ ቁጥሮች ከአድሚን ገጽ (admin.html) ጋር አንድ ደንብ — ሁለቱም ገጾች ተመሳሳይ ቁጥር ያሳያሉ */
