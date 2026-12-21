@@ -10807,7 +10807,7 @@ ${locationLine}
             const fmt = (t) => { try { return new Date(Number(t)).toLocaleString('am-ET'); } catch (e) { return ''; } };
             box.innerHTML = list.slice().sort((a, b) => ((Number(b.conductAgreedVersion) || 0) >= v) - ((Number(a.conductAgreedVersion) || 0) >= v) || String(a.name || '').localeCompare(String(b.name || ''))).map(s => {
                 const ok = (Number(s.conductAgreedVersion) || 0) >= v;
-                return `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 2px; border-bottom:1px dashed var(--border-light);"><span>${ok ? '🤝' : '⏳'} ${escHtml(s.name || s.id)} <span class="text-muted">(${escHtml(s.role || '')})</span></span><span class="text-muted">${ok ? escHtml(fmt(s.conductAgreedAt)) : 'ገና አልተስማማም'}</span></div>`;
+                return `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 2px; border-bottom:1px dashed var(--border-light);"><span>${ok ? '🤝' : '⏳'} ${escHtml(s.name || s.id)} <span class="text-muted">${escHtml(opsRoleLabel(s))}</span></span><span class="text-muted">${ok ? escHtml(fmt(s.conductAgreedAt)) : 'ገና አልተስማማም'}</span></div>`;
             }).join('') || '<div class="text-muted">ሰራተኛ የለም</div>';
         }
         function listenConductSettings() {
