@@ -3,6 +3,9 @@
   const ms = v => !v ? 0 : v.toMillis ? v.toMillis() : v.seconds ? v.seconds * 1000 : +new Date(v) || 0;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const g = id => document.getElementById(id);
+  const CORRECTION_MONTHS = 6;   // እርማት የሚጠየቅበት የጊዜ ገደብ (ወር)
+  // ሪፖርት ከጸደቀ በኋላ technician ባዶ ይሆናል — የሰራው ሰው በ workedBy ነው
+  const techOf = o => o.technician || o.workedBy || '';
 
   // ታሪክ ከምዝገባ ጀምሮ (የቆዩ ስራዎችም ካሉት ቀኖች ይዘጋጃል)
   window.heHistory = function (o) {
@@ -10,7 +13,7 @@
     const add = (t, text, by) => { if (ms(t)) h.push({ t: ms(t), text, by: by || '' }); };
     add(o.createdAt, '📝 ትዕዛዙ ተመዘገበ', o.createdByName);
     add(o.assignedAt, '📋 ለ ' + (o.technician || '—') + ' ተመደበ');
-    if (o.status === 'Completed' && !(o.history || []).some(x => /✅/.test(x.text))) add(o.completedAt, '✅ ተጠናቋል', o.technician);
+    if (o.status === 'Completed' && !(o.history || []).some(x => /✅/.test(x.text))) add(o.completedAt, '✅ ተጠናቋል', o.technician || o.workedBy);
     (o.history || []).forEach(x => add(x.t, x.text, x.by));
     return h.sort((a, b) => a.t - b.t);
   };
@@ -26,17 +29,28 @@
         if (fieldId !== 'opSearch') return;
         const box = g('opSearchInfo'); const res = await lookupPhoneHistory(key);
         if (!box) return;
-        const blocks = box.querySelectorAll('.po');
-        // ያልተጠናቀቁ ስራዎች — በተኑ በስራው ካርድ ውስጥ
-        res.open.slice(0, 5).forEach((o, n) => { if (blocks[n]) blocks[n].appendChild(corBtn(o)); });
-        // የተጠናቀቁ ሁሉ (በአጠናቅ የተመዘገቡ እርማት/ተጨማሪ ስራዎችም ጭምር)
         const all = await findByPhone(key);
-        all.filter(o => o.status === 'Completed').forEach(o => {
+        if (!all.length) return;
+        all.filter(o => !res.open.some(x => x.id === o.id)).forEach(o => {   // ክፍት ስራዎች ከላይ በካርድ ይታያሉ
           const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:6px 0';
-          row.innerHTML = `✅ ${esc(o.appliance || '—')} · ${esc(o.technician || '—')} `;
-          row.appendChild(corBtn(o, all.some(x => x.id === 'corr_' + o.id))); box.appendChild(row);
+          row.textContent = `${o.status === 'Completed' ? '✅' : '⏳'} ${o.appliance || '—'} · ${techOf(o) || '—'}`;
+          box.appendChild(row);
         });
+        const picks = onePerItem(all);
+        if (picks.length) box.appendChild(corOne(picks));
       };
+    }
+    // እርማት የሚጠየቀው ለተጠናቀቀ ስራ ብቻ፦ ለአንድ ዕቃ የቅርብ ጊዜው የተጠናቀቀ ስራ ይመረጣል
+    function onePerItem(all) {
+      const kind = o => { const a = String(o.appliance || '').toLowerCase().replace(/\(.*?\)/g, '').trim();
+        const m = [['fridge', /fridge|refrig|ፍሪጅ|ማቀዝቀዣ/], ['washer', /wash|ማጠቢያ/], ['tv', /tv|televi|ቴሌቪ/], ['oven', /oven|ኦቭን|ምድጃ/], ['boiler', /boiler|ቦይለር/]].find(x => x[1].test(a));
+        return m ? m[0] : a; };
+      const when = o => ms(o.completedAt || o.heldCompletedAt || o.createdAt);
+      const limit = new Date(); limit.setMonth(limit.getMonth() - CORRECTION_MONTHS);
+      const inTime = o => !when(o) || when(o) >= +limit;   // ቀን የሌለው የቆየ መዝገብ አይከለከልም
+      const best = {};
+      all.filter(o => o.status === 'Completed' && inTime(o)).forEach(o => { const k = kind(o); if (!best[k] || when(o) > when(best[k])) best[k] = o; });
+      return Object.values(best).sort((a, b) => when(b) - when(a)).map(o => ({ o, asked: all.some(x => kind(x) === kind(o) && ((x.orderType === 'correction' && !x.workTag && x.status !== 'Completed') || (x.status === 'Completed' && all.some(y => y.id === 'corr_' + x.id && y.status !== 'Completed')))) }));
     }
     async function findByPhone(raw) {
       const d = String(raw).replace(/\D/g, '').slice(-9), found = {};
@@ -49,29 +63,50 @@
     function corBtn(o, asked) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary';
       b.style.cssText = 'display:block;width:100%;margin-top:8px;padding:10px;background:#D97706;color:#fff';
-      b.disabled = !!asked || (o.orderType === 'correction' && o.status !== 'Completed');
+      b.disabled = !!asked;
       b.textContent = b.disabled ? 'እርማት ተጠይቋል' : '🛠️ እርማት ጠይቅ';
       b.onclick = () => ask(o, b);
       return b;
     }
-    async function ask(o, btn) {
+    // 🛠️ ሁልጊዜ አንድ በተን ብቻ፦ ከአንድ በላይ ዕቃ ካለ መጀመሪያ ዕቃው ይመረጣል
+    function corOne(picks) {
+      const wrap = document.createElement('div');
+      const btns = picks.map(p => corUnit(p.o, p.asked));
+      if (picks.length === 1) { wrap.appendChild(btns[0]); return wrap; }
+      const sel = document.createElement('select'); sel.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px';
+      picks.forEach(({ o }, i) => sel.add(new Option(`${o.appliance || '—'} · ${techOf(o) || 'ያልተመደበ'}`, i)));
+      const slot = document.createElement('div'); slot.appendChild(btns[0]);
+      sel.onchange = () => slot.replaceChildren(btns[sel.value]);
+      wrap.append(sel, slot);
+      return wrap;
+    }
+    // 👷 ለመጨረሻ ጊዜ ያጠናቀቀው ሰራተኛ ይጠቆማል፤ አድሚን ሌላ መምረጥ ይችላል። ኦፕሬተር መመደብ አይችልም — ጥቆማውን ብቻ ያያል
+    function corUnit(o, asked) {
+      const b = corBtn(o, asked), last = techOf(o);
+      if (b.disabled) return b;
+      const box = document.createElement('div');
+      const label = document.createElement('div'); label.style.cssText = 'margin-top:8px;font-size:.85rem';
+      box.appendChild(label);
+      if (g('opSearch') || typeof assignOrder !== 'function' || typeof techOptionsHtml !== 'function') {
+        if (!last) return b;
+        label.textContent = '👷 የመጨረሻ ያጠናቀቀው፦ ' + last;
+      } else {
+        label.textContent = '👷 የሚመደብ ሰራተኛ' + (last ? ' (የመጨረሻ ያጠናቀቀው፦ ' + last + ')' : '');
+        const sel = document.createElement('select'); sel.style.cssText = 'display:block;width:100%;padding:8px';
+        sel.innerHTML = '<option value="">— አሁን አልመድብም —</option>' + techOptionsHtml();
+        if (Array.from(sel.options).some(x => x.value === last)) sel.value = last;
+        b.onclick = () => ask(o, b, sel.value);
+        box.appendChild(sel);
+      }
+      box.appendChild(b);
+      return box;
+    }
+    async function ask(o, btn, tech) {
       btn.disabled = true;
       const isOp = !!g('opSearch');
       const who = isOp ? me : { name: typeof admWho === 'function' ? admWho() : 'አድሚን', id: '' };
       try {
-        if (o.status !== 'Completed') {   // ያልተጠናቀቀ ስራ → ራሱ ወደ እርማት ይቀየራል (አዲስ አይፈጠርም)
-          const patch = {
-            orderType: 'correction', orderTypeLabel: '🛠️ እርማት', needsAdminAssign: o.status !== 'Assigned', urgent: false,
-            correctionTechnician: o.technician || o.previousTechnician || '',
-            history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: who.name, text: '🛠️ እርማት ተጠየቀ' })
-          };
-          if (!['Pending', 'Assigned'].includes(o.status)) { patch.status = 'Pending'; patch.onHold = false; }
-          await db.collection('orders').doc(o.id).update(patch);
-          o.orderType = 'correction';
-          btn.textContent = '✅ ወደ እርማት ካርድ ገብቷል';
-          try { hePushNotify(['admins'], '🛠️ እርማት ጥያቄ', (o.fullName || '') + ' — ' + (o.appliance || '')); } catch (e) {}
-          return;
-        }
+        if (o.status !== 'Completed') return;   // አዲስ/ያልተጠናቀቀ ስራ እርማት አይጠየቅበትም
         const id = 'corr_' + o.id, ref = db.collection('orders').doc(id);   // አንድ ስራ = አንድ እርማት (ድርብ አይፈጠርም)
         const old = await ref.get();
         if (old.exists) { btn.textContent = 'እርማት ቀድሞ ተጠይቋል'; return; }
@@ -88,13 +123,20 @@
         hist.push({ t: Date.now(), by: who.name, text: '🛠️ እርማት ተጠየቀ' });
         Object.assign(n, {
           orderType: 'correction', orderTypeLabel: '🛠️ እርማት', status: 'Pending', needsAdminAssign: true,
-          correctionOf: o.id, correctionTechnician: o.technician || '', problem: 'እርማት ጥያቄ',
+          correctionOf: o.id, correctionTechnician: techOf(o), problem: 'እርማት ጥያቄ',
           source: 'phone_admin', createdBy: isOp ? 'operator' : 'admin', createdById: who.id || '', createdByName: who.name,
           createdAt: new Date(), history: hist.map(x => ({ t: x.t, by: x.by, text: x.text }))
         });
         await ref.set(n);
         btn.textContent = '✅ ወደ አድሚን ተልኳል';
         try { hePushNotify(['admins'], '🛠️ እርማት ጥያቄ', n.fullName + ' — ' + n.appliance); } catch (e) {}
+        if (tech) {   // ያሉት የመመደቢያ ፍተሻዎች (እግድ፣ ዋርኒግ...) በ assignOrder ይሰራሉ
+          try {
+            await assignOrder(id, tech);
+            const a = (await ref.get()).data() || {};
+            btn.textContent = a.status === 'Assigned' || a.scheduledTechnician ? '✅ ለ ' + tech + ' ተመድቧል' : '✅ ተጠይቋል — ገና አልተመደበም';
+          } catch (e) { console.warn(e); btn.textContent = '✅ ተጠይቋል — ገና አልተመደበም'; }
+        }
       } catch (e) { console.warn(e); btn.disabled = false; alert('አልተላከም — እንደገና ይሞክሩ'); }
     }
 
@@ -115,11 +157,14 @@
         try { done = await findByPhone(d); }
         catch (e) { console.warn(e); res.textContent = '❌ ፍለጋው አልተሳካም — እንደገና ይሞክሩ'; return; }
         res.textContent = done.length ? '' : 'ስራ አልተገኘም';
+        if (!done.length) return;
         done.forEach(o => {
           const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;padding:8px 0';
-          row.innerHTML = `${o.status === 'Completed' ? '✅' : '⏳'} ${esc(o.fullName || '—')} · ${esc(o.appliance || '—')} · ${esc(o.technician || 'ያልተመደበ')} ${window.heHistoryHtml(o)}`;
-          row.appendChild(corBtn(o, done.some(x => x.id === 'corr_' + o.id))); res.appendChild(row);
+          row.innerHTML = `${o.status === 'Completed' ? '✅' : '⏳'} ${esc(o.fullName || '—')} · ${esc(o.appliance || '—')} · ${esc(techOf(o) || 'ያልተመደበ')} ${window.heHistoryHtml(o)}`;
+          res.appendChild(row);
         });
+        const picks = onePerItem(done);
+        if (picks.length) res.appendChild(corOne(picks));
       };
     }
 
@@ -187,6 +232,26 @@
       g('corSend').disabled = false;
     };
   });
+})();
+
+/* 👷 በአድሚን መመደቢያ ዝርዝር ላይ የእርማት ስራ የመጨረሻ ሰሪ ቀድሞ ይመረጣል (መቀየር ይቻላል) */
+(function () {
+  const chosen = {};   // ሰው የመረጠው ዝርዝሩ ሲታደስ እንዳይጠፋ
+  const Q = 'select.dashAssignSelect[data-id], select.assignSelect[data-id]';
+  document.addEventListener('change', e => { if (e.target.matches && e.target.matches(Q)) chosen[e.target.dataset.id] = e.target.value; }, true);
+  const fill = () => {
+    let orders = [];
+    try { orders = allOrders; } catch (e) { return; }
+    document.querySelectorAll(Q).forEach(sel => {
+      if (sel.value) return;
+      const id = sel.dataset.id, o = orders.find(x => x.id === id);
+      if (!o || o.orderType !== 'correction' || o.status !== 'Pending') return;
+      const want = id in chosen ? chosen[id] : o.correctionTechnician;
+      if (want && Array.from(sel.options).some(x => x.value === want)) sel.value = want;
+    });
+  };
+  let timer;
+  new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(fill, 150); }).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
 /* ⭐ VIP — ስራው እስኪጠናቀቅ ልዩ ቀለም + ታሪክ */
