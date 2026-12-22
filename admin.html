@@ -7752,7 +7752,7 @@ document.addEventListener('focusout', function (e) {
             const list = document.getElementById('dashApptList');
             const badge = document.getElementById('dashApptBadge');
             if (!card || !list) return;
-            const items = (allOrders || []).filter(admIsFutureAppt)
+            const items = (allOrders || []).filter(o => admIsFutureAppt(o) && !admIsPrice(o))   // 🤝 ዋጋ የተስማማ በራሱ ካርድ ብቻ
                 .map(o => ({ o, d: (o.status === 'Pending' ? (schedApptDate(o) || (admIsHeldForSchedule(o) ? schedKeyToDate(String(o.scheduledReleaseDate).slice(0, 10)) : null)) : (schedKeyToDate(o.appointmentDate) || schedKeyToDate(o.rescheduledDate))) }))
                 .sort((a, b) => a.d - b.d);
             if (badge) badge.textContent = items.length;
