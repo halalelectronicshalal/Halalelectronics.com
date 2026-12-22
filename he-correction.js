@@ -32,6 +32,8 @@
         await orig.apply(this, arguments);
         const box = g('opSearchInfo'); const res = await lookupPhoneHistory(key);
         if (!box) return;
+        if (my !== seq) return;
+        oneCard(box, res.open);
         const all = await findByPhone(key);
         if (my !== seq || !all.length) return;
         const picks = onePerItem(all);
@@ -46,6 +48,21 @@
         card.append(info, corOne(picks, show));
         box.appendChild(card); show(0);
       };
+    }
+    // 🗂️ አንድ ካርድ ብቻ፦ በቴክኒሻን እጅ ያለው (ከሌለ የቅርብ ጊዜው) ይታያል፤ ሌሎቹ በአንድ መስመር ስር ይደበቃሉ
+    function oneCard(box, open) {
+      const cards = Array.from(box.querySelectorAll('.po'));
+      if (cards.length < 2) return;
+      const rank = o => (o.technician && !o.returnedToAdminAt && !o.returnedAt ? 1e15 : 0) + ms(o.createdAt);
+      let best = 0;
+      open.forEach((o, i) => { if (i < cards.length && rank(o) > rank(open[best])) best = i; });
+      const more = document.createElement('details');
+      const sum = document.createElement('summary'); sum.style.cssText = 'margin-top:8px;cursor:pointer';
+      sum.textContent = '➕ ሌሎች ክፍት ስራዎች (' + (cards.length - 1) + ')';
+      more.appendChild(sum);
+      cards[0].before(cards[best]);
+      cards[best].after(more);
+      cards.forEach((c, i) => { if (i !== best) more.appendChild(c); });
     }
     // የተጠናቀቀ ስራ ካርድ፦ መረጃ + ለደንበኛው የሚነገር + «ላክ»
     function doneCard(el, o, res) {
