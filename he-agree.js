@@ -17,6 +17,28 @@
 
   // ዳታቤዙ (rules) መጻፍ ከከለከለ ሰራተኛው እንዳይቆም — ስምምነቱ በዚህ ስልክ ላይ ይታወሳል
   function localOk(id) { try { return Number(localStorage.getItem('he_conduct_' + id)) || 0; } catch (e) { return 0; } }
+  // 🖥️ Firestore ሩልስ ከከለከለ በ Worker በኩል ይመዘገባል — አድሚን እንዲያየው፣ በሌላ ስልክም እንዳይጠየቅ
+  function saveViaWorker(id, v) {
+    var token = null;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('he_session_') !== 0) continue;
+        var s = JSON.parse(localStorage.getItem(k) || 'null');
+        if (s && s.token && s.staff && String(s.staff.id) === id && s.exp * 1000 > Date.now()) { token = s.token; break; }
+      }
+    } catch (e) {}
+    if (!token) return Promise.resolve(false);
+    return fetch('https://halalelectronics.ashenafi6275.workers.dev/acceptConduct', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ version: v })
+    }).then(function (r) { return r.json(); }).then(function (r) { return !!(r && r.ok); }).catch(function () { return false; });
+  }
+  var synced = '';   // በዚህ ስልክ ብቻ የቀረ ስምምነት ወደ ዳታቤዝ አንዴ እንደገና ይላካል
+  function syncLocal() {
+    var v = localOk(curId), key = curId + '|' + v;
+    if (!v || !me || (Number(me.conductAgreedVersion) || 0) >= v || synced === key) return;
+    synced = key; saveViaWorker(curId, v);
+  }
   function sessionId() {
     try {
       for (var i = 0; i < localStorage.length; i++) {
@@ -156,22 +178,24 @@
           if (me) me.conductAgreedVersion = v;
           hide();
         }).catch(function (e) {
-          busy = false;
-          if (/permission/i.test(String(e && (e.code || e.message)))) {
-            console.warn('conduct agreement not saved to database', e);
-            try { localStorage.setItem('he_conduct_' + curId, String(v)); } catch (x) {}
-            if (me) me.conductAgreedVersion = v;
-            hide(); return;
-          }
-          msg.style.color = '#fca5a5';
-          msg.textContent = '❌ አልተመዘገበም — በይነመረብዎን ያረጋግጡና እንደገና ይሞክሩ';
-          paint();
+          var id = curId;
+          saveViaWorker(id, v).then(function (saved) {
+            busy = false;
+            if (saved || /permission/i.test(String(e && (e.code || e.message)))) {
+              if (!saved) { try { localStorage.setItem('he_conduct_' + id, String(v)); } catch (x) {} synced = id + '|' + v; }
+              if (me) me.conductAgreedVersion = v;
+              hide(); return;
+            }
+            msg.style.color = '#fca5a5';
+            msg.textContent = '❌ አልተመዘገበም — በይነመረብዎን ያረጋግጡና እንደገና ይሞክሩ';
+            paint();
+          });
         });
       } catch (e) { busy = false; msg.textContent = '❌ እንደገና ይሞክሩ'; paint(); }
     };
   }
 
-  function apply() { if (needAgree()) show(); else hide(); }
+  function apply() { if (curId && me) syncLocal(); if (needAgree()) show(); else hide(); }
 
   function stop() {
     try { if (unsubStaff) unsubStaff(); } catch (e) {} try { if (unsubCfg) unsubCfg(); } catch (e) {}
