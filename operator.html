@@ -797,6 +797,7 @@ async function notifyTechForOpen(fieldId, orderId) {
   const extra = (($('pt_' + k) || {}).value || '').trim();
   const text = '📞 ' + reason + (extra ? ' — ' + extra : '');
   const dest = jobDest(o);
+  const sk = sentKey(orderId, text); if (alreadySent(sk)) return;
   const btn = $('pn_' + k); if (btn) btn.disabled = true;
   let delivered = false;
   try {
@@ -834,8 +835,8 @@ async function notifyTechForOpen(fieldId, orderId) {
     if (delivered) {
       toast('✅ መልእክቱ ' + dest.label.replace(' ላክ', '').replace(/^ለ/, 'ለ') + ' ተልኳል (አዲስ ትዕዛዝ አልተፈጠረም)');
       if (btn) btn.textContent = '✅ ተልኳል';
-    } else { toast('❌ መልእክት መላክ አልተቻለም'); if (btn) btn.disabled = false; }
-  } catch (ex) { toast('❌ ' + ex.message); if (btn) btn.disabled = false; }
+    } else { notSent(sk); toast('❌ መልእክት መላክ አልተቻለም'); if (btn) btn.disabled = false; }
+  } catch (ex) { notSent(sk); toast('❌ ' + ex.message); if (btn) btn.disabled = false; }
 }
 function phoneInfoReset(pfx) {
   ['Phone', 'AltPhone'].forEach(k => { const b = $(pfx + k + 'Info'); if (b) { b.style.display = 'none'; b.innerHTML = ''; } delete _plCache[pfx + k]; });
@@ -1070,10 +1071,21 @@ async function markUrgent(id, on) {
 }
 function openNote(id) { openNoteId = id; renderJobs(); const t = $('noteTxt_' + id); if (t) t.focus(); }
 function closeNote() { openNoteId = null; renderJobs(); }
+// 🔁 ተመሳሳይ መልእክት ደጋግሞ እንዳይላክ (ለ10 ደቂቃ) — ገጹ ቢታደስም ይታወሳል
+const SENT_WINDOW = 10 * 60 * 1000, sentNow = {};
+function sentKey(id, text) { return 'he_sent_' + id + '_' + text.trim().toLowerCase().replace(/\s+/g, ' '); }
+function alreadySent(k) {
+    let t = sentNow[k] || 0; try { t = t || Number(localStorage.getItem(k)) || 0; } catch (e) {}
+    if (Date.now() - t < SENT_WINDOW) { toast('ℹ️ ይህ መልእክት ቀድሞ ተልኳል'); return true; }
+    sentNow[k] = Date.now(); try { localStorage.setItem(k, String(sentNow[k])); } catch (e) {}
+    return false;
+}
+function notSent(k) { delete sentNow[k]; try { localStorage.removeItem(k); } catch (e) {} }
 async function saveNote(id) {
   const t = $('noteTxt_' + id); const text = t ? t.value.trim() : '';
   if (!text) { toast('መልእክት ይጻፉ'); return; }
   const o = myOrders.find(x => x.id === id); if (!o) return;
+  const sk = sentKey(id, text); if (alreadySent(sk)) return;
   const btn = $('noteBtn_' + id); if (btn) btn.disabled = true;
   try {
     await authReady;
@@ -1098,7 +1110,7 @@ async function saveNote(id) {
     } catch (e) { console.warn('telegram failed', e); }
     openNoteId = null;
     toast(o.technician ? '✅ መልእክቱ ለ' + o.technician + ' እና ለአድሚን ተልኳል' : '✅ መልእክቱ ወደ አድሚን ተልኳል');
-  } catch (ex) { toast('❌ ' + (ex.code === 'permission-denied' ? 'ፈቃድ የለም (Firestore rules ይመልከቱ)' : ex.message)); if (btn) btn.disabled = false; }
+  } catch (ex) { notSent(sk); toast('❌ ' + (ex.code === 'permission-denied' ? 'ፈቃድ የለም (Firestore rules ይመልከቱ)' : ex.message)); if (btn) btn.disabled = false; }
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#jobFilters button'); if (b) { jobFilter = b.dataset.f; renderJobs(); } });
 
