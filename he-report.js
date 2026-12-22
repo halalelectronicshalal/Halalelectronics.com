@@ -1,0 +1,43 @@
+/* 📤 ዕለታዊ ሪፖርት — ሁኔታ ማያ እና በእጅ መላኪያ (አድሚን) */
+document.addEventListener('DOMContentLoaded', function () {
+  const tab = document.getElementById('tab-settings');   // ⚙️ ቅንብሮች → ከታች
+  if (!tab || typeof callWorker !== 'function') return;
+  const box = document.createElement('div');
+  box.style.cssText = 'margin:10px 0;padding:12px;border:1px solid #ccc;border-radius:12px';
+  const btn = (text, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text; b.style.cssText = 'display:block;width:100%;margin-top:6px;padding:10px';
+    b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { out.textContent = '❌ ' + (e.message || e); } b.disabled = false; };
+    return b;
+  };
+  const out = document.createElement('div'); out.style.cssText = 'margin-top:8px;white-space:pre-wrap;font-size:.85rem';
+  let pw = '';   // በማህደረ ትውስታ ብቻ
+  const ask = () => pw || (pw = prompt('የአድሚን ይለፍ ቃል') || '');
+  const call = async (name, body) => {
+    if (!ask()) throw new Error('ይለፍ ቃል ያስፈልጋል');
+    const r = await callWorker(name, Object.assign({ password: pw }, body));
+    if (!r || r.ok === false || r.error) { if (!r || !r.days) pw = ''; throw new Error((r && r.error) || 'አልተሳካም'); }
+    return r;
+  };
+  async function check() {
+    out.textContent = '⏳ እያጣራ ነው…';
+    const r = await call('autoReportHealth', { days: 4 });
+    out.textContent = 'የመጨረሻ ራስ-ሰር ሩጫ፦ ' + JSON.stringify(r.lastRun || 'የለም').slice(0, 700);
+    (r.days || []).forEach(d => {
+      const row = document.createElement('div'); row.style.cssText = 'border-top:1px solid #ddd;margin-top:8px;padding-top:6px';
+      row.textContent = `${d.label || d.date}፦ ሪፖርት ${d.reports}፣ የጸደቀ ${d.approved}፣ የሚጠብቅ ${d.pending}\nቴሌግራም፦ ${d.telegramSentAt ? '✅' : '❌'}  ሺት፦ ${d.sheetMark ? '✅' : '❌'}\n${d.verdict || ''}`;
+      row.appendChild(btn('📤 ይህን ቀን አሁን ላክ', async () => {
+        const note = document.createElement('div'); note.textContent = '⏳ እየላከ ነው…'; row.appendChild(note);
+        try {
+          const s = await call('runAutoReport', { date: d.date, kinds: ['daily'], dryRun: false });
+          note.textContent = (s.results || []).map(x => x.error ? '❌ ' + x.error
+            : x.sheet && x.sheet.ok === false ? '❌ ' + x.sheet.error
+            : x.skipped ? 'ℹ️ ' + x.skipped : '✅ ተልኳል').join('\n') || 'ምንም የሚላክ አልተገኘም';
+        } catch (e) { note.textContent = '❌ ' + (e.message || e); }
+      }));
+      out.appendChild(row);
+    });
+  }
+  box.append(btn('📤 ሪፖርት Push (አስቸኳይ ሲሆን በእጅ ላክ)', check), out);
+  tab.appendChild(box);
+});
