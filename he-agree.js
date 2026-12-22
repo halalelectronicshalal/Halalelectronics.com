@@ -15,6 +15,8 @@
   var overlay = null, shownKey = '', ticker = null, busy = false;
   var MIN_GAP_MS = 3000;   // በእያንዳንዱ ✅ መካከል ዝቅተኛ የንባብ ጊዜ (3 ሰከንድ)
 
+  // ዳታቤዙ (rules) መጻፍ ከከለከለ ሰራተኛው እንዳይቆም — ስምምነቱ በዚህ ስልክ ላይ ይታወሳል
+  function localOk(id) { try { return Number(localStorage.getItem('he_conduct_' + id)) || 0; } catch (e) { return 0; } }
   function sessionId() {
     try {
       for (var i = 0; i < localStorage.length; i++) {
@@ -43,7 +45,7 @@
     if (!me) return false;                                               // የሰራተኛ መዝገብ የለም
     if ((Number(cfg.showAt) || 0) > Date.now()) return false;            // አድሚን ባስቀመጠው ሰዓት ገና አልደረሰም
     var v = Number(cfg.version) || 1;
-    return (Number(me.conductAgreedVersion) || 0) < v;
+    return Math.max(Number(me.conductAgreedVersion) || 0, localOk(curId)) < v;
   }
 
   // ጽሁፉን ወደ መስመሮች ይከፍላል፦ title / head / sub / lead / clause(✅ ያለው) / gap
@@ -154,7 +156,14 @@
           if (me) me.conductAgreedVersion = v;
           hide();
         }).catch(function (e) {
-          busy = false; msg.style.color = '#fca5a5';
+          busy = false;
+          if (/permission/i.test(String(e && (e.code || e.message)))) {
+            console.warn('conduct agreement not saved to database', e);
+            try { localStorage.setItem('he_conduct_' + curId, String(v)); } catch (x) {}
+            if (me) me.conductAgreedVersion = v;
+            hide(); return;
+          }
+          msg.style.color = '#fca5a5';
           msg.textContent = '❌ አልተመዘገበም — በይነመረብዎን ያረጋግጡና እንደገና ይሞክሩ';
           paint();
         });
