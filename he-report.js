@@ -29,10 +29,19 @@ document.addEventListener('DOMContentLoaded', function () {
       row.appendChild(btn('📤 ይህን ቀን አሁን ላክ', async () => {
         const note = document.createElement('div'); note.textContent = '⏳ እየላከ ነው…'; row.appendChild(note);
         try {
-          const s = await call('runAutoReport', { date: d.date, kinds: ['daily'], dryRun: false });
-          note.textContent = (s.results || []).map(x => x.error ? '❌ ' + x.error
+          const run = (date, extra) => call('runAutoReport', Object.assign({ date: date, kinds: ['daily'], dryRun: false }, extra));
+          const s = await run(d.date);
+          const lines = (s.results || []).map(x => (x.error ? '❌ ' + x.error
             : x.sheet && x.sheet.ok === false ? '❌ ' + x.sheet.error
-            : x.skipped ? 'ℹ️ ' + x.skipped : '✅ ተልኳል').join('\n') || 'ምንም የሚላክ አልተገኘም';
+            : x.sheet && x.sheet.ok ? '✅ ሺት ተጽፏል' : 'ℹ️ ሺት አልተጻፈም') + (x.skipped ? '፣ ' + x.skipped : ''));
+          // ሉሁ እስከተላከው ቀን ብቻ ይጻፋል → የቆየ ቀን ከተላከ የቅርቡ ቀን እንዳይጠፋ ደግሞ ይጻፋል
+          const latest = r.days.map(x => x.date).sort().pop();
+          if (d.date !== latest) {
+            const t = await run(latest, { sheetOnly: true });
+            const bad = (t.results || []).find(x => x.error || (x.sheet && x.sheet.ok === false));
+            lines.push(bad ? '❌ የቅርቡ ቀን ሺት፦ ' + (bad.error || bad.sheet.error) : '✅ ሺቱ እስከ ቅርቡ ቀን ታድሷል');
+          }
+          note.textContent = lines.join('\n') || 'ምንም የሚላክ አልተገኘም';
         } catch (e) { note.textContent = '❌ ' + (e.message || e); }
       }));
       out.appendChild(row);
