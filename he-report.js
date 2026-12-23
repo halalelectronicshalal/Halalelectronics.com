@@ -48,5 +48,15 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   box.append(btn('📤 ሪፖርት Push (አስቸኳይ ሲሆን በእጅ ላክ)', check), out);
+  // 📚 ሺት ወደ ቆየ ስሪት ከተመለሰ፦ የጎደሉ የ«አዲስ ደንበኞች» ረድፎችን እንደገና ላክ (ድርብ አይገባም)
+  const note = document.createElement('div'); note.style.cssText = 'margin-top:8px;font-size:.85rem';
+  box.append(btn('📚 የጎደሉ «አዲስ ደንበኞች» ወደ ሺት ላክ', async () => {
+    note.textContent = '⏳ እየላከ ነው… (ጥቂት ደቂቃ ሊወስድ ይችላል)';
+    try {
+      const r = await callWorker('backfillNewCustomers', {});
+      note.textContent = r && r.ok ? `✅ ${r.added} ረድፍ ተጨመረ (ከ ${r.total} የተፈተሹ)`
+        : '❌ ' + ((r && (r.error || r.skipped)) || 'አልተሳካም') + (r && r.added ? ` — ${r.added} ተጨምሯል` : '');
+    } catch (e) { note.textContent = '❌ ' + (e.message || e); }
+  }), note);
   tab.appendChild(box);
 });
