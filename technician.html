@@ -10564,7 +10564,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             try {
                 const d = (o.completedAt && o.completedAt.toDate ? o.completedAt.toDate() : null) || (o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null);
                 if (!d) return false;
-                const ck = getBizDateKey(d), cm = d.getTime();
+                const ck = techReportDayKey(o), cm = d.getTime();
                 return (techSentReports || []).some(r => {
                     if (!r || r.approved !== true || String(r.dateKey || '').slice(0, 10) !== ck) return false;
                     const sm = r.submittedAt && r.submittedAt.toDate ? r.submittedAt.toDate().getTime() : 0;
@@ -10685,7 +10685,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const days = (b && b.missingDays) || [];
             const lines = days.map(k => { let t = k; try { t = formatEthDate(new Date(k + 'T12:00:00'), true); } catch (e) {} return '• ' + t; });
             const jobDays = {};
-            ((b && b.unreported) || []).forEach(o => { const d = (o.completedAt && o.completedAt.toDate ? o.completedAt.toDate() : (o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null)); if (d) jobDays[getBizDateKey(d)] = (jobDays[getBizDateKey(d)] || 0) + 1; });
+            ((b && b.unreported) || []).forEach(o => { const d = (o.completedAt && o.completedAt.toDate ? o.completedAt.toDate() : (o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null)); const rk = techReportDayKey(o); if (rk) jobDays[rk] = (jobDays[rk] || 0) + 1; });
             const jl = Object.keys(jobDays).sort().filter(k => !days.includes(k)).map(k => { let t = k; try { t = formatEthDate(new Date(k + 'T12:00:00'), true); } catch (e) {} return '• ' + t + ' — ' + jobDays[k] + ' ያደረ ስራ ሪፖርት አልተደረገም'; });
             return lines.concat(jl).join('\n');
         }
@@ -10693,7 +10693,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         function techMissingDatesShort(b) {
             try {
                 const keys = new Set((b && b.missingDays) || []);
-                ((b && b.unreported) || []).forEach(o => { const d = (o.completedAt && o.completedAt.toDate ? o.completedAt.toDate() : (o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null)); if (d) keys.add(getBizDateKey(d)); });
+                ((b && b.unreported) || []).forEach(o => { const d = (o.completedAt && o.completedAt.toDate ? o.completedAt.toDate() : (o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null)); const rk = techReportDayKey(o); if (rk) keys.add(rk); });
                 return [...keys].sort().map(k => { try { return formatEthDate(new Date(k + 'T12:00:00'), false); } catch (e) { return k; } }).join('፣ ');
             } catch (e) { return ''; }
         }
@@ -12341,6 +12341,7 @@ function techPurchClear(p) { window._purchNone[p] = false; window._purch[p] = []
                 workTag: x.def.tag,
                 workTagLabel: label,
                 ...(x.rootId ? { rootId: x.rootId, jobCode: x.rootId.substring(0, 8) } : {}),
+                ...(x.reportDay ? { reportDay: x.reportDay } : {}),
                 completionOption: 'done',
                 source: 'technician_extra',
                 createdByName: technicianName,
@@ -12524,7 +12525,7 @@ function techPurchClear(p) { window._purchNone[p] = false; window._purch[p] = []
                     } catch (e) { console.warn('close tx failed, falling back to queued update', e); }
                 }
                 // 🛠️ እርማት፦ የሪፖርት መዝገቡ የመጀመሪያውን የስራ ኮድ ይወርሳል
-                if (_closeAssignedExtra === 'correction') activeExtras.forEach(x => { if (x.def.tag === 'correction') x.rootId = heJobRoot(_jobOrder); });
+                if (_closeAssignedExtra === 'correction') activeExtras.forEach(x => { if (x.def.tag === 'correction') { x.rootId = heJobRoot(_jobOrder); x.reportDay = techReportDayKey(_jobOrder); } });
                 const extraPromises = activeExtras.flatMap(x => techExtraWrites(x, today));
                 // 🔄 የመጀመሪያው ስራ ራሱ ይታደሳል (ዋጋው እና የተጠናቀቀበት ቀን አይነኩም)
                 if (_closeAssignedExtra === 'correction' && _jobOrder.correctionOf) db.collection('orders').doc(_jobOrder.correctionOf).update({
@@ -13795,18 +13796,13 @@ function techPurchClear(p) { window._purchNone[p] = false; window._purch[p] = []
             const reportedSet = techReportedKeysAll(); // ✅ ቀደም ሲል በማንኛውም ሪፖርት የተላኩ ስራዎች እንደገና አይታዩም
             const todayJobsAll = myOrders.filter(o => {
                 if (o.convertedInReportId) return false; // ከተላከ ሪፖርት ውስጥ ወደ አጠናቅ የተቀየረ — ገቢው ቀድሞ በዚያ ሪፖርት ገብቷል
-                // 📌 የስራው ቀን = የተመዘገበበት/የተመደበበት (የመጨረሻው)፤ ዛሬ የተላከ ስራ በትላንት (እሁድ) ሪፖርት ውስጥ አይገባም
-                const createdStr = techOrderDateKey(o) || techDateKeyOf(o.createdAt);
-                const completedStr = o.completedAt ? techDateKeyOf(o.completedAt) : '';
-                // 🌙 ያደረ ስራ በተጠናቀቀበት (የተዘጋበት) ቀን ሪፖርት ብቻ ይገባል — በተመዘገበበት ቀን ሪፖርት ውስጥ አይታይም
-                if ((completedStr || createdStr) !== today) return false;
-                // ✅ በሪፖርቱ ላይ የሚገባው «አጠናቅ» የተባለ (የተጠናቀቀ) ስራ ብቻ ነው፤ ያልተጠናቀቀ (በስራ ላይ/የተመደበ/የተያዘ) ስራ ባለበት ይቆያል።
-                // ብቸኛው ልዩነት፦ ያደረ ሆኖ በ ለ–ረ አማራጭ የተዘጋ ስራ — ሪፖርት እስኪደረግበት «ነጻ ነኝ» ስለሚከለክል ከዝርዝሩ መጥፋት የለበትም።
+                if (techReportDayKey(o) !== today) return false;   // 📌 የተላከበት ቀን
                 if (o.status === 'Completed') return true;
                 try { return !!techIsOvernightClosed(o); } catch (e) { return false; }
             });
 
             const todayJobs = todayJobsAll.filter(o => !reportedSet.has(techJobKey(o)));
+            try { techShowOvernightDays(container, reportedSet); } catch (e) { console.warn(e); }
 
             if (todayJobs.length === 0) {
                 container.innerHTML = techReportDateChosen ? '<p class="text-muted text-center">በዚህ ቀን ያልተላከ የተጠናቀቀ ስራ የለም</p>' : '<p class="text-muted text-center">ዛሬ የተጠናቀቀ ስራ የለም</p>';
@@ -14092,6 +14088,34 @@ function techPurchClear(p) { window._purchNone[p] = false; window._purch[p] = []
         function techOrderDateKey(o) {
             // 📌 ከ techJobBaseKey ጋር አንድ ነው — የተመዘገበበት፣ የተመደበበት፣ የተመለሰበት ወይም የተቀጠረበት የመጨረሻ ቀን
             return techJobBaseKey(o) || '';
+        }
+        // 📌 ስራ ሪፖርት የሚደረገው በተላከበት ቀን ነው — አድሮ ነገ ቢጠናቀቅም የዛሬ ሪፖርት ላይ አይገባም
+        function techReportDayKey(o) {
+            if (o.reportDay) return o.reportDay;   // የእርማት የሂሳብ መዝገብ ዋናውን ስራ ይከተላል
+            const done = techDateKeyOf(o.completedAt || o.createdAt);
+            // ለቴክኒሻኑ የተላከበት (የተመደበበት) ቀን፤ ቀጠሮ ከሆነ ቀጠሮው የደረሰበት ቀን
+            const day = v => { try { return v ? techDateKeyOf(v) : ''; } catch (e) { return ''; } };
+            const appt = String((o.rescheduledFrom && o.rescheduledDate) || o.appointmentDate || '').slice(0, 10);
+            const given = day(o.assignedAt);
+            const sent = o.workTag ? '' : ((given && /^\d{4}-\d{2}-\d{2}$/.test(appt) && appt > given ? appt : given) || day(o.createdAt));
+            return sent && (!done || sent < done) ? sent : done;
+        }
+        // ያደሩ (ገና ሪፖርት ያልተደረጉ) ስራዎች ቀን → በአንድ ንክኪ ወደዚያ ቀን ሪፖርት
+        function techShowOvernightDays(container, reported) {
+            let box = document.getElementById('ovnDays');
+            if (!box) { box = document.createElement('div'); box.id = 'ovnDays'; container.before(box); }
+            box.textContent = '';
+            const shown = techReportDateChosen || getBizDateKey();
+            const days = [...new Set((myOrders || []).filter(o => techIsOvernightClosed(o) && !reported.has(techJobKey(o))).map(techReportDayKey))]
+                .filter(k => k && k !== shown).sort();
+            days.forEach(k => {
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'btn btn-warning btn-block'; b.style.marginBottom = '8px';
+                let t = k; try { t = formatEthDate(new Date(k + 'T12:00:00'), true); } catch (e) {}
+                b.textContent = `🌙 የ ${t} ያደረ ስራ አለ — የዚያን ቀን ሪፖርት ላክ`;
+                b.onclick = () => { const d = document.getElementById('reportDate'); if (d) { d.value = k; techOnReportDateChange(); } };
+                box.appendChild(b);
+            });
         }
         function techIsOvernightOrder(o) {
             const k = techOrderDateKey(o);
