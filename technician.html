@@ -1312,6 +1312,10 @@ window.heEthDay = function (k) {
             flex-wrap: wrap;
         }
         .report-form .dynamic-row:last-child { border-bottom: none; }
+        /* 🧾 ወጪ መስመር፦ ስም እና ብር ሁልጊዜ ጎን ለጎን */
+        .expense-item-row { flex-wrap: nowrap !important; }
+        .expense-item-row .expense-location-input { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
+        .expense-item-row .expense-amount-input { flex: 0 0 100px !important; min-width: 0 !important; width: 100px !important; }
         .report-form .dynamic-row .dynamic-row-label {
             flex: 0 0 auto;
             font-size: 0.85rem;
@@ -2487,16 +2491,18 @@ document.addEventListener('click', function (e) {
                                 <input type="number" id="donePrice" placeholder="ዋጋ ያስገቡ" inputmode="decimal" min="0" />
                             </div>
                             <div class="sub-row te-purch" id="donePurchBox">
-                                <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ — ለዚህ ስራ እቃ ከገዙ)</span></label>
+                                <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:600; font-size:0.75rem; color:var(--emergency,#dc2626);">* ግዴታ</span></label>
                                 <div id="donePurchPanel"></div>
                             </div>
-                            <div class="sub-row">
-                                <label>🧾 ሌላ ወጪ (ለዚህ ስራ የወጣ — ከእቃ ግዢ ውጭ)</label>
-                                <input type="number" id="doneExpense" placeholder="0" inputmode="decimal" min="0" />
-                            </div>
-                            <div class="sub-row">
-                                <label>📍 ወጪው የት / ለምን (አማራጭ)</label>
-                                <input type="text" id="doneExpenseNote" placeholder="ለም: መለዋወጫ፣ ትራንስፖርት" />
+                            <div style="display:flex; gap:8px; align-items:flex-end;">
+                                <div class="sub-row" style="flex:2; min-width:0;">
+                                    <label>📦 የዕቃ ስም / ለምን</label>
+                                    <input type="text" id="doneExpenseNote" placeholder="ለም: ትራንስፖርት" style="width:100%;" />
+                                </div>
+                                <div class="sub-row" style="flex:1; min-width:0;">
+                                    <label>💰 ብር (ሌላ ወጪ)</label>
+                                    <input type="number" id="doneExpense" placeholder="0" inputmode="decimal" min="0" style="width:100%;" />
+                                </div>
                             </div>
                             <div class="sub-row" id="doneAutoIncomeBox" style="background:var(--bg); border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center;">
                                 <span style="font-weight:600;">💵 ገቢ (ዋጋ − ወጪ) — በራሱ ይሰላል</span>
@@ -2536,7 +2542,7 @@ document.addEventListener('click', function (e) {
                                     <input type="number" id="doneRefIncome" placeholder="0" inputmode="decimal" min="0" />
                                 </div>
                                 <div class="sub-row te-purch" id="doneRefPurchBox">
-                                    <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
+                                    <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:600; font-size:0.75rem; color:var(--emergency,#dc2626);">* ግዴታ</span></label>
                                     <div id="doneRefPurchPanel"></div>
                                 </div>
                                 <div class="sub-row">
@@ -2572,7 +2578,7 @@ document.addEventListener('click', function (e) {
                                     <input type="number" id="doneCorIncome" placeholder="0" inputmode="decimal" min="0" />
                                 </div>
                                 <div class="sub-row te-purch" id="doneCorPurchBox">
-                                    <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(አማራጭ)</span></label>
+                                    <label>🛒 የእቃ ግዢ ሁኔታ <span style="font-weight:600; font-size:0.75rem; color:var(--emergency,#dc2626);">* ግዴታ</span></label>
                                     <div id="doneCorPurchPanel"></div>
                                 </div>
                                 <div class="sub-row">
@@ -2628,7 +2634,14 @@ document.addEventListener('click', function (e) {
                                     <label>📝 ለምን ዛሬ አልተሰራም? (ምክንያት) *</label>
                                     <textarea id="anotherDayReason" placeholder="ምክንያቱን ይጻፉ..." maxlength="400"></textarea>
                                 </div>
-                                <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-bottom:6px;">👷 አድሚን ምክንያቱን አይቶ ሲያጸድቅ፣ ቀኑና ሰዓቱ ሲደርስ ይህ ስራ በራሱ ወደ እርስዎ ይመለሳል።</small>
+                                <div class="sub-row">
+                                    <label>🔁 ቀጠሮው ሲደርስ ስራው ወደ ማን ይመለስ?</label>
+                                    <select id="anotherDayDest">
+                                        <option value="me">👷 ወደ እኔ ይመለስ</option>
+                                        <option value="admin">🏢 ወደ አድሚን ይመለስ</option>
+                                    </select>
+                                </div>
+                                <small style="color:var(--text-muted); font-size:0.78rem; display:block; margin-bottom:6px;">አድሚን ምክንያቱን አይቶ ካጸደቀ በኋላ፣ ቀኑና ሰዓቱ ሲደርስ ስራው ወደ መረጡት ይመለሳል።</small>
                                 <button id="submitAnotherDay" type="button" class="btn btn-success btn-block"><i class="fas fa-check"></i> አስገባ</button>
                             </div>
                         </div>
@@ -10255,10 +10268,15 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                 try { row.dataset.purch = JSON.stringify(extra.purchases.map(p => ({ source: p.source || '', name: String(p.name || '').slice(0, 80), qty: Number(p.qty) || 1, total: Number(p.total != null ? p.total : p.price) || 0, ...(p.reason ? { reason: String(p.reason).slice(0, 120) } : {}) }))); } catch (e) {}
             }
             row.innerHTML = `
-                <input type="text" class="expense-location-input" placeholder="🧾 ወጪ ቦታ / ለምን (ለም: ነዳጅ, መለዋወጫ ገበያ)" value="${String(location || '').replace(/"/g, '&quot;')}" />
-                <input type="text" inputmode="decimal" class="expense-amount-input" placeholder="መጠን" style="flex:0 0 110px;" value="${amount || ''}" />
+                <input type="text" class="expense-location-input" placeholder="🧾 ምክንያት (ለም: ነዳጅ)" value="${String(location || '').replace(/"/g, '&quot;')}" />
+                <input type="text" inputmode="decimal" class="expense-amount-input" placeholder="💰 ብር" style="flex:0 0 110px;" value="${amount || ''}" />
                 <button type="button" class="remove-row-btn" title="አስወግድ"><i class="fas fa-times-circle"></i></button>
             `;
+            // ✍️ በእጅ የሚጻፍ ምክንያት ውስጥ ቁጥር አይገባም (ከስራ የመጣ መስመር የስራ ኮድ ስላለው አይነካም)
+            if (!(extra && extra.orderId)) row.querySelector('.expense-location-input').addEventListener('input', function () {
+                const clean = this.value.replace(/[0-9\u1369-\u137C]/g, '');
+                if (clean !== this.value) { const at = Math.max(0, this.selectionStart - (this.value.length - clean.length)); this.value = clean; this.setSelectionRange(at, at); }
+            });
             const amountInput = row.querySelector('.expense-amount-input');
             const amountHandler = function() { sanitizeDecimalInput(this); calcProfit(); };
             amountInput.addEventListener('input', amountHandler);
@@ -11980,7 +11998,16 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         }
         // ለማከማቸት የሚሆን ንጹህ ቅጂ (undefined የለም) — price = የአንዱ ዋጋ ፣ total = ዋጋ × ብዛት
         function techPurchData(p) { return (window._purch[p] || []).map(e => ({ source: e.source, name: e.name, price: Number(e.price) || 0, qty: _pQty(e), total: _pLine(e), ...(e.source === 'halal' ? { itemId: e.itemId || '', variantId: e.variantId || '', custom: !!e.custom } : { reason: e.reason || '' }) })); }
-        function techPurchClear(p) { window._purch[p] = []; _purchUI[p] = { step: '', picks: {} }; techPurchRender(p); }
+        // 🛒 ከሃላል ሱቅ / ከሌላ ሱቅ / ዕቃ አልገዛሁም — አንዱን መምረጥ ግዴታ ነው
+window._purchNone = {};
+function techPurchNone(p, on) { window._purchNone[p] = !!on; techPurchRender(p); }
+function techPurchMissing(p) {
+    if ((window._purch[p] || []).length || window._purchNone[p]) return false;
+    showToast('⚠️ እቃ ከየት ገዙ? — «ከሃላል ሱቅ»፣ «ከሌላ ሱቅ» ወይም «ዕቃ አልገዛሁም» ይምረጡ', 'error');
+    const box = document.getElementById(p + 'PurchBox'); if (box) try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    return true;
+}
+function techPurchClear(p) { window._purchNone[p] = false; window._purch[p] = []; _purchUI[p] = { step: '', picks: {} }; techPurchRender(p); }
         function techPurchChanged(p) {
             techPurchRender(p);
             try { if (p === 'done') updateDoneAutoIncome(); else techExtraUpdate(p); } catch (e) {}
@@ -12028,7 +12055,12 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             }
             if (ui.step === '') {
                 if (!list.length) {
-                    h += `<button type="button" class="btn btn-outline btn-sm" onclick="techPurchStart('${p}')">🛒 እቃ ከየት ገዙ?</button>`;
+                    h += window._purchNone[p]
+                ? `<div style="display:flex; gap:8px; align-items:center; justify-content:space-between;"><b>✅ ዕቃ አልገዛሁም</b><button type="button" class="btn btn-xs btn-outline" onclick="techPurchNone('${p}', false)">ቀይር</button></div>`
+                : `<div style="font-weight:600; margin-bottom:6px;">🛒 እቃ ከየት ገዙ?</div><div style="display:flex; flex-direction:column; gap:8px;">
+                   <button type="button" class="btn btn-outline btn-sm" onclick="techPurchChoose('${p}','halal')">🏪 ከሃላል ሱቅ</button>
+                   <button type="button" class="btn btn-outline btn-sm" onclick="techPurchChoose('${p}','other')">🛍️ ከሌላ ሱቅ</button>
+                   <button type="button" class="btn btn-outline btn-sm" onclick="techPurchNone('${p}', true)">🚫 ዕቃ አልገዛሁም</button></div>`;
                 } else {   // ቀድሞ የገባ አለ — ከሱቅም ከሌላ ሱቅም ወዲያው መጨመር
                     h += `<div style="display:flex; gap:8px; flex-wrap:wrap;">
                         <button type="button" class="btn btn-outline btn-sm" style="flex:1; min-width:140px;" onclick="techPurchChoose('${p}','halal')">➕ ከሃላል ሱቅ</button>
@@ -12377,6 +12409,9 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const extraList = (_dt === 'ref' ? ['doneRef'] : _dt === 'cor' ? ['doneCor'] : []).map(techExtraRead);
             const extraErr = extraList.find(x => x.error);
             if (extraErr) { showToast('⚠️ ' + extraErr.error, 'error'); return; }
+            if (_dt === 'new' && techPurchMissing('done')) return;
+            if (_dt === 'ref' && extraList.some(x => x.active) && techPurchMissing('doneRef')) return;
+            if (_dt === 'cor' && extraList.some(x => x.active) && techPurchMissing('doneCor')) return;
             const activeExtras = extraList.filter(x => x.active);
             // ሪፈራል/እርማት ከተሞላ እና የዋናው ስራ ዋጋ/ወጪ ባዶ ከሆነ → ሪፈራል/እርማቱ ብቻ ይመዘገባል፤ የስራ መለያ አያስፈልግም።
             // (መለያ ተመርጦ ቢሆንም ያ ስራ አይነካም፤ ክፍት ሆኖ ይቆያል)
@@ -12885,7 +12920,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         let anotherDayBusy = false;
         async function submitAnotherDay(dest) {
             if (anotherDayBusy) return;
-            dest = 'me'; // ሁልጊዜ ቀጠሮው ሲደርስ ወደ ቴክኒሻኑ ራሱ ይመለሳል
+            dest = (document.getElementById('anotherDayDest') || {}).value === 'admin' ? 'admin' : 'me';
             const newDate = document.getElementById('anotherDayDate').value;
             const reason = ((document.getElementById('anotherDayReason') || {}).value || '').trim();
             const newTime = (document.getElementById('anotherDayTime').value || '').trim();
@@ -12955,7 +12990,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                     completedAt: new Date(),
                     technician: technicianName
                 });
-                await techRequestCompletion(orderId, 'another-day', `📆 ${heEthDay(newDate)} ⏰ ${heEthClockHM(newTime)} · 👷 ወደ ቴክኒሻኑ ይመለስ · 📝 ${reason}`, {
+                await techRequestCompletion(orderId, 'another-day', `📆 ${heEthDay(newDate)} ⏰ ${heEthClockHM(newTime)} · ${dest === 'me' ? '👷 ወደ ቴክኒሻኑ ይመለስ' : '🏢 ወደ አድሚን ይመለስ'} · 📝 ${reason}`, {
                     newOrder: _plan.newOrder, orderUpdate: _plan.orderUpdate,
                     sms: await techPrepCustomerSms('another-day', orderData, { date: formatEthDate(newDate), time: custSmsTime(newTime) })
                 });
@@ -13135,6 +13170,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             document.getElementById('otherReason').value = '';
             const _od0 = document.getElementById('otherDisposition'); if (_od0) _od0.value = '';
             const _t = document.getElementById('anotherDayTime'); if (_t) _t.value = ''; heEthTimeReset('anotherDayTime');
+            const _add = document.getElementById('anotherDayDest'); if (_add) _add.value = 'me';
             const _ads = document.getElementById('anotherDayStepDest'); if (_ads) _ads.style.display = 'none';
             const _adr = document.getElementById('anotherDayReason'); if (_adr) { _adr.value = ''; try { anotherDayReasonGate(); } catch (e) {} }
             const _pna = document.getElementById('priceNotAgreedCalled'); if (_pna) { _pna.value = ''; updatePriceNotAgreedGate(); }
@@ -16344,5 +16380,6 @@ document.addEventListener('visibilitychange', function () {
 <script src="he-once.js"></script>
 <script src="he-agree.js" defer></script>
 <script src="he-correction.js"></script>
+<script src="he-reject.js"></script>
 </body>
 </html>
