@@ -7078,7 +7078,7 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
                         </div>
                         <button class="btn btn-outline btn-sm" onclick="viewReportDetail('${r.id}')"><i class="fas fa-eye"></i> ተመልከት</button>
                         <button class="btn btn-outline btn-sm" onclick="admOpenFullEdit('${r.id}')"><i class="fas fa-pen"></i> አርም</button>
-                        <button class="btn btn-danger btn-sm" onclick="admDeleteReport('${r.id}')"><i class="fas fa-trash"></i> ሰርዝ</button>
+                        <button class="btn btn-danger btn-sm" onclick="admDeleteReport('${r.id}')"><i class="fas fa-times"></i> ውድቅ</button>
                         <button class="btn btn-success btn-sm" onclick="approveReportFromCard('${r.id}')"><i class="fas fa-check"></i> አጽድቅ</button>
                     </div>`;
             }).join('');
@@ -7346,19 +7346,27 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
                 if (!snap.exists) { showToast('ሪፖርቱ አልተገኘም', 'error'); return; }
                 const rep = snap.data();
                 if (rep.approved) { showToast('⚠️ ሪፖርቱ ጸድቋል — መሰረዝ አይቻልም', 'error'); return; }
-                if (!confirm(`የ ${rep.technicianName || rep.technician || ''} ሪፖርት (${rep.date || rep.dateKey || ''}) ይሰረዝ?\n\nከተሰረዘ በኋላ ቴክኒሻኑ ስራዎቹን እንደገና ሪፖርት ማድረግ ይችላል። ይህ ሊመለስ አይችልም።`)) return;
-                await ref.delete();
+                const why = (prompt(`✖ የ ${rep.technicianName || rep.technician || ''} ሪፖርት (${rep.date || rep.dateKey || ''}) ውድቅ የሚደረግበትን ምክንያት ይጻፉ፦`) || '').trim();
+if (!why) { showToast('⚠️ ምክንያት ሳይጻፍ ውድቅ አይደረግም', 'error'); return; }
+if (!rep.technicianId) { showToast('⚠️ የቴክኒሻኑ መለያ የለም — ምክንያቱን መላክ አልተቻለም', 'error'); return; }
+// ምክንያቱ ቴክኒሻኑ ጋር ከተመዘገበ በኋላ ብቻ ሪፖርቱ ይነሳል
+await db.collection('staff').doc(rep.technicianId).update({ ['rejectedReports.' + reportId]: {
+    reason: why.slice(0, 500), at: Date.now(), by: heActorName(), dateKey: rep.dateKey || '',
+    expenseItems: rep.expenseItems || [], depositDebt: rep.depositDebt || 0, remarks: rep.remarks || ''
+} });
+db.collection('pushQueue').add({ toStaffId: rep.technicianId, title: '❌ ሪፖርትዎ ውድቅ ተደርጓል', body: why.slice(0, 200), createdAt: Date.now(), sent: false }).catch(e => console.warn(e));
+await ref.delete();
                 // 💳 ይህ (ያልጸደቀ) ሪፖርት የቀድሞ እዳ ከፍሎ ከነበረ እዳዎቹ እንደገና «ያልተከፈሉ» ይሆናሉ
                 try { for (const pf of (Array.isArray(rep.depositDebtPaidFrom) ? rep.depositDebtPaidFrom : [])) await db.collection('dailyReports').doc(pf.reportId).update({ depositDebtPaidBy: firebase.firestore.FieldValue.delete(), depositDebtPaidAt: firebase.firestore.FieldValue.delete() }); } catch (e) { console.warn('revert paid debts failed', e); }
-                try { db.collection('activity').add({ user: heActorName(), action: 'delete_daily_report', details: `የ ${rep.technicianName || ''} ያልጸደቀ ሪፖርት ተሰረዘ (${rep.dateKey || ''}, ገቢ: ${rep.totalIncome != null ? rep.totalIncome : (rep.income || 0)})`, timestamp: new Date() }); } catch (e) {}
-                showToast('🗑️ ሪፖርቱ ተሰርዟል', 'success');
+                try { db.collection('activity').add({ user: heActorName(), action: 'reject_daily_report', details: `የ ${rep.technicianName || ''} ሪፖርት ውድቅ ተደረገ — ${why} (${rep.dateKey || ''}, ገቢ: ${rep.totalIncome != null ? rep.totalIncome : (rep.income || 0)})`, timestamp: new Date() }); } catch (e) {}
+                showToast('✖ ሪፖርቱ ውድቅ ተደርጎ ለቴክኒሻኑ ተመልሷል', 'success');
                 closeModal();
             } catch (e) { showToast('❌ ' + e.message, 'error'); }
         }
         function admFullEditFooter(r) {
             return `<button class="btn btn-primary" onclick="admSaveFullReport('${r.id}', false)"><i class="fas fa-save"></i> አስቀምጥ</button>
                     <button class="btn btn-success" onclick="admSaveFullReport('${r.id}', true)"><i class="fas fa-check"></i> አስቀምጥ እና አጽድቅ</button>
-                    <button class="btn btn-danger" onclick="admDeleteReport('${r.id}')"><i class="fas fa-trash"></i> ሰርዝ</button>
+                    <button class="btn btn-danger" onclick="admDeleteReport('${r.id}')"><i class="fas fa-times"></i> ውድቅ</button>
                     <button class="btn btn-secondary" onclick="closeModal()">ዝጋ</button>`;
         }
         async function admSaveFullReport(reportId, thenApprove) {
@@ -7429,7 +7437,7 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
                 </div>`;
             const footer = r.approved
                 ? reportTgResendBtn(r) + ' <button class="btn btn-secondary" onclick="closeModal()">ዝጋ</button>'
-                : `<button class="btn btn-success" onclick="approveReport('${r.id}','${r.technicianId || ''}', true)"><i class="fas fa-check"></i> አጽድቅ</button> <button class="btn btn-outline" onclick="admOpenFullEdit('${r.id}')"><i class="fas fa-pen"></i> አርም</button> <button class="btn btn-danger" onclick="admDeleteReport('${r.id}')"><i class="fas fa-trash"></i> ሰርዝ</button> <button class="btn btn-secondary" onclick="closeModal()">ዝጋ</button>`;
+                : `<button class="btn btn-success" onclick="approveReport('${r.id}','${r.technicianId || ''}', true)"><i class="fas fa-check"></i> አጽድቅ</button> <button class="btn btn-outline" onclick="admOpenFullEdit('${r.id}')"><i class="fas fa-pen"></i> አርም</button> <button class="btn btn-danger" onclick="admDeleteReport('${r.id}')"><i class="fas fa-times"></i> ውድቅ</button> <button class="btn btn-secondary" onclick="closeModal()">ዝጋ</button>`;
             if (!r.approved && admHasCorrection(r)) { window._admEditRep = r; openModal('✏️ ሪፖርት ማረሚያ — እርማት ተጠይቋል', admReportFullEditHtml(r), admFullEditFooter(r)); return; }
             openModal('📋 የሪፖርት ዝርዝር', html, footer);
         }
