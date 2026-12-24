@@ -389,3 +389,36 @@ async function admRejectCorFail(id, btn) {
     if (btn) btn.textContent = '✖ ተመልሷል';
   } catch (e) { if (btn) btn.disabled = false; showToast('❌ ' + e.message, 'error'); }
 }
+
+/* 🛠️ «እርማት» ማጽደቂያ ካርድ (አድሚን) — አልተሰራም የተባሉ እርማቶች እስኪወሰኑ እዚህ ይቆያሉ */
+document.addEventListener('DOMContentLoaded', function () {
+  const tab = document.getElementById('tab-dashboard');
+  if (!tab) return;
+  const card = document.createElement('div');
+  card.className = 'card'; card.id = 'corApprovalCard';
+  card.style.cssText = 'display:none;border:2px solid #D97706';
+  tab.prepend(card);
+  const add = (parent, tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; parent.appendChild(e); return e; };
+  const render = rows => {
+    card.textContent = '';
+    card.style.display = rows.length ? '' : 'none';
+    add(card, 'h3', `🛠️ እርማት — ማጽደቂያ (አልተሰራም) · ${rows.length}`);
+    rows.forEach(o => {
+      const row = add(card, 'div', '', 'border-top:1px solid #ddd;padding:10px 0');
+      add(row, 'span', '🛠️ እርማት', 'background:#D97706;color:#fff;font-weight:800;border-radius:6px;padding:3px 10px');
+      add(row, 'div', `${o.fullName || '—'} · ${o.appliance || '—'} · 📱 ${o.phone || '—'}`, 'font-weight:700;margin-top:6px');
+      add(row, 'div', `👷 ${o.technician || '—'}\n📝 ያልተሰራበት ምክንያት፦ ${o.correctionFailReason || '—'}`, 'white-space:pre-wrap;font-size:.85rem');
+      const bar = add(row, 'div', '', 'display:flex;gap:8px;margin-top:8px');
+      const button = (text, cls, fn) => { const b = add(bar, 'button', text); b.type = 'button'; b.className = 'btn btn-sm ' + cls; b.onclick = () => fn(o.id, b); };
+      button('✅ አፅድቅ', 'btn-success', admApproveCorFail);
+      button('✖ ውድቅ', 'btn-danger', admRejectCorFail);
+    });
+  };
+  let stop = null;
+  const listen = () => {
+    stop = db.collection('orders').where('status', '==', 'CorrectionFailed').onSnapshot(
+      s => render(s.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(o => o.correctionFailApproved !== true)),
+      e => { console.warn('correction approvals', e); setTimeout(listen, 15000); });
+  };
+  listen();
+});
