@@ -11628,7 +11628,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         }
         setTimeout(function () { try { techReleaseHeldAppointments(); } catch (e) {} }, 8000);
         setInterval(function () { try { techReleaseHeldAppointments(); } catch (e) {} }, 60000);
-        const TECH_CLOSED_STATUSES = ['Completed', 'PriceNotAgreed', 'Rescheduled', 'NotToday', 'Other', 'PhoneNoAnswer'];
+        const TECH_CLOSED_STATUSES = ['Completed', 'PriceNotAgreed', 'Rescheduled', 'NotToday', 'Other', 'PhoneNoAnswer', 'CorrectionFailed'];
         // ✅ አጠናቅ የተባለ + በአድሚን የጸደቀ (ሪፖርቱ approved) ስራ ከዳሽቦርድ ዝርዝሮች ይጠፋል።
         //    ስልክ አይነሳም (PhoneNoAnswer) እና ቀጠሮ (Rescheduled / ቀኑ የደረሰ = እንደገና ክፍት ስራ) አይደበቁም።
         function techApprovedGone(o) {
@@ -12414,6 +12414,13 @@ function techPurchClear(p) { window._purchNone[p] = false; window._purch[p] = []
             if (_dt === 'ref' && extraList.some(x => x.active) && techPurchMissing('doneRef')) return;
             if (_dt === 'cor' && extraList.some(x => x.active) && techPurchMissing('doneCor')) return;
             const activeExtras = extraList.filter(x => x.active);
+            // 🛠️ የተመደበ እርማት ካለ ስራውን ሳይመርጡ መመዝገብ ስራውን ገጹ ላይ ይተወዋል
+            if (_dt === 'cor') {
+                const picked = myOrders.find(o => o.id === orderId);
+                if (!(picked && picked.orderType === 'correction') && techOpenJobs().some(o => o.orderType === 'correction' && !o.workTag)) {
+                    showToast('⚠️ መጀመሪያ ከ«ስራዎች» ዝርዝር የእርማት ስራውን «አጠናቅ» ይጫኑ', 'error'); return;
+                }
+            }
             // ሪፈራል/እርማት ከተሞላ እና የዋናው ስራ ዋጋ/ወጪ ባዶ ከሆነ → ሪፈራል/እርማቱ ብቻ ይመዘገባል፤ የስራ መለያ አያስፈልግም።
             // (መለያ ተመርጦ ቢሆንም ያ ስራ አይነካም፤ ክፍት ሆኖ ይቆያል)
             const skipMain = _dt !== 'new';
