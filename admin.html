@@ -7790,6 +7790,7 @@ document.addEventListener('focusout', function (e) {
                         ${admPriceTag(o)}
                     </div>
                     ${assign}
+                    ${o.status === 'CorrectionFailed' ? (o.correctionFailApproved ? '<span style="color:#059669;font-weight:700;font-size:.8rem;">✅ ጸድቋል</span>' : `<button class="btn btn-sm btn-success" onclick="admApproveCorFail('${o.id}', this)">✅ አፅድቅ</button><button class="btn btn-sm btn-danger" onclick="admRejectCorFail('${o.id}', this)">✖ ውድቅ</button>`) : ''}
                     ${(_dups.length || o.dupSuspect) && o.status === 'Pending' && !o.technician && o.dupOk !== true ? `<button class="btn btn-sm btn-success" title="ድርብ አይደለም — ቀኑ ሲደርስ ወደ ሰራተኛው ይግባ" onclick="admDupAllow('${o.id}')">✅ ድርብ አይደለም</button><button class="btn btn-sm btn-danger" title="ድርብ ነው — ሰርዝ" onclick="deleteOrder('${o.id}')">🗑 ሰርዝ</button>` : ''}
                     <button class="btn btn-sm btn-primary" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
                 </div>`;
