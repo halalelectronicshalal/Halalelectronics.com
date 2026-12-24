@@ -5115,7 +5115,7 @@ function techUniqueByName(list) {
                 const fut = (typeof admIsFutureAppt === 'function' && admIsFutureAppt(o)) ? ' <span style="color:#2563EB;font-size:.72rem;">📅 ቀጠሮ</span>' : '';
                 return `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border-light);cursor:pointer;">
                     <input type="checkbox" class="opsJobChk" value="${escHtml(o.id)}" ${sj.has(o.id) ? 'checked' : ''} onchange="opsToggleJob(this)" style="width:18px;height:18px;flex:0 0 18px;margin-top:2px;" />
-                    <span style="flex:1;min-width:0;"><b>${escHtml(o.fullName || '—')}</b> <span class="text-muted" style="font-size:.8rem;">• ${escHtml(o.appliance || '—')}</span>${fut}<br><span class="text-muted" style="font-size:.78rem;">📱 ${escHtml(o.phone || '—')} · 📍 ${escHtml(o.address || '—')}</span></span></label>`;
+                    <span style="flex:1;min-width:0;"><b>${escHtml(o.fullName || '—')}</b> <span class="text-muted" style="font-size:.8rem;">• ${escHtml(o.appliance || '—')}</span>${fut}<br><span class="text-muted" style="font-size:.78rem;">📱 ${escHtml(o.phone || '—')} · 📍 ${escHtml(o.address || '—')}</span></span><button type="button" class="btn btn-sm btn-primary" title="ዝርዝር እይ" style="flex:0 0 auto;align-self:center;" onclick="event.preventDefault(); viewOrder('${escHtml(o.id)}')"><i class="fas fa-eye"></i></button></label>`;
             }).join('');
             const flagged = reps.filter(opsRepFlag), pend = reps.filter(r => r.photosPending === true);
             const totDep = reps.reduce((s, r) => s + admDepositedOf(r), 0);
