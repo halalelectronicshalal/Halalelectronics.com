@@ -83,5 +83,20 @@ document.addEventListener('DOMContentLoaded', function () {
       diag.textContent = rows.join('\n') + '\n\nስህተቶች፦\n' + (top.join('\n') || 'የተመዘገበ ስህተት የለም');
     } catch (e) { diag.textContent = '❌ ' + (e.message || e); }
   }), diag);
+  // 🧾 የደረሰኝ ማረጋገጫ ውጤት ወደ ሺት እንደገና መጻፍ (ያለፉት 14 ቀናት)
+  const sync = document.createElement('div'); sync.style.cssText = 'margin-top:8px;white-space:pre-wrap;font-size:.82rem';
+  box.append(btn('🧾 የደረሰኝ ውጤት ወደ ሺት እንደገና ጻፍ', async () => {
+    const lines = [];
+    for (let i = 14; i >= 0; i--) {
+      const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      sync.textContent = lines.concat('⏳ ' + day + '…').join('\n');
+      const r = await callWorker('resyncReceipts', { date: day });
+      const bad = !r || r.error || r.skipped;
+      lines.push(day + '፦ ' + (bad ? '❌ ' + ((r && (r.error || r.skipped)) || 'አልተሳካም')
+        : `${r.added || 0} ረድፍ ተጽፏል${r.pending ? '፣ ያልተነበበ ' + r.pending : ''}${r.blocked ? '፣ ተይዟል ' + r.blocked : ''}`));
+      if (r && (r.error === 'too many' || r.error === 'unknown action')) break;
+    }
+    sync.textContent = lines.join('\n');
+  }), sync);
   tab.appendChild(box);
 });
