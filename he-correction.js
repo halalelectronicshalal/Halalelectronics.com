@@ -403,8 +403,10 @@ document.addEventListener('DOMContentLoaded', function () {
     card.textContent = '';
     card.style.display = rows.length ? '' : 'none';
     add(card, 'h3', `🛠️ እርማት — ማጽደቂያ (አልተሰራም) · ${rows.length}`);
+    // ከሁለት በላይ ከሆነ አይዘረጋም፤ በራሱ ውስጥ ስክሮል ይደረጋል
+    const list = add(card, 'div', '');
     rows.forEach(o => {
-      const row = add(card, 'div', '', 'border-top:1px solid #ddd;padding:10px 0');
+      const row = add(list, 'div', '', 'border-top:1px solid #ddd;padding:10px 0');
       add(row, 'span', '🛠️ እርማት', 'background:#D97706;color:#fff;font-weight:800;border-radius:6px;padding:3px 10px');
       add(row, 'div', `${o.fullName || '—'} · ${o.appliance || '—'} · 📱 ${o.phone || '—'}`, 'font-weight:700;margin-top:6px');
       add(row, 'div', `👷 ${o.technician || '—'}\n📝 ያልተሰራበት ምክንያት፦ ${o.correctionFailReason || '—'}`, 'white-space:pre-wrap;font-size:.85rem');
@@ -413,6 +415,14 @@ document.addEventListener('DOMContentLoaded', function () {
       button('✅ አፅድቅ', 'btn-success', admApproveCorFail);
       button('✖ ውድቅ', 'btn-danger', admRejectCorFail);
     });
+    fit(list);
+  };
+  // ቁመቱ = የመጀመሪያዎቹ ሁለት ስራዎች (ገጹ ተደብቆ ከሆነ ግምታዊ)
+  const fit = list => {
+    const kids = list.children;
+    if (kids.length <= 2) return;
+    const h = kids[0].offsetHeight + kids[1].offsetHeight;
+    list.style.cssText = 'max-height:' + (h ? h + 24 : 420) + 'px;overflow-y:auto;-webkit-overflow-scrolling:touch';
   };
   let stop = null;
   const listen = () => {
