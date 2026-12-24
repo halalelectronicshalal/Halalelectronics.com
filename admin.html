@@ -6621,7 +6621,7 @@ function techUniqueByName(list) {
                 summary = `ጠቅላላ ${list.length}`;
                 rows = list.map(o => orderDetailRowHTML(o, o.status !== 'Assigned' ? { assignable: 'vip' } : {}));
             } else if (kind === 'correctionFailed') {
-                const list = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed');
+                const list = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed' && o.correctionFailApproved === true);
                 title = '❌ ያልተሰሩ የእርማት ትዕዛዞች';
                 summary = `ጠቅላላ ${list.length}`;
                 rows = list.map(o => orderDetailRowHTML(o));
@@ -6731,7 +6731,7 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
             document.getElementById('statUnfinishedJobs').textContent = allOrders.filter(admIsInProgress).length;
             const _pr = document.getElementById('statPrice'); if (_pr) _pr.textContent = allOrders.filter(admIsPrice).length;
             const _vp = document.getElementById('statVip'); if (_vp) _vp.textContent = allOrders.filter(o => o.vip && o.status !== 'Completed').length;
-            const _cf = document.getElementById('statCorrectionFailed'); if (_cf) _cf.textContent = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed').length;
+            const _cf = document.getElementById('statCorrectionFailed'); if (_cf) _cf.textContent = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed' && o.correctionFailApproved === true).length;
             document.getElementById('statCorrectionJobs').textContent = allOrders.filter(admCorOpen).length; // 🛠️ ያልተጠናቀቀ እርማት ብቻ
             document.getElementById('statReferralJobs').textContent = todayOrders.filter(o => admWorkKind(o) === 'referral').length;
             const _sr = document.getElementById('statReturnedJobs'); if (_sr) _sr.textContent = allOrders.filter(admIsReturnedJob).length;
