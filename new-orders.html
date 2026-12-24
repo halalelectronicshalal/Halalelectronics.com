@@ -460,7 +460,7 @@ function heDupBadge(o) {
         const d = heDupOpenOrders(o);
         if (!d.length) return '';
         const ids = d.map(x => '#' + heJobCode(x.id, 6)).join('، ');
-        return '<span title="ተመሳሳይ ስልክ + እቃ ያላቸው ሌሎች ክፍት ስራዎች: ' + ids + '" style="display:inline-block; margin:2px 4px 0 0; padding:1px 7px; border-radius:10px; background:#FEE2E2; color:#B91C1C; font-size:0.7rem; font-weight:800; border:1px solid #FCA5A5;">👯 ድርብ ×' + (d.length + 1) + '</span>';
+        return '<span data-dup="' + o.id + '" title="ተመሳሳይ ስልክ + እቃ ያላቸው ሌሎች ክፍት ስራዎች: ' + ids + '" style="cursor:pointer; display:inline-block; margin:2px 4px 0 0; padding:1px 7px; border-radius:10px; background:#FEE2E2; color:#B91C1C; font-size:0.7rem; font-weight:800; border:1px solid #FCA5A5;">👯 ድርብ ×' + (d.length + 1) + ' · አጥፋ 🗑</span>';
     } catch (e) { return ''; }
 }
 function heDupAssignConfirm(o) {
@@ -1577,5 +1577,6 @@ HE.boot(() => {
 <script src="he-guard.js" defer></script>
 <script src="he-agree.js" defer></script>
 <script src="he-correction.js"></script>
+<script src="he-dup.js"></script>
 </body>
 </html>
