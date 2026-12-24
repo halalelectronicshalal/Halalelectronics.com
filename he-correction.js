@@ -259,13 +259,14 @@
       g('corSend').disabled = true;
       try {
         await db.collection('orders').doc(o.id).update({
-          status: 'CorrectionFailed', correctionFailReason: why, correctionFailedAt: new Date(), urgent: false,
+          status: 'CorrectionFailed', correctionFailApproved: false, correctionFailReason: why, correctionFailedAt: new Date(), urgent: false,
           history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: technicianName, text: '❌ እርማቱ አልተሰራም፦ ' + why })
         });
         o.status = 'CorrectionFailed';
         g('corReason').value = ''; g('completeOrderId').value = ''; choice = '';
         origType(''); draw(); renderMyJobs();
-        showToast('✅ ተመዝግቧል — ለአድሚን ተልኳል', 'success');
+        showToast('✅ ተመዝግቧል — አድሚን እስኪያፀድቅ ይጠብቁ', 'success');
+        try { hePushNotify(['admins'], '❌ እርማት አልተሰራም — ማጽደቅ ይፈልጋል', (o.fullName || '') + ' — ' + why); } catch (e) {}
       } catch (e) { console.warn(e); showToast('❌ አልተላከም — እንደገና ይሞክሩ', 'error'); }
       g('corSend').disabled = false;
     };
@@ -330,3 +331,61 @@
     };
   } catch (e) { console.warn('vip history', e); }
 })();
+
+/* ⏳ «አልተሰራም» የተባለ እርማት፦ አድሚን እስኪያፀድቅ በቴክኒሻን ገጽ ይታያል፤ ሲፀድቅ ይነሳል */
+document.addEventListener('DOMContentLoaded', function () {
+  const list = document.getElementById('myJobsContainer');
+  if (!list) return;
+  const box = document.createElement('div');
+  list.before(box);
+  let drawn = '';
+  setInterval(() => {
+    let jobs = [];
+    try { jobs = myOrders.filter(o => (o.status === 'CorrectionFailed' && o.correctionFailApproved !== true) || (o.status === 'Assigned' && o.correctionFailRejectReason)); } catch (e) { return; }
+    const sig = jobs.map(o => o.id + o.status).join();
+    if (sig === drawn) return;
+    drawn = sig;
+    box.textContent = '';
+    jobs.forEach(o => {
+      const d = document.createElement('div');
+      d.style.cssText = 'border:2px dashed #F59E0B;border-radius:10px;padding:10px;margin-bottom:8px;white-space:pre-wrap';
+      d.textContent = o.status === 'Assigned'
+        ? `✖ አድሚን ውድቅ አድርጓል — እርማቱን እንደገና ይስሩ\n${o.fullName || '—'} · ${o.appliance || '—'}\n📝 ${o.correctionFailRejectReason}`
+        : `⏳ አድሚን እስኪያፀድቅ — እርማት አልተሰራም\n${o.fullName || '—'} · ${o.appliance || '—'}\n📝 ${o.correctionFailReason || ''}`;
+      box.appendChild(d);
+    });
+  }, 2000);
+});
+
+/* ✅ አድሚን «አልተሰራም» የተባለውን እርማት ያፀድቃል */
+async function admApproveCorFail(id, btn) {
+  if (!confirm('ይህ «አልተሰራም» እርማት ይጽደቅ? ከቴክኒሻኑ ገጽ ይነሳል።')) return;
+  if (btn) btn.disabled = true;
+  try {
+    await db.collection('orders').doc(id).update({
+      correctionFailApproved: true, correctionFailApprovedAt: new Date(),
+      history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: heActorName(), text: '✅ አልተሰራም የተባለው እርማት ጸደቀ' })
+    });
+    showToast('✅ ጸድቋል', 'success');
+    if (btn) btn.textContent = '✅ ጸድቋል';
+  } catch (e) { if (btn) btn.disabled = false; showToast('❌ ' + e.message, 'error'); }
+}
+
+/* ✖ ውድቅ፦ እርማቱ ከነምክንያቱ ወደ ተመሳሳዩ ቴክኒሻን ይመለሳል */
+async function admRejectCorFail(id, btn) {
+  const why = (prompt('✖ ውድቅ የሚደረግበትን ምክንያት ይጻፉ፦') || '').trim();
+  if (!why) { showToast('⚠️ ምክንያት ሳይጻፍ ውድቅ አይደረግም', 'error'); return; }
+  if (btn) btn.disabled = true;
+  try {
+    const ref = db.collection('orders').doc(id), o = (await ref.get()).data() || {};
+    if (o.status !== 'CorrectionFailed' || o.correctionFailApproved) { showToast('ℹ️ ይህ ስራ ቀድሞ ተወስኗል', 'info'); return; }
+    if (!o.technician) { if (btn) btn.disabled = false; showToast('⚠️ የቴክኒሻኑ ስም የለም — ስራውን መመለስ አልተቻለም', 'error'); return; }
+    await ref.update({
+      status: 'Assigned', correctionFailRejectReason: why.slice(0, 500), correctionFailRejectedAt: new Date(),
+      history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: heActorName(), text: '✖ «አልተሰራም» ውድቅ ተደረገ፦ ' + why.slice(0, 500) })
+    });
+    if (o.technicianId) db.collection('pushQueue').add({ toStaffId: o.technicianId, title: '✖ እርማቱን እንደገና ይስሩ', body: why.slice(0, 200), createdAt: Date.now(), sent: false }).catch(e => console.warn(e));
+    showToast('✖ ውድቅ ተደርጎ ለ ' + o.technician + ' ተመልሷል', 'success');
+    if (btn) btn.textContent = '✖ ተመልሷል';
+  } catch (e) { if (btn) btn.disabled = false; showToast('❌ ' + e.message, 'error'); }
+}
