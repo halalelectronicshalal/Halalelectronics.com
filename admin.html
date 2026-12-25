@@ -3232,7 +3232,8 @@ document.addEventListener('click', function (e) {
             const d = String(raw || '').replace(/\D/g, '');
             if (d.length < 9) return [];
             const tail = d.slice(-9);
-            return [...new Set([String(raw).trim(), tail, '0' + tail, '251' + tail, '+251' + tail])];
+            const a = tail.slice(0, 2), b = tail.slice(2, 5), c = tail.slice(5);   // ክፍተት ይዘው የተመዘገቡም ይገኛሉ
+            return [...new Set([String(raw).trim(), tail, '0' + tail, '251' + tail, '+251' + tail, `+251 ${a} ${b} ${c}`, `0${a} ${b} ${c}`, `+251 ${tail}`])];
         }
         // ስም ፍለጋ — ፊደል/ስፔሊንግ ልዩነት ይታገሳል (ሀ/ሐ/ኀ፣ ሰ/ሠ፣ አ/ዐ፣ ጸ/ፀ፣ ካፒታል፣ ክፍተት)
         function admNameNorm(s) {
@@ -3320,7 +3321,7 @@ document.addEventListener('click', function (e) {
             } catch (e) { err = e; }
             if (seq !== _admSearchSeq) return;
             const ts = o => { const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null; return d ? d.getTime() : 0; };
-            const list = Object.values(orders).filter(o => o.orderType !== 'referral' && !o.workTag).sort((a, b) => ts(b) - ts(a));
+            const list = Object.values(orders).filter(o => !o.workTag).sort((a, b) => ts(b) - ts(a));   // የሪፈራል ስራም የደንበኛው ስራ ነው
             const staffList = Object.values(staff);
             // ለሰራተኛ፦ የስራ ቆጠራ
             for (const st of staffList) {
@@ -6688,7 +6689,13 @@ const admCorDoneToday = (o) => !!o && o.orderType === 'correction' && !o.workTag
 // የእርማት የሂሳብ መዝገብ (ዋናው እርማት ቀድሞ ስለሚቆጠር ሁለቴ እንዳይቆጠር)
 const admIsCorEntry = (o) => !!o && o.workTag === 'correction' && !!o.rootId;
 // ⭐ ያልተጠናቀቀ VIP፤ ቀጠሮ ኮፒ የተተካ የድሮ መዝገብ አይቆጠርም (ኮፒው ሲጠናቀቅ VIP ካርድ ውስጥ እንዳይቀር)
-const admVipOpen = (o) => !!o && o.vip && o.status !== 'Completed' && !(o.status === 'Rescheduled' && allOrders.some(x => x.rescheduledFrom === o.id));
+const admVipOpen = (o) => !!o && o.vip && o.status !== 'Completed' && !(o.status === 'Rescheduled' && (allOrders.some(x => x.rescheduledFrom === o.id) || admDoneElsewhere(o)));
+// «ለሌላ ቀን» የቀረ መዝገብ፦ ያው ደንበኛ፣ ያው እቃ በኋላ በሌላ መዝገብ ተጠናቅቆ ከሆነ
+const admDoneElsewhere = (o) => {
+    const tail = v => String(v || '').replace(/\D/g, '').slice(-9), p = tail(o.phone);
+    const item = v => String(v || '').trim().toLowerCase();
+    return p.length === 9 && allOrders.some(x => x.id !== o.id && x.status === 'Completed' && tail(x.phone) === p && item(x.appliance) === item(o.appliance) && toMs(x.completedAt) >= toMs(o.createdAt));
+};
 // 🛠️ ያልተጠናቀቀ/አልተሰራም እርማት በ«ተጠናቋል» ካርድ አይገባም — በእርማት ካርዶች ብቻ
 const admCorNotDone = (o) => !!o && o.orderType === 'correction' && !o.workTag && o.status !== 'Completed';
 const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) && !admIsHeldJob(o);
