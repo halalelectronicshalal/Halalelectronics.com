@@ -8,14 +8,41 @@
   const techOf = o => o.technician || o.workedBy || '';
 
   // ታሪክ ከምዝገባ ጀምሮ (የቆዩ ስራዎችም ካሉት ቀኖች ይዘጋጃል)
+  // 🔗 አንድ ስራ፣ አንድ ታሪክ፦ የቀድሞ መዝገቦች (እርማት/ቀጠሮ ኮፒ) ከምዝገባ ጀምሮ
+  window.heChain = function (o) {
+    const all = [];
+    try { all.push(...allOrders); } catch (e) {}
+    try { all.push(...myOrders); } catch (e) {}
+    const chain = [o], seen = { [o.id]: 1 };
+    for (let cur = o; chain.length < 20;) {
+      const pid = cur.correctionOf || cur.rescheduledFrom || (cur.rootId !== cur.id ? cur.rootId : '');
+      const p = pid && !seen[pid] && all.find(x => x.id === pid);
+      if (!p) break;
+      seen[p.id] = 1; chain.unshift(p); cur = p;
+    }
+    return chain;
+  };
+  window.heFullHistoryRaw = function (o) {
+    const got = {}, out = [];
+    window.heChain(o).forEach(r => (r.history || []).forEach(x => {
+      const k = Math.round((x.t || x.at || 0) / 1000) + '|' + x.text;
+      if (x.text && !got[k]) { got[k] = 1; out.push(x); }
+    }));
+    return out.sort((a, b) => (a.t || a.at || 0) - (b.t || b.at || 0));
+  };
   window.heHistory = function (o) {
-    const h = [];
+    const h = [], chain = window.heChain(o), first = chain[0], saved = window.heFullHistoryRaw(o);
+    const has = re => saved.some(x => re.test(x.text));
     const add = (t, text, by) => { if (ms(t)) h.push({ t: ms(t), text, by: by || '' }); };
-    add(o.createdAt, '📝 ትዕዛዙ ተመዘገበ', o.createdByName);
-    add(o.assignedAt, '📋 ለ ' + (o.technician || '—') + ' ተመደበ');
-    if (o.status === 'Completed' && !(o.history || []).some(x => /✅/.test(x.text))) add(o.completedAt, '✅ ተጠናቋል', o.technician || o.workedBy);
-    (o.history || []).forEach(x => add(x.t, x.text, x.by));
-    return h.sort((a, b) => a.t - b.t);
+    // ኮፒ መዝገብ «ተመዘገበ» ብሎ ታሪኩን እንደ አዲስ አይጀምርም
+    if (!first.correctionOf && !first.rescheduledFrom && !has(/ተመዘገበ/)) add(first.createdAt, '📝 ትዕዛዙ ተመዘገበ', first.createdByName);
+    chain.forEach(r => {
+      add(r.assignedAt, '📋 ለ ' + (r.technician || r.workedBy || '—') + ' ተመደበ');
+      if (r.status === 'Completed' && !(r.history || []).some(x => /✅/.test(x.text))) add(r.completedAt, '✅ ተጠናቋል', r.technician || r.workedBy);
+    });
+    saved.forEach(x => add(x.t || x.at, x.text, x.by));
+    const got = {};
+    return h.sort((a, b) => a.t - b.t).filter(x => { const k = Math.round(x.t / 1000) + '|' + x.text; if (got[k]) return false; got[k] = 1; return true; });
   };
   window.heHistoryHtml = o => '<details><summary>📜 ታሪክ</summary>' + window.heHistory(o).map(x =>
     `<div style="font-size:.78rem">• ${esc(new Date(x.t).toLocaleString('en-GB'))} — ${esc(x.text)}${x.by ? ' (' + esc(x.by) + ')' : ''}</div>`).join('') + '</details>';
