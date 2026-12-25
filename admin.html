@@ -6601,7 +6601,7 @@ function techUniqueByName(list) {
             } else if (kind === 'today' || kind === 'completed') {
                 let list = allOrders.filter(o => isToday(o) || (kind === 'completed' && admCorDoneToday(o)));
                 title = '📋 የዛሬ ጠቅላላ ትዕዛዞች';
-                if (kind === 'completed') { list = list.filter(o => admIsClosedJob(o) && !admIsCorEntry(o)); title = '✅ የዛሬ የተጠናቀቁ (በአጠናቅ የተዘጉ)'; }
+                if (kind === 'completed') { list = list.filter(o => admIsClosedJob(o) && !admIsCorEntry(o) && !admCorNotDone(o)); title = '✅ የዛሬ የተጠናቀቁ (በአጠናቅ የተዘጉ)'; }
                 const done = list.filter(o => o.status === 'Completed').length;
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
                 rows = list.map(o => orderDetailRowHTML(o));
@@ -6616,7 +6616,7 @@ function techUniqueByName(list) {
                 summary = `ጠቅላላ ${list.length}`;
                 rows = list.map(o => orderDetailRowHTML(o, o.status !== 'Assigned' ? { assignable: 'price' } : {}));
             } else if (kind === 'vip') {
-                const list = allOrders.filter(o => o.vip && o.status !== 'Completed');
+                const list = allOrders.filter(admVipOpen);
                 title = '⭐ VIP ደንበኞች';
                 summary = `ጠቅላላ ${list.length}`;
                 rows = list.map(o => orderDetailRowHTML(o, o.status !== 'Assigned' ? { assignable: 'vip' } : {}));
@@ -6687,6 +6687,10 @@ function techUniqueByName(list) {
 const admCorDoneToday = (o) => !!o && o.orderType === 'correction' && !o.workTag && o.status === 'Completed' && new Date(toMs(o.completedAt)).toDateString() === new Date().toDateString();
 // የእርማት የሂሳብ መዝገብ (ዋናው እርማት ቀድሞ ስለሚቆጠር ሁለቴ እንዳይቆጠር)
 const admIsCorEntry = (o) => !!o && o.workTag === 'correction' && !!o.rootId;
+// ⭐ ያልተጠናቀቀ VIP፤ ቀጠሮ ኮፒ የተተካ የድሮ መዝገብ አይቆጠርም (ኮፒው ሲጠናቀቅ VIP ካርድ ውስጥ እንዳይቀር)
+const admVipOpen = (o) => !!o && o.vip && o.status !== 'Completed' && !(o.status === 'Rescheduled' && allOrders.some(x => x.rescheduledFrom === o.id));
+// 🛠️ ያልተጠናቀቀ/አልተሰራም እርማት በ«ተጠናቋል» ካርድ አይገባም — በእርማት ካርዶች ብቻ
+const admCorNotDone = (o) => !!o && o.orderType === 'correction' && !o.workTag && o.status !== 'Completed';
 const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) && !admIsHeldJob(o);
         const admWorkKind = (o) => (o && (o.workTag || o.orderType)) || '';
         function updateStats() {
@@ -6700,7 +6704,7 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
                 return d.toDateString() === todayStr;
             });
             const total = todayOrders.length;
-            const completed = allOrders.filter(o => admIsClosedJob(o) && !admIsCorEntry(o) && (todayOrders.includes(o) || admCorDoneToday(o))).length;
+            const completed = allOrders.filter(o => admIsClosedJob(o) && !admIsCorEntry(o) && !admCorNotDone(o) && (todayOrders.includes(o) || admCorDoneToday(o))).length;
             const today = todayStr;
             const todayTx = allTransactions.filter(t => {
                 const d = t.date ? new Date(t.date) : (t.createdAt?.toDate?.() || new Date(0));
@@ -6730,7 +6734,7 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
             document.getElementById('statOverdueJobs').textContent = overdueJobs;
             document.getElementById('statUnfinishedJobs').textContent = allOrders.filter(admIsInProgress).length;
             const _pr = document.getElementById('statPrice'); if (_pr) _pr.textContent = allOrders.filter(admIsPrice).length;
-            const _vp = document.getElementById('statVip'); if (_vp) _vp.textContent = allOrders.filter(o => o.vip && o.status !== 'Completed').length;
+            const _vp = document.getElementById('statVip'); if (_vp) _vp.textContent = allOrders.filter(admVipOpen).length;
             const _cf = document.getElementById('statCorrectionFailed'); if (_cf) _cf.textContent = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed' && o.correctionFailApproved === true).length;
             document.getElementById('statCorrectionJobs').textContent = allOrders.filter(admCorOpen).length; // 🛠️ ያልተጠናቀቀ እርማት ብቻ
             document.getElementById('statReferralJobs').textContent = todayOrders.filter(o => admWorkKind(o) === 'referral').length;
