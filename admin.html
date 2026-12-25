@@ -6366,11 +6366,11 @@ function techUniqueByName(list) {
                 const snap = await ref.get();
                 if (!snap.exists) { showToast('ℹ️ ይህ ስራ ቀድሞ ተሰርዟል', 'info'); setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 300); return; }
                 await db.collection('deletedOrders').doc(orderId).set(Object.assign({}, snap.data(), {
-                    binDeletedAt: new Date(), binDeletedBy: heActorName(), binDeletedFrom: kind === 'overdue' ? 'overnight' : 'returned',
+                    binDeletedAt: new Date(), binDeletedBy: heActorName(), binDeletedFrom: kind === 'overdue' ? 'overnight' : kind === 'correction' ? 'correction' : 'returned',
                     history: (Array.isArray(snap.data().history) ? snap.data().history : []).concat([{ t: Date.now(), by: heActorName(), text: '🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', st: 'bin' }])
                 }));
                 await ref.delete();
-                try { await db.collection('activity').add({ user: heActorName(), action: 'bin_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደረ' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
+                try { await db.collection('activity').add({ user: heActorName(), action: 'bin_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደረ' : kind === 'correction' ? 'እርማት' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
                 showToast('🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', 'success');
                 setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 700);
             } catch (e) {
@@ -6632,7 +6632,7 @@ function techUniqueByName(list) {
                 else { list = list.filter(o => admWorkKind(o) === 'referral'); title = '🔗 የዛሬ የሪፈራል ስራዎች'; }
                 const done = list.filter(o => o.status === 'Completed').length;
                 summary = `ጠቅላላ ${list.length} • ✅ ተጠናቋል ${done} • ❌ አልተጠናቀቀም ${list.length - done}`;
-                rows = list.map(o => orderDetailRowHTML(o, (kind === 'correction' && o.status === 'Pending') ? { assignable: 'correction' } : {}));
+                rows = list.map(o => orderDetailRowHTML(o, (kind === 'correction' && o.status !== 'Assigned') ? { assignable: 'correction' } : {}));
             } else if (kind === 'overdue') {
                 const list = allOrders.filter(admIsOvernightOpen)
                     .sort((a, b) => overnightBaseMs(b) - overnightBaseMs(a));
@@ -8202,6 +8202,7 @@ document.addEventListener('focusout', function (e) {
                     technicianId: ((allTechnicians.find(x => x && x.name === techName) || {}).id) || '',   // 🔧 የድሮ technicianId እንዳይቀር ከስሙ ጋር ይመሳሰላል
                     ...(function () { const _tid = ((allTechnicians.find(x => x && x.name === techName) || {}).id) || ''; return _tid ? { assignedToIds: firebase.firestore.FieldValue.arrayUnion(_tid) } : {}; })(),   // 📜 ለቴክኒሻን ፕሮፋይል ታሪክ — ለማን እንደተመደበ ለዘላለም ይመዘገባል
                     assignedAt: new Date(),
+                    onHold: false,   // ተይዞ የነበረ ስራ ሲመደብ ከተያዘው ይወጣል
                     assignedBy: 'admin'
                 };
                 if (_ord0 && _ord0.scheduledReleaseDate) { _upd.scheduledTechnician = null; _upd.scheduledTechnicianId = null; _upd.scheduledReleaseDate = null; _upd.scheduledReleaseTime = null; } // ተይዞ የነበረ → አሁን ተመደበ
