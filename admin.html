@@ -7019,7 +7019,7 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
                 if (!cr || cr.status !== 'pending') { const err = new Error('ALREADY_DECIDED'); err.code = 'already-decided'; throw err; }
                 if (nref) { const ex = await tx.get(nref); if (ex.exists) { const err = new Error('ALREADY_DECIDED'); err.code = 'already-decided'; throw err; } }
                 if (nref) {
-                    tx.set(nref, Object.assign({}, rev(plan.newOrder), { rootId: (cur.data() || {}).rootId || o.id, jobCode: heJobCode((cur.data() || {}).rootId || o.id, 8), history: [{ t: Date.now(), by: who, text: `📦 ስራው ለሌላ ቀን ቀጥሏል — ተመሳሳይ የስራ ኮድ #${heJobCode(o.id, 8)} (በ ${who} ከጸደቀ «${c.label || ''}» የመጣ)`, st: 'created' }] }));
+                    tx.set(nref, Object.assign({}, rev(plan.newOrder), { rootId: (cur.data() || {}).rootId || o.id, jobCode: heJobCode((cur.data() || {}).rootId || o.id, 8), history: ((cur.data() || {}).history || []).concat([{ t: Date.now(), by: who, text: `📦 ስራው ለሌላ ቀን ቀጥሏል — ተመሳሳይ የስራ ኮድ #${heJobCode(o.id, 8)} (በ ${who} ከጸደቀ «${c.label || ''}» የመጣ)`, st: 'created' }]) }));
                 }
                 tx.update(oref, Object.assign({}, rev(plan.orderUpdate || {}), {
                     'completionRequest.status': 'approved', 'completionRequest.decidedAt': now, 'completionRequest.decidedBy': who,
@@ -7256,9 +7256,7 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
                 const toT = (h) => Number(h && (h.t || h.at)) || 0;
                 const jobBlocks = jobs.map((j, i) => {
                     const o = (allOrders || []).find(x => x.id === j.orderId);
-                    let hist = o && Array.isArray(o.history) ? heDedupeHistory(o.history.filter(h => h && h.text).slice().sort((a, b) => toT(a) - toT(b))) : [];
-                    const k = hist.findIndex(h => h.st === 'Assigned' || /ተመድቧል/.test(String(h.text || '')));
-                    if (k > 0) hist = hist.slice(k);                          // ከምደባ ጀምሮ
+                    let hist = o ? heDedupeHistory((window.heFullHistoryRaw ? heFullHistoryRaw(o) : (o.history || [])).filter(h => h && h.text).slice().sort((a, b) => toT(a) - toT(b))) : [];
                     let lines = hist.map(h => `<div style="font-size:0.78rem; padding:2px 0; border-bottom:1px dashed var(--border-light);"><span style="color:var(--text-muted);">${escHtml(formatEthDateTime(new Date(toT(h))))}${heHistBy(h) ? ' — 👤 ' + escHtml(heHistBy(h)) : ''}</span> ${escHtml(h.text)}</div>`).join('');
                     if (!lines && o && o.assignedAt) lines = `<div style="font-size:0.78rem;"><span style="color:var(--text-muted);">${escHtml(formatEthDateTime(o.assignedAt) || '—')}</span> 📋 ለ ${escHtml(o.technician || r.technicianName || '')} ተመድቧል</div>`;
                     if (!lines) lines = '<div style="font-size:0.78rem; color:var(--text-muted);">ታሪክ አልተገኘም</div>';
@@ -8422,7 +8420,7 @@ ${locationLine}
 
             // Timeline
             let timelineHTML = '';
-            const _hist = Array.isArray(order.history) ? heDedupeHistory(order.history.filter(h => h && h.text).slice().sort((a, b) => (a.t || 0) - (b.t || 0))) : [];
+            const _hist = heDedupeHistory((window.heFullHistoryRaw ? heFullHistoryRaw(order) : (order.history || [])).filter(h => h && h.text).slice().sort((a, b) => (a.t || 0) - (b.t || 0)));
             if (!_hist.some(h => h.st === 'created')) timelineHTML += `
                 <div class="timeline-item"><span>${formatEthDateTime(order.createdAt) || '—'}</span> 📦 ትዕዛዝ ተፈጠረ</div>
             `;
@@ -15093,6 +15091,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                         createdByName: cur.createdByName || '',
                         technician: technicianName,
                         rescheduledFrom: orderId, rootId: (cur.rootId || orderId), jobCode: heJobCode(cur.rootId || orderId, 8),
+                        history: (cur.history || []).concat([{ t: Date.now(), by: technicianName, text: '📅 ለሌላ ቀን ተላለፈ', st: 'rescheduled' }]),
                         rescheduledDate: newDate,
                         createdAt: new Date()
                     });
