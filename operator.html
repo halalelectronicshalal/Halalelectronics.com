@@ -339,6 +339,7 @@ h3.phone{color:var(--phone)}h3.shop{color:var(--shop)}
         <input id="shFoundUsOther" placeholder="ከየት እንዳገኙን ይጻፉ" maxlength="80" style="display:none; margin-top:6px;" /></div>
       <div class="field"><label>የቀጠሮ ቀን</label>
         <div class="eth" id="shDateBox"></div></div>
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0;padding:10px;border:2px solid #7C3AED;border-radius:8px;font-weight:800;color:#7C3AED"><input type="checkbox" id="shVip" style="width:20px;height:20px;margin:0"> ⭐ VIP ደንበኛ</label>
       <button class="btn shop" id="shBtn" onclick="submitOrder('sh')"><i class="fas fa-paper-plane"></i> ላክ</button>
     </div>
   </div>
@@ -916,7 +917,7 @@ async function submitOrder(pfx) {
       status: 'Pending',
       source: isPhone ? 'phone_admin' : 'shop_admin',
       createdBy: 'operator',
-    vip: isPhone && $('phVip').checked,
+    vip: $((isPhone ? 'ph' : 'sh') + 'Vip').checked,
       createdById: me.id,
       createdByName: me.name,
       createdAt: new Date()
@@ -930,7 +931,7 @@ async function submitOrder(pfx) {
       if (_hist.done[0]) order.lastCompletedOrderId = _hist.done[0].id;
     }
     const ref = await db.collection('orders').add(order);
-    if (isPhone) $('phVip').checked = false;
+    $((isPhone ? 'ph' : 'sh') + 'Vip').checked = false;
     // 📁 ደንበኛው ቀድሞ ከተመዘገበ እንደ አዲስ አይመዘገብም — በስልኩ (ፋይሉ) ላይ ታሪክ ይጨመራል (ስራው በጠየቀበት ቀን በዝርዝር)
     try {
       const _d = String(phone).replace(/\D/g, ''), _key = _d.length >= 9 ? '0' + _d.slice(-9) : phone;
