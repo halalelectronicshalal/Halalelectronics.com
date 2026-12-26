@@ -456,6 +456,9 @@ document.addEventListener('DOMContentLoaded', function () {
       const button = (text, cls, fn) => { const b = add(bar, 'button', text); b.type = 'button'; b.className = 'btn btn-sm ' + cls; b.onclick = () => fn(o.id, b); };
       button('✅ አፅድቅ', 'btn-success', admApproveCorFail);
       button('✖ ውድቅ', 'btn-danger', admRejectCorFail);
+      // 👁 ዝርዝር እና ታሪክ
+      const eye = add(bar, 'button', '👁 ታሪክ'); eye.type = 'button'; eye.className = 'btn btn-sm btn-primary';
+      eye.onclick = () => viewOrder(o.id);
     });
     fit(list);
   };
