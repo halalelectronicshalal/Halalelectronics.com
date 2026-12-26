@@ -236,6 +236,21 @@
     // ---- ቴክኒሻን: እርማት ስራ በሀ ሥር ብቻ ይጠናቀቃል ----
     if (typeof techDoneSetType !== 'function' || !g('doneCorCard')) return;
     let choice = '', lockedId = '';
+    // ⚡ ብዛት እና መሳሪያ ከስራው በራሱ ይሞላሉ (ቴክኒሻኑ መቀየር ይችላል) — ደግሞ መጻፍ ስለማያስፈልግ አይያዝም
+    const prefill = () => {
+      const o = job(), count = g('doneCorCount');
+      if (!o || !count) return;
+      if (!count.value) { count.value = '1'; ['input', 'change'].forEach(n => count.dispatchEvent(new Event(n, { bubbles: true }))); }
+      const row = document.querySelector('#doneCorApplList .te-row');
+      const sel = row && row.querySelector('select');
+      if (!sel || sel.value || !o.appliance) return;
+      const norm = v => String(v || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/\s+/g, '');
+      const am = typeof techApplianceAm === 'function' ? techApplianceAm(o.appliance) : o.appliance;   // Refrigerator → ፍሪጅ
+      const hit = Array.from(sel.options).find(x => x.value && (norm(x.value) === norm(am) || norm(x.value) === norm(o.appliance)));
+      sel.value = hit ? hit.value : 'Other';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      if (!hit) { const other = row.querySelector('input'); if (other) other.value = o.appliance; }
+    };
     const job = () => {
       const id = (g('completeOrderId').value || '').trim();
       const o = myOrders.find(x => x.id === id);
@@ -277,7 +292,7 @@
         showToast('🛠️ የእርማት ስራ የሚጠናቀቀው በ «ሀ» ሥር ብቻ ነው', 'error'); openA();
       }
     }, true);
-    g('corYes').onclick = () => { choice = 'yes'; techDoneSetType('cor'); };
+    g('corYes').onclick = () => { choice = 'yes'; techDoneSetType('cor'); prefill(); };
     g('corNo').onclick = () => { choice = 'no'; techDoneSetType('cor'); };
     g('corSend').onclick = async () => {
       const o = job(), why = g('corReason').value.trim();
