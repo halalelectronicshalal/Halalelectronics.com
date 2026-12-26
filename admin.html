@@ -3360,7 +3360,7 @@ document.addEventListener('click', function (e) {
                     const nCont = list.filter(o => o.rescheduledFrom && list.some(x => x.id === o.rescheduledFrom)).length;
                     const nDone = list.filter(o => o.status === 'Completed').length, nOpen = list.filter(o => ['Pending', 'Assigned'].includes(o.status || 'Pending')).length;
                     html += `<div class="card" style="padding:12px; margin-bottom:8px; border-left:4px solid #16A34A;">
-                        <div style="font-weight:700; margin-bottom:4px;">🧑‍💼 ደንበኛ — ${escHtml(name)}</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;"><span style="font-weight:700;">🧑‍💼 ደንበኛ — ${escHtml(name)}</span><button type="button" class="btn btn-sm btn-primary" data-cust-history="${escHtml(input.value.trim())}" title="ታሪክ እይ">👁 ታሪክ</button></div>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:2px 12px; font-size:0.85rem;">
                             ${row('📞 ስልክ', input.value.trim())}${row('📍 አድራሻ', addr)}${row('📅 የመጀመሪያ ትዕዛዝ', list.length ? dt(list[list.length - 1].createdAt) : '')}
                             ${row('ጠቅላላ ትዕዛዞች', list.length + (nCont ? ' (' + nCont + ' የቀጠለ ስራ ተካቷል)' : ''))}${row('✅ የተጠናቀቁ', nDone)}${row('⏳ ክፍት', nOpen)}
@@ -6367,11 +6367,11 @@ function techUniqueByName(list) {
                 const snap = await ref.get();
                 if (!snap.exists) { showToast('ℹ️ ይህ ስራ ቀድሞ ተሰርዟል', 'info'); setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 300); return; }
                 await db.collection('deletedOrders').doc(orderId).set(Object.assign({}, snap.data(), {
-                    binDeletedAt: new Date(), binDeletedBy: heActorName(), binDeletedFrom: kind === 'overdue' ? 'overnight' : kind === 'correction' ? 'correction' : 'returned',
+                    binDeletedAt: new Date(), binDeletedBy: heActorName(), binDeletedFrom: kind === 'overdue' ? 'overnight' : String(kind).startsWith('correction') ? 'correction' : 'returned',
                     history: (Array.isArray(snap.data().history) ? snap.data().history : []).concat([{ t: Date.now(), by: heActorName(), text: '🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', st: 'bin' }])
                 }));
                 await ref.delete();
-                try { await db.collection('activity').add({ user: heActorName(), action: 'bin_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደረ' : kind === 'correction' ? 'እርማት' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
+                try { await db.collection('activity').add({ user: heActorName(), action: 'bin_order', details: `ትዕዛዝ #${heJobCode(orderId, 8)} ወደ ሪሳይክል ቢን ተሰርዟል (${kind === 'overdue' ? 'ያደረ' : String(kind).startsWith('correction') ? 'እርማት' : 'የተመለሰ'})`, timestamp: new Date() }); } catch (e) {}
                 showToast('🗑️ ወደ ሪሳይክል ቢን ተሰርዟል', 'success');
                 setTimeout(() => { try { openStatDetail(kind); } catch (e) {} }, 700);
             } catch (e) {
@@ -7799,7 +7799,7 @@ document.addEventListener('focusout', function (e) {
                         ${admPriceTag(o)}
                     </div>
                     ${assign}
-                    ${o.status === 'CorrectionFailed' ? (o.correctionFailApproved ? '<span style="color:#059669;font-weight:700;font-size:.8rem;">✅ ጸድቋል</span>' : `<button class="btn btn-sm btn-success" onclick="admApproveCorFail('${o.id}', this)">✅ አፅድቅ</button><button class="btn btn-sm btn-danger" onclick="admRejectCorFail('${o.id}', this)">✖ ውድቅ</button>`) : ''}
+                    ${o.status === 'CorrectionFailed' ? (o.correctionFailApproved ? '<span style="color:#059669;font-weight:700;font-size:.8rem;">✅ ጸድቋል</span>' : `<button class="btn btn-sm btn-success" onclick="admApproveCorFail('${o.id}', this)">✅ አፅድቅ</button><button class="btn btn-sm btn-danger" onclick="admRejectCorFail('${o.id}', this)">✖ ውድቅ</button>`) + `<button class="btn btn-sm btn-danger" title="ወደ ሪሳይክል ቢን" onclick="admBinOrder('${o.id}', 'correctionFailed')"><i class="fas fa-trash"></i> ሰርዝ</button>` : ''}
                     ${(_dups.length || o.dupSuspect) && o.status === 'Pending' && !o.technician && o.dupOk !== true ? `<button class="btn btn-sm btn-success" title="ድርብ አይደለም — ቀኑ ሲደርስ ወደ ሰራተኛው ይግባ" onclick="admDupAllow('${o.id}')">✅ ድርብ አይደለም</button><button class="btn btn-sm btn-danger" title="ድርብ ነው — ሰርዝ" onclick="deleteOrder('${o.id}')">🗑 ሰርዝ</button>` : ''}
                     <button class="btn btn-sm btn-primary" onclick="viewOrder('${o.id}')"><i class="fas fa-eye"></i></button>
                 </div>`;
