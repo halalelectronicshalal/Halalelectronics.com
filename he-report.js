@@ -44,6 +44,18 @@ document.addEventListener('DOMContentLoaded', function () {
           note.textContent = lines.join('\n') || 'ምንም የሚላክ አልተገኘም';
         } catch (e) { note.textContent = '❌ ' + (e.message || e); }
       }));
+      // 📨 «ተልኳል» ተብሎ ተመዝግቦ ቴሌግራም ላይ ካልደረሰ → በግድ እንደገና መላክ (የቴሌግራምን ምላሽ ያሳያል)
+      row.appendChild(btn('📨 ይህን ቀን ቴሌግራም ላይ እንደገና ላክ', async () => {
+        if (!confirm(d.date + ' ሪፖርት ለሁሉም ተቀባዮች እንደገና ይላክ?')) return;
+        const note = document.createElement('div'); note.textContent = '⏳ እየላከ ነው…'; row.appendChild(note);
+        try {
+          const run = (date, extra) => call('runAutoReport', Object.assign({ date: date, kinds: ['daily'], dryRun: false }, extra));
+          const s = await run(d.date, { force: true });
+          note.textContent = (s.results || []).map(x => x.error ? '❌ ' + x.error : x.sent ? '✅ ቴሌግራም ተቀብሏል' : 'ℹ️ ' + (x.note || x.skipped || 'አልተላከም')).join('\n') || 'ምንም የሚላክ አልተገኘም';
+          const latest = r.days.map(x => x.date).sort().pop();
+          if (d.date !== latest) await run(latest, { sheetOnly: true });   // ሉሁ እስከ ቅርቡ ቀን እንዳለ ይቆያል
+        } catch (e) { note.textContent = '❌ ' + (e.message || e); }
+      }));
       out.appendChild(row);
     });
   }
