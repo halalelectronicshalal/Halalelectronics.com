@@ -477,3 +477,43 @@ document.addEventListener('DOMContentLoaded', function () {
   };
   listen();
 });
+
+/* 👁 የደንበኛ ታሪክ (አድሚን ፍለጋ)፦ የደንበኛ ፋይል + ሁሉም መዝገቦች (ከሪፖርት የተመዘገቡም) */
+document.addEventListener('click', async function (ev) {
+  const btn = ev.target.closest && ev.target.closest('[data-cust-history]');
+  if (!btn) return;
+  const d = String(btn.dataset.custHistory).replace(/\D/g, '');
+  if (d.length < 9) { showToast('⚠️ ታሪክ ለማየት በስልክ ቁጥር ይፈልጉ', 'error'); return; }
+  const tail = d.slice(-9), vars = ['0' + tail, '+251' + tail, '251' + tail, tail, `+251 ${tail.slice(0, 2)} ${tail.slice(2, 5)} ${tail.slice(5)}`];
+  btn.disabled = true;
+  try {
+    const found = {};
+    const [snaps, cust] = await Promise.all([
+      Promise.all(['phone', 'altPhone'].map(f => db.collection('orders').where(f, 'in', vars).get())),
+      db.collection('customers').doc('0' + tail).get()
+    ]);
+    snaps.forEach(s => s.docs.forEach(x => { found[x.id] = Object.assign({ id: x.id }, x.data()); }));
+    const ms = v => v && v.toMillis ? v.toMillis() : +new Date(v || 0) || 0;
+    const when = v => { try { return ms(v) ? formatEthDateTime(new Date(ms(v))) : '—'; } catch (e) { return '—'; } };
+    const back = document.createElement('div');
+    back.style.cssText = 'position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;color:#111;border-radius:14px;padding:14px;width:100%;max-width:460px;max-height:85vh;overflow:auto';
+    const add = (parent, tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; parent.appendChild(e); return e; };
+    const c = cust.exists ? cust.data() : null;
+    add(box, 'h3', '👁 የደንበኛ ታሪክ — ' + ((c && c.name) || ''), 'margin:0 0 8px;font-size:1rem');
+    if (c) add(box, 'div', `📍 ${c.address || '—'}\n🕒 ፋይል የታደሰበት፦ ${when(c.updatedAt)}` + (c.lastTechnician ? `\n👷 የመጨረሻ ቴክኒሻን፦ ${c.lastTechnician} (${when(c.lastTechnicianAt)})` : ''), 'white-space:pre-wrap;font-size:.85rem');
+    const list = Object.values(found).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+    if (!list.length) add(box, 'div', 'በዚህ ስልክ የተቀመጠ የስራ መዝገብ የለም (የደንበኛ ፋይል ብቻ አለ)።', 'margin-top:10px;font-weight:700');
+    list.forEach(o => {
+      const row = add(box, 'div', '', 'border-top:1px solid #ddd;margin-top:8px;padding-top:8px;font-size:.85rem');
+      add(row, 'div', `${o.status === 'Completed' ? '✅' : '⏳'} ${o.appliance || '—'} · ${o.technician || o.workedBy || 'ያልተመደበ'}${o.workTag ? ' · (ከሪፖርት)' : ''}\n📅 ${when(o.createdAt)}`, 'white-space:pre-wrap;font-weight:700');
+      const h = add(row, 'div', '');
+      if (window.heHistoryHtml) h.innerHTML = window.heHistoryHtml(o);
+    });
+    const close = add(box, 'button', 'ዝጋ', 'display:block;width:100%;margin-top:12px;padding:10px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#111');
+    close.type = 'button'; close.onclick = () => back.remove();
+    back.appendChild(box); document.body.appendChild(back);
+  } catch (e) { showToast('❌ ' + (e.message || e), 'error'); }
+  btn.disabled = false;
+});
