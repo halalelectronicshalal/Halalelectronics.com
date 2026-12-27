@@ -110,5 +110,16 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     sync.textContent = lines.join('\n');
   }), sync);
+  // 💰 የገቢ ፋይል (halal-income.xlsx) — በእጅ መላኪያ፤ ካልተላከ የቴሌግራሙን/አገልጋዩን ስህተት ያሳያል
+  const inc = document.createElement('div'); inc.style.cssText = 'margin-top:8px;white-space:pre-wrap;font-size:.85rem';
+  box.append(btn('💰 የገቢ ፋይል (halal-income) አሁን ላክ', async () => {
+    if (!confirm('የዚህ ወር የገቢ ፋይል እስከ ትላንት ድረስ ለተቀባዮች አሁን ይላክ?')) return;
+    inc.textContent = '⏳ እየላከ ነው… (እስከ አንድ ደቂቃ)';
+    try {
+      const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const r = await call('runAutoReport', { date: day, kinds: ['income'], dryRun: false, force: true });
+      inc.textContent = (r.results || []).map(x => x.error ? '❌ ' + x.error : x.sent ? '✅ ተልኳል — ' + x.file : 'ℹ️ ' + (x.note || x.skipped || 'አልተላከም')).join('\n') || 'ምንም የሚላክ አልተገኘም';
+    } catch (e) { inc.textContent = '❌ ' + (e.message || e); }
+  }), inc);
   tab.appendChild(box);
 });
