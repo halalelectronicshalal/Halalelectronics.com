@@ -228,8 +228,29 @@
         catch (e) { console.warn(e); res.textContent = '❌ ፍለጋው አልተሳካም — እንደገና ይሞክሩ'; return; }
         res.textContent = done.length ? '' : 'ስራ አልተገኘም';
         const picks = onePerItem(done);
+        // 👤 የደንበኛ ስም + የብልሽት አይነት + 👁 ሙሉ ታሪክ
+        const key = String(g('admCorPhone').value).trim();
+        if (done.length) {
+          const info = document.createElement('div'); info.style.cssText = 'border-top:1px solid #ddd;padding:8px 0';
+          const head = document.createElement('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px';
+          const name = document.createElement('b');
+          const named = done.find(o => !o.workTag && o.fullName);   // ከሪፖርት የመጣ መዝገብ ስም «እርማት (1 ስራ)» ሊሆን ይችላል
+          name.textContent = '👤 ' + (named ? named.fullName : '—');
+          if (!named) db.collection('customers').doc('0' + String(key).replace(/\D/g, '').slice(-9)).get()
+            .then(c => { if (c.exists && c.data().name) name.textContent = '👤 ' + c.data().name; }).catch(() => {});
+          const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'btn btn-sm btn-primary';
+          eye.textContent = '👁 ታሪክ'; eye.setAttribute('data-cust-history', key);
+          head.append(name, eye); info.appendChild(head);
+          (picks.length ? picks.map(p => p.o) : [done[0]]).forEach(o => {
+            const same = done.find(x => x.problem && x.appliance === o.appliance);
+            const line = document.createElement('div');
+            line.textContent = '🔧 ' + (o.appliance || '—') + (o.problem || same ? ' — ' + (o.problem || same.problem) : '');
+            info.appendChild(line);
+          });
+          res.appendChild(info);
+        }
         if (picks.length) res.appendChild(corOne(picks));
-        else res.textContent = done.length ? 'እርማት የሚጠየቅበት የተጠናቀቀ ስራ (' + CORRECTION_MONTHS + ' ወር ውስጥ) የለም' : 'ስራ አልተገኘም';
+        else res.appendChild(document.createTextNode(done.length ? 'እርማት የሚጠየቅበት የተጠናቀቀ ስራ (' + CORRECTION_MONTHS + ' ወር ውስጥ) የለም' : 'ስራ አልተገኘም'));
       };
     }
 
