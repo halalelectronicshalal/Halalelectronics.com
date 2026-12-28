@@ -10857,6 +10857,14 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
                             return;
                         }
                         // 📵 «ስልክ አይነሳም» ውሳኔ (እኔጋር ይቆይ / ይመለስ) የአድሚን ማጽደቅ እየጠበቀ ከሆነ «ነጻ ነኝ» አይቻልም — አድሚን ሲያጸድቅ ብቻ
+                        // ⏳ አጠናቅ የላኩት ማንኛውም ውጤት አድሚን ሳያጸድቀው «ነጻ» መሆን አይቻልም
+                        const _waiting = myOrders.filter(o => (o.status !== 'Completed' && ['completionRequest', 'holdRequest', 'returnRequest'].some(k => o[k] && o[k].status === 'pending'))
+                            || (o.status === 'CorrectionFailed' && o.correctionFailApproved !== true));
+                        if (_waiting.length) {
+                            const _wl = _waiting.slice(0, 4).map(o => '• #' + heJobCode(o.id, 8) + ' ' + (o.fullName || '—') + ' (' + (o.appliance || '—') + ')' + (o.status === 'CorrectionFailed' ? ' — እርማት አልተሰራም' : '')).join('\n');
+                            techFreeBlocked('⏳ «ነጻ ነኝ» ማለት አይችሉም — የላኩት ስራ አድሚን እስኪያጸድቅ እየጠበቀ ነው፦\n' + _wl, 'error');
+                            return;
+                        }
                         const awaitingPhoneApproval = myOrders.some(o => o.status === 'PhoneNoAnswer' && o.holdRequest && o.holdRequest.status === 'pending');
                         if (awaitingPhoneApproval) {
                             techFreeBlocked('⏳ «ስልክ አይነሳም» ውሳኔዎ የአድሚን ማጽደቅ እየጠበቀ ነው — አድሚን ሲያጸድቅ «ነጻ ነኝ» ማለት ይችላሉ', 'error');
