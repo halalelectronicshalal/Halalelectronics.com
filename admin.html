@@ -1816,6 +1816,11 @@ document.addEventListener('click', function (e) {
                         <div class="number" id="statPrice" style="color:#059669;">0</div>
                         <div class="label">🤝 ዋጋ ተስማምተናል</div>
                     </div>
+                    <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('priceBack')">
+                        <div class="icon"><i class="fas fa-handshake" style="color:#059669;"></i></div>
+                        <div class="number" id="statPriceBack" style="color:#059669;">0</div>
+                        <div class="label">↩️ ዋጋ ተስማምተው ወደ አድሚን የተመለሱ</div>
+                    </div>
                     <div class="stat-card stat-clickable" role="button" tabindex="0" onclick="openStatDetail('vip')" style="border:2px solid #7C3AED;">
                         <div class="icon"><i class="fas fa-star" style="color:#7C3AED;"></i></div>
                         <div class="number" id="statVip" style="color:#7C3AED;">0</div>
@@ -6307,6 +6312,8 @@ function techUniqueByName(list) {
         // ⏰ ያደረ (ያልተመደበ ወይም የተመደበ ክፍት) — ዛሬ የተመደበ/የተያዘ አይቆጠርም
         const admIsOvernightOpen = (o) => !admSp(o) && isAdmOvernightJob(o) && !admIsCor(o) && !admIsUrgent(o) && (o.status === 'Pending' || o.status === 'Assigned') && !admIsHandledNow(o) && overnightBaseMs(o) > 0 && overnightBaseMs(o) < new Date().setHours(0, 0, 0, 0);
         // 🆕 አዲስ ትዕዛዝ = ገና ያልተመደበ፣ ያልተመለሰ፣ ያላደረ፣ ቀጠሮው የደረሰ (ወይም ቀጠሮ የሌለው)
+        // ↩️ ዋጋ ተስማምተው ወደ አድሚን የተመለሱና ገና ያልተመደቡ — ለብቻ ካርድ
+        function admIsPriceBack(o) { return admIsPrice(o) && o.appointmentDest === 'admin' && o.status !== 'Assigned' && !o.scheduledTechnician; }
         function admIsPrice(o) { return !!o && !!o.priceAgreed && !o.vip && !['Completed', 'Rescheduled', 'Cancelled'].includes(o.status); }
         function admCorOpen(o) { return !!o && o.orderType === 'correction' && !o.workTag && !['Completed', 'CorrectionFailed', 'Rescheduled', 'Cancelled'].includes(o.status); }
         function admSp(o) { return !!o && (admCorOpen(o) || (o.vip && o.status !== 'Completed') || admIsPrice(o)); }
@@ -6614,10 +6621,15 @@ function techUniqueByName(list) {
                 summary = `${list.length} ለቴክኒሻን የተመደቡ ገና ያልተዘጉ ስራዎች`;
                 rows = list.map(o => orderDetailRowHTML(o));
             } else if (kind === 'price') {
-                const list = allOrders.filter(admIsPrice);
+                const list = allOrders.filter(o => admIsPrice(o) && !admIsPriceBack(o));
                 title = '🤝 ዋጋ ተስማምተናል';
                 summary = `ጠቅላላ ${list.length}`;
                 rows = list.map(o => orderDetailRowHTML(o, o.status !== 'Assigned' ? { assignable: 'price' } : {}));
+            } else if (kind === 'priceBack') {
+                const list = allOrders.filter(admIsPriceBack);
+                title = '↩️ ዋጋ ተስማምተው ወደ አድሚን የተመለሱ';
+                summary = `ጠቅላላ ${list.length}`;
+                rows = list.map(o => orderDetailRowHTML(o, { assignable: 'price' }));
             } else if (kind === 'vip') {
                 const list = allOrders.filter(admVipOpen);
                 title = '⭐ VIP ደንበኞች';
@@ -6742,7 +6754,8 @@ const admIsClosedJob = (o) => !!o && ADM_FINISHED_STATUSES.includes(o.status) &&
             document.getElementById('statActiveTechs').textContent = activeTechs;
             document.getElementById('statOverdueJobs').textContent = overdueJobs;
             document.getElementById('statUnfinishedJobs').textContent = allOrders.filter(admIsInProgress).length;
-            const _pr = document.getElementById('statPrice'); if (_pr) _pr.textContent = allOrders.filter(admIsPrice).length;
+            const _pr = document.getElementById('statPrice'); if (_pr) _pr.textContent = allOrders.filter(o => admIsPrice(o) && !admIsPriceBack(o)).length;
+            const _pb = document.getElementById('statPriceBack'); if (_pb) _pb.textContent = allOrders.filter(admIsPriceBack).length;
             const _vp = document.getElementById('statVip'); if (_vp) _vp.textContent = allOrders.filter(admVipOpen).length;
             const _cf = document.getElementById('statCorrectionFailed'); if (_cf) _cf.textContent = allOrders.filter(o => !o.vip && o.status === 'CorrectionFailed' && o.correctionFailApproved === true).length;
             document.getElementById('statCorrectionJobs').textContent = allOrders.filter(admCorOpen).length; // 🛠️ ያልተጠናቀቀ እርማት ብቻ
