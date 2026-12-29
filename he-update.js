@@ -1,8 +1,7 @@
 /**
  * ሀላል ኤሌክትሮኒክስ — 🔄 አዲስ ስሪት ማሳወቂያ
  * አዲስ ኮድ ሲሰማራ (deploy) የተከፈተው/የተጫነው App ራሱ ይፈትሻል፤ አዲስ ስሪት ካለ
- * ከታች «🔄 አዲስ ስሪት አለ» ባነር + «አሁን አድስ» ቁልፍ ያሳያል። ተጠቃሚው ሲነካ ብቻ ይታደሳል
- * (እየተሞላ ያለ ሪፖርት በድንገት እንዳይጠፋ በራሱ አይታደስም)።
+ * በራሱ ይታደሳል (ቁልፍ የለም)። እየተሞላ ያለ ነገር ካለ እስኪላክ ወይም እስኪጸዳ ይጠብቃል።
  * ምንም የስሪት ቁጥር መቀየር አያስፈልግም — የገጹን ፋይል አሻራ (ETag/Last-Modified) በማነጻጸር ነው የሚያውቀው።
  */
 (function () {
@@ -13,7 +12,7 @@
     var CHECK_EVERY = 5 * 60 * 1000;   // በየ 5 ደቂቃው
     var MIN_GAP = 60 * 1000;           // ከአንድ ፍተሻ በኋላ ቢያንስ 1 ደቂቃ
     var LATER_MS = 30 * 60 * 1000;     // «በኋላ» ካለ ከ 30 ደቂቃ በኋላ ድጋሜ ያሳያል
-    var base = null, lastCheck = 0, laterUntil = 0, shown = false, busy = false;
+    var base = null, lastCheck = 0, updating = false, laterUntil = 0, shown = false, busy = false;
 
     function sigOf(url) {
         return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + '_hv=' + Date.now(), { method: 'HEAD', cache: 'no-store' })
@@ -28,20 +27,35 @@
         return Promise.all(FILES.map(sigOf)).then(function (a) { return a.some(function (x) { return x; }) ? a.join('#') : null; });
     }
 
-    function showBanner() {
-        if (shown || document.getElementById('heUpdBar')) return;
+    // ✅ በራሱ ይታደሳል — ግን እየተሞላ ያለ ነገር እንዳይጠፋ፦ ገጹ ሲደበቅ ወይም ምንም ሳይጻፍ ሲቆም ብቻ
+    var lastTouch = 0, touched = false;
+    ['input', 'change'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.isTrusted) { touched = true; lastTouch = Date.now(); } }, true); });
+    ['pointerdown', 'keydown', 'scroll'].forEach(function (n) { document.addEventListener(n, function () { lastTouch = Date.now(); }, true); });
+    function unsent() {   // ተጠቃሚው የጻፈው ገና በቦክሱ ውስጥ አለ
+        if (!touched) return false;
+        return Array.prototype.some.call(document.querySelectorAll('textarea, input'), function (x) {
+            if (/^(hidden|button|submit|search|password|range|color)$/.test(x.type) || !x.getClientRects().length) return false;
+            if (x.type === 'file') return !!(x.files && x.files.length);
+            if (x.type === 'checkbox' || x.type === 'radio') return x.checked !== x.defaultChecked;
+            return x.value !== x.defaultValue;
+        });
+    }
+    function tryUpdate() {
+        var typing = !document.hidden && /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+        var idle = document.hidden || Date.now() - lastTouch > 20000;
+        if (!typing && idle && !unsent() && navigator.onLine !== false) { doUpdate(); return; }
+        setTimeout(tryUpdate, 10000);
+    }
+    function newVersion() {
+        if (shown) return;
         shown = true;
-        var d = document.createElement('div');
-        d.id = 'heUpdBar';
-        d.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:2147483000');
-        d.innerHTML = '<button id="heUpdNow" style="background:#0b5ed7;color:#fff;border:0;border-radius:999px;padding:12px 28px;font:700 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)">🔄 Update</button>';
-        document.body.appendChild(d);
-        document.getElementById('heUpdNow').onclick = doUpdate;
+        document.addEventListener('visibilitychange', function () { if (document.hidden && !unsent()) doUpdate(); });
+        tryUpdate();
     }
 
     function doUpdate() {
-        var b = document.getElementById('heUpdNow');
-        if (b) { b.disabled = true; b.textContent = '⏳ …'; }
+        if (updating) return;
+        updating = true;
         var p = [];
         try { if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
         try {
@@ -65,7 +79,7 @@
             busy = false;
             if (!s) return;
             if (base === null) { base = s; return; }
-            if (s !== base) showBanner();
+            if (s !== base) newVersion();
         }).catch(function () { busy = false; });
     }
 
