@@ -12517,7 +12517,8 @@ function techPurchClear(p) { window._purchNone[p] = false; window._purch[p] = []
                 // 🔒 የተመደበው እርማት/ሪፖርት ስራ ቀድሞ ከተዘጋ (ሌላ መሳሪያ/ድርብ ንካ) ገቢው እንደገና አይመዘገብም — መጀመሪያ ስራው በ transaction ይዘጋል
                 const _closePatch = _closeAssignedExtra ? {
                     status: 'Completed', completedAt: new Date(), completionOption: 'done', onHold: false, jobDateKey: today,
-                    technicianNotes: notes || '', recordedAsExtra: _closeAssignedExtra, convertedInReportId: 'extra:' + _closeAssignedExtra
+                    technicianNotes: notes || '', recordedAsExtra: _closeAssignedExtra, convertedInReportId: 'extra:' + _closeAssignedExtra,
+                    history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: technicianName, text: _closeAssignedExtra === 'correction' ? '✅ እርማቱ ተሰርቶ ተጠናቋል' : '✅ ስራው ተሰርቶ ተጠናቋል' })
                 } : null;
                 let _closeViaTx = false;
                 if (_closeAssignedExtra) {
