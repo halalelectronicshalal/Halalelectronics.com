@@ -282,6 +282,10 @@
     box.innerHTML = `<p><b>🛠️ የእርማት ስራ</b></p>
       <button type="button" class="btn btn-success btn-sm" id="corYes">✅ ተሰራ</button>
       <button type="button" class="btn btn-danger btn-sm" id="corNo">❌ አልተሰራም</button>
+      <button type="button" class="btn btn-warning btn-sm" id="corLater">📅 ለሌላ ቀን</button>
+      <div id="corLaterBox" style="display:none;margin-top:8px"><label>📅 ቀን</label><input type="date" id="corDate" style="width:100%">
+      <textarea id="corLaterReason" rows="3" style="width:100%;margin-top:6px" placeholder="ምክንያት"></textarea>
+      <button type="button" class="btn btn-primary btn-sm" id="corLaterSend">አጠናቅ</button></div>
       <div id="corNoBox" style="display:none;margin-top:8px"><textarea id="corReason" rows="3" style="width:100%" placeholder="ያልተሰራበት ምክንያት"></textarea>
       <button type="button" class="btn btn-primary btn-sm" id="corSend">አጠናቅ</button></div>`;
     g('doneCorCard').before(box);
@@ -291,6 +295,7 @@
       box.style.display = on ? '' : 'none';
       ['doneTypeNew', 'doneTypeRef', 'doneTypeCor'].forEach(i => { if (g(i)) g(i).style.display = on ? 'none' : ''; });
       g('corNoBox').style.display = on && choice === 'no' ? '' : 'none';
+      g('corLaterBox').style.display = on && choice === 'later' ? '' : 'none';
     };
     techDoneSetType = function (t) {
       const o = job();
@@ -315,23 +320,41 @@
     }, true);
     g('corYes').onclick = () => { choice = 'yes'; techDoneSetType('cor'); prefill(); };
     g('corNo').onclick = () => { choice = 'no'; techDoneSetType('cor'); };
-    g('corSend').onclick = async () => {
-      const o = job(), why = g('corReason').value.trim();
+    const today = () => typeof getBizDateKey === 'function' ? getBizDateKey() : new Date().toISOString().slice(0, 10);
+    // አልተሰራም / ለሌላ ቀን → አድሚን ማጽደቂያ ይጠብቃል
+    const send = async (button, why, retry, text) => {
+      const o = job();
       if (!o) return;
-      if (!why) { showToast('⚠️ ምክንያት ይጻፉ', 'error'); return; }
-      g('corSend').disabled = true;
+      button.disabled = true;
       try {
         await db.collection('orders').doc(o.id).update({
           status: 'CorrectionFailed', correctionFailApproved: false, correctionFailReason: why, correctionFailedAt: new Date(), urgent: false,
-          history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: technicianName, text: '❌ እርማቱ አልተሰራም፦ ' + why })
+          correctionRetryDate: retry, correctionFailRejectReason: '',
+          history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: technicianName, text: text })
         });
         o.status = 'CorrectionFailed';
-        g('corReason').value = ''; g('completeOrderId').value = ''; choice = '';
+        g('corReason').value = ''; g('corLaterReason').value = ''; g('corDate').value = ''; g('completeOrderId').value = ''; choice = '';
         origType(''); draw(); renderMyJobs();
         showToast('✅ ተመዝግቧል — አድሚን እስኪያፀድቅ ይጠብቁ', 'success');
-        try { hePushNotify(['admins'], '❌ እርማት አልተሰራም — ማጽደቅ ይፈልጋል', (o.fullName || '') + ' — ' + why); } catch (e) {}
+        try { hePushNotify(['admins'], '🛠️ እርማት ማጽደቅ ይፈልጋል', (o.fullName || '') + ' — ' + why); } catch (e) {}
       } catch (e) { console.warn(e); showToast('❌ አልተላከም — እንደገና ይሞክሩ', 'error'); }
-      g('corSend').disabled = false;
+      button.disabled = false;
+    };
+    g('corLater').onclick = () => {
+      choice = 'later'; techDoneSetType('cor');
+      g('corDate').min = new Date(Date.parse(today()) + 86400000).toISOString().slice(0, 10);
+    };
+    g('corSend').onclick = () => {
+      const why = g('corReason').value.trim();
+      if (!why) { showToast('⚠️ ምክንያት ይጻፉ', 'error'); return; }
+      send(g('corSend'), why, '', '❌ እርማቱ አልተሰራም፦ ' + why);
+    };
+    g('corLaterSend').onclick = () => {
+      const date = g('corDate').value, why = g('corLaterReason').value.trim();
+      if (!date || date <= today()) { showToast('⚠️ ከዛሬ በኋላ ያለ ቀን ይምረጡ', 'error'); return; }
+      if (!why) { showToast('⚠️ ምክንያት ይጻፉ', 'error'); return; }
+      let shown = date; try { shown = heEthDay(date); } catch (e) {}
+      send(g('corLaterSend'), '📅 ለ ' + shown + ' ተቀጥሯል — ' + why, date, '📅 እርማቱ ለ ' + shown + ' ተላለፈ፦ ' + why);
     };
   });
 })();
@@ -538,3 +561,31 @@ document.addEventListener('click', async function (ev) {
   } catch (e) { showToast('❌ ' + (e.message || e), 'error'); }
   btn.disabled = false;
 });
+
+/* 📅 ቀኑ የደረሰ (የጸደቀ) እርማት ወደ ቴክኒሻኑ ይመለሳል — አድሚን ወይም ቴክኒሻኑ አፑን ሲከፍት */
+(function () {
+  const busy = {};
+  const today = () => typeof getBizDateKey === 'function' ? getBizDateKey() : new Date().toISOString().slice(0, 10);
+  const due = o => o && o.status === 'CorrectionFailed' && o.correctionFailApproved === true && o.correctionRetryDate && o.correctionRetryDate <= today();
+  const run = () => {
+    const seen = {};
+    try { allOrders.forEach(o => { seen[o.id] = o; }); } catch (e) {}
+    try { myOrders.forEach(o => { seen[o.id] = o; }); } catch (e) {}
+    Object.values(seen).filter(o => due(o) && !busy[o.id]).forEach(async o => {
+      busy[o.id] = true;
+      try {
+        const ref = db.collection('orders').doc(o.id);
+        await db.runTransaction(async tx => {
+          const d = (await tx.get(ref)).data();
+          if (!due(d)) return;
+          tx.update(ref, {
+            status: d.technician ? 'Assigned' : 'Pending', needsAdminAssign: !d.technician, assignedAt: new Date(),
+            correctionRetryDate: '', correctionFailApproved: false, correctionFailRejectReason: '',
+            history: firebase.firestore.FieldValue.arrayUnion({ t: Date.now(), by: 'ሲስተም (ቀጠሮ)', text: '📋 የእርማት ቀጠሮ ደርሷል — ወደ ' + (d.technician || 'አድሚን') + ' ተመልሷል' })
+          });
+        });
+      } catch (e) { console.warn('correction return', e); setTimeout(() => { delete busy[o.id]; }, 300000); }
+    });
+  };
+  document.addEventListener('DOMContentLoaded', () => { setTimeout(run, 6000); setInterval(run, 60000); });
+})();
