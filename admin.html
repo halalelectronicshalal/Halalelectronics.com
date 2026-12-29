@@ -132,7 +132,7 @@ window.heEthDay = function (k) {
             try {
                 if (this.id === 'orders' && data && typeof data === 'object' && !data.history) {
                     var who = data.createdByName || (data.source === 'web' ? 'ደንበኛ (ድህረ ገጽ)' : actor());
-                    var txt = '📦 ትዕዛዝ ተፈጠረ' + (data.rescheduledFrom ? ' (ለሌላ ቀን የተላለፈ)' : '') + (data.source ? ' — ምንጭ: ' + data.source : '');
+                    var txt = '📦 ትዕዛዝ ተፈጠረ' + (data.createdByName ? ' — 👤 ' + data.createdByName : '') + (data.rescheduledFrom ? ' (ለሌላ ቀን የተላለፈ)' : '') + (data.source ? ' — ምንጭ: ' + data.source : '');
                     data = Object.assign({}, data, { history: [{ t: Date.now(), by: who, text: txt, st: 'created' }] });
                 }
             } catch (err) {}
@@ -6541,6 +6541,7 @@ function techUniqueByName(list) {
                     ${o.foundUsText ? `<div>📣 ${escHtml(o.foundUsText)}</div>` : ''}
                     ${o.correctionTechnician ? `<div>🛠️ እርማት የሚጠየቅበት ቴክኒሻን: <strong>${escHtml(o.correctionTechnician)}</strong>${o.correctionDate ? ' · 📅 ' + escHtml(o.correctionDate) : ''}</div>` : ''}
                     ${o.referredBy ? `<div>🔗 ሪፈራል ከ: <strong>${escHtml(o.referredBy)}</strong></div>` : ''}
+                    ${(o.workTag === 'referral' || o.orderType === 'referral' || o.referredBy) ? `<div style="margin-top:4px;">🧑 የፈጠረው: <strong>${escHtml(o.createdByName || o.registeredByName || o.referredBy || '—')}</strong> • ✅ ያጠናቀቀው: <strong>${o.status === 'Completed' ? escHtml(o.technician || o.workedBy || '—') : 'ገና አልተጠናቀቀም'}</strong></div>` : ''}
                     ${admPriceTag(o)}${schedHoldTag(o)}${heDupBadge(o)}
                     ${o.correctionFailReason ? `<div style="color:#B91C1C;">❌ ያልተሰራበት፦ ${escHtml(o.correctionFailReason)}</div>` : ''}${window.heHistoryHtml ? heHistoryHtml(o) : ''}
                     ${(o.status === 'Pending' && admIsReturnedRaw(o)) ? `<div>↩️ የመለሰው ቴክኒሻን: <strong>${escHtml(o.returnedFrom || '—')}</strong>${toMs(o.returnedAt) ? ` &nbsp;•&nbsp; 🕒 ${formatEthDateTime(new Date(toMs(o.returnedAt)))}` : ''}</div>` : ''}
@@ -8422,7 +8423,7 @@ ${locationLine}
             let timelineHTML = '';
             const _hist = heDedupeHistory((window.heFullHistoryRaw ? heFullHistoryRaw(order) : (order.history || [])).filter(h => h && h.text).slice().sort((a, b) => (a.t || 0) - (b.t || 0)));
             if (!_hist.some(h => h.st === 'created')) timelineHTML += `
-                <div class="timeline-item"><span>${formatEthDateTime(order.createdAt) || '—'}</span> 📦 ትዕዛዝ ተፈጠረ</div>
+                <div class="timeline-item"><span>${formatEthDateTime(order.createdAt) || '—'}</span> 📦 ትዕዛዝ ተፈጠረ${order.createdByName ? ' — 👤 ' + escHtml(order.createdByName) : ''}</div>
             `;
             _hist.forEach(h => {
                 timelineHTML += `<div class="timeline-item"><span>${formatEthDateTime(new Date(h.t || 0))}${heHistBy(h) ? ' — 👤 ' + admEsc(heHistBy(h)) : ''}</span> ${admEsc(h.text)}</div>`;
@@ -12883,7 +12884,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
             const total = filtered.length;
             const pending = filtered.filter(o => o.status === 'Pending').length;
             const assigned = filtered.filter(o => o.status === 'Assigned').length;
-            const completed = filtered.filter(admIsClosedJob).length;   // ከዳሽቦርዱ «ተጠናቋል» ጋር አንድ ትርጉም (በአጠናቅ የተዘጋ)
+            const completed = filtered.filter(o => admIsClosedJob(o) && !admCorNotDone(o)).length;   // ከዳሽቦርዱ «ተጠናቋል» ጋር አንድ ትርጉም (በአጠናቅ የተዘጋ)
 
             // 💰 ጠቅላላ ገቢ — ከዳሽቦርዱ «የዛሬ ገቢ» ጋር አንድ ምንጭ እና አንድ የስራ ቀን (2:30 ኢት.)፦ የጸደቁ የቴክኒሻን ሪፖርቶች ገቢ።
             //    (ድሮ ከ transactions ይሰላ ነበር — ሪፖርቱ ሲጸድቅ ብቻ ስለሚለቀቁ ከዳሽቦርዱ ጋር አይመሳሰልም ነበር)
