@@ -2909,10 +2909,10 @@ document.addEventListener('click', function (e) {
                                 </div>
                             </div>
                             <div class="field">
-                                <label>📌 ቀሪ (ብር) <span style="color:var(--text-muted,#8a8f98); font-size:0.75rem;">ወደ ድርጅቱ ያልገባ ቀሪ እዳ</span></label>
-                                <input type="text" inputmode="decimal" id="reportDepositDebt" placeholder="0" />
+                                <label style="display:none">📌 ቀሪ (ብር) <span style="color:var(--text-muted,#8a8f98); font-size:0.75rem;">ወደ ድርጅቱ ያልገባ ቀሪ እዳ</span></label>
+                                <input type="text" inputmode="decimal" id="reportDepositDebt" placeholder="0" style="display:none" />
                                 <div id="techOldDebtsBox" style="display:none; margin-top:8px;"></div>
-                                <small id="depositDebtHint" style="color:var(--text-muted,#8a8f98); display:block; margin-top:2px;">ሁሉንም ካስገቡ ባዶ ይተዉ። ዛሬ ያላስገቡት ካለ እዚህ ይጻፉ — በኋላ «ክፈል» ሲነኩ ወደ «ወደ ድርጅቱ የገባ» ላይ ይደመራል።</small>
+                                <small id="depositDebtHint" hidden style="color:var(--text-muted,#8a8f98); margin-top:2px; display:none !important;">ሁሉንም ካስገቡ ባዶ ይተዉ። ዛሬ ያላስገቡት ካለ እዚህ ይጻፉ — በኋላ «ክፈል» ሲነኩ ወደ «ወደ ድርጅቱ የገባ» ላይ ይደመራል።</small>
                             </div>
                         </div>
 
@@ -10165,7 +10165,7 @@ ${telegram ? `📱 *ቴሌግራም:* ${telegram}` : ''}
         //   ሪፖርቱ ላይ depositDebt (ያልተከፈለ ቀሪ) እና depositDebtPaid (በ«ክፈል» የተደመረ) ይመዘገባሉ፤ አድሚን «+ እዳ» ብሎ ያያል።
         // ============================================================
         window._depDebtPaid = 0;
-        function techDebtVal() { const e = document.getElementById('reportDepositDebt'); return Math.max(0, parseFloat(String((e && e.value) || '').replace(',', '.')) || 0); }
+        function techDebtVal() { return 0; }   // 🚫 በሪፖርት ላይ አዲስ እዳ ማስገባት ቀርቷል (በረቂቅ የቀረ ቁጥርም አይቆጠርም)
         function techUpdateDepositDebtUI() {
             const b = document.getElementById('depositDebtBadge');
             if (!b) return;
