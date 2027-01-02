@@ -5881,7 +5881,7 @@ function techUniqueByName(list) {
                 const flag = Math.abs(x.diff) > 1 || low;
                 const over = x.dep > x.profit + 1;
                 return `<div style="padding:8px 10px; margin-bottom:6px; border-radius:8px; border:1px solid ${flag ? '#dc2626' : 'var(--border)'}; background:${flag ? 'rgba(220,38,38,.06)' : 'var(--bg)'}; font-size:0.82rem; line-height:1.6;">
-                    <b>👷 ${escHtml(x.r.technicianName || x.r.technician || '—')}</b> ${x.approved ? '✅ ጸድቋል' : '⏳ ማጽደቅ ይጠብቃል'}${x.r.editedByAdmin ? ' ✏️ አድሚን አስተካክሏል' : ''}<br>
+                    <b>👷 ${escHtml(x.r.technicianName || x.r.technician || '—')}</b> ${x.approved ? '✅ ጸድቋል' : '⏳ ማጽደቅ ይጠብቃል'}${x.r.editedByAdmin ? ' ✏️ አድሚን አስተካክሏል' : ''} <button type="button" class="btn btn-xs btn-primary" style="float:right;" title="ሙሉ ሪፖርት (ፎቶ፣ ወጪ፣ ስራዎች)" onclick="viewReportDetail('${x.r.id}')"><i class="fas fa-eye"></i> ዝርዝር</button><br>
                     ገቢ ${fm(x.inc)} − ወጪ ${fm(x.exp)} = ትርፍ <b>${fm(x.profit)}</b><br>
                     ድርሻ ${fm(num(x.r.techSharePercent))}% → ሰራተኛ ${fm(x.tech)} (${x.profit > 0 ? fm(x.tech / x.profit * 100) : 0}%)${low ? ' <span style="color:#dc2626;">⚠️ ከ50% በታች</span>' : ''} · ለድርጅት <b>${fm(x.comp)}</b><br>
                     ${x.r.receiptCheckText ? '<br><span style="color:' + (x.r.receiptCheckStatus === 'warn' ? '#dc2626' : '#15803d') + ';">' + escHtml(x.r.receiptCheckText) + '</span><br>' : ''}🏦 የገባ <b>${fm(x.dep)}</b>${flag ? ` <span style="color:#dc2626;">· ልዩነት ${x.diff > 0 ? '+' : ''}${fm(x.diff)} ${over ? '(ከትርፍ በላይ!)' : ''}</span>` : ' ✔️'}
